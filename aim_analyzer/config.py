@@ -1,0 +1,120 @@
+"""Réglages de l'appli et emplacements des fichiers.
+
+Tout est stocké en local dans %LOCALAPPDATA%\\AimAnalyzer (Windows)
+ou ~/.aim_analyzer (autres systèmes, pour les tests).
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+
+def data_dir() -> Path:
+    base = os.environ.get("AIM_ANALYZER_HOME")
+    if base:
+        p = Path(base)
+    elif os.name == "nt":
+        p = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "AimAnalyzer"
+    else:
+        p = Path.home() / ".aim_analyzer"
+    p.mkdir(parents=True, exist_ok=True)
+    (p / "sessions").mkdir(exist_ok=True)
+    return p
+
+
+def sessions_dir() -> Path:
+    return data_dir() / "sessions"
+
+
+SCENARIOS = [
+    "Gridshot",
+    "Strafetrack",
+    "Sixshot",
+    "Spidershot",
+    "Microshot",
+    "Circletrack",
+    "Motionshot",
+    "Autre (flick)",
+    "Autre (tracking)",
+]
+
+# Scénarios analysés comme du tracking (suivi continu). Les autres = flicks.
+TRACKING_SCENARIOS = {"Strafetrack", "Circletrack", "Autre (tracking)"}
+
+
+@dataclass
+class Settings:
+    # Matériel / jeu
+    dpi: int = 800
+    polling_hz: int = 1000
+    aimlab_sens: float = 1.4
+    fov: float = 70.0
+    screen_w: int = 1920
+    screen_h: int = 1080
+
+    # Détection d'Aim Lab
+    process_names: list = field(default_factory=lambda: ["AimLab_tb.exe", "AimLab.exe"])
+
+    # Raccourci début / fin de scénario (code de touche virtuelle Windows, F9 = 0x78)
+    hotkey_vk: int = 0x78
+    hotkey_name: str = "F9"
+
+    # Détection de la cible rouge (HSV OpenCV : teinte 0-180)
+    red_hue_low: int = 10       # rouge = teinte <= red_hue_low ...
+    red_hue_high: int = 170     # ... ou teinte >= red_hue_high
+    red_sat_min: int = 120
+    red_val_min: int = 70
+    min_target_area_px: int = 40  # aire minimale (pixels pleine résolution)
+    capture_stride: int = 2       # 2 = analyse 1 pixel sur 2 (auto-ajusté)
+    max_capture_fps: int = 240
+
+    # Zones d'écran à ignorer (éléments rouges fixes de l'interface), en
+    # coordonnées relatives au centre : [x0, y0, x1, y1]
+    ignore_zones: list = field(default_factory=list)
+
+    # Échelle mesurée : pixels d'écran (près du centre) par unité de souris.
+    # 0 = pas encore mesurée (mesurée automatiquement aux premières sessions).
+    px_per_count: float = 0.0
+    px_per_count_samples: int = 0
+    # Focale de la caméra du jeu en pixels (mesurée) -> donne le vrai FOV
+    focal_px: float = 0.0
+
+    # Calibrage au repos (tremblement de base, en unités souris RMS)
+    rest_jitter_counts: float = 0.0
+    rest_tremor_peak_hz: float = 0.0
+    calibrated: bool = False
+
+    def save(self) -> None:
+        path = data_dir() / "settings.json"
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)
+
+    @classmethod
+    def load(cls) -> "Settings":
+        path = data_dir() / "settings.json"
+        s = cls()
+        if path.exists():
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+                for k, v in raw.items():
+                    if hasattr(s, k):
+                        setattr(s, k, v)
+            except Exception:
+                pass
+        return s
+
+    def update_scale(self, new_value: float, n_samples: int) -> None:
+        """Moyenne pondérée de l'échelle mesurée au fil des sessions."""
+        if new_value <= 0 or n_samples <= 0:
+            return
+        if self.px_per_count <= 0:
+            self.px_per_count = new_value
+            self.px_per_count_samples = n_samples
+            return
+        w_old = min(self.px_per_count_samples, 20000)
+        total = w_old + n_samples
+        self.px_per_count = (self.px_per_count * w_old + new_value * n_samples) / total
+        self.px_per_count_samples = total

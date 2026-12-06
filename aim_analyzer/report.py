@@ -1,0 +1,465 @@
+"""Rapport de session (HTML) et tableau de bord de progression (HTML).
+
+Les pages sont autonomes (graphiques intégrés) et s'ouvrent dans ton
+navigateur, sans connexion internet.
+"""
+from __future__ import annotations
+
+import base64
+import html
+import io
+import math
+from datetime import datetime
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+from .analysis import FLICK_METRICS, TRACK_METRICS, analyze_session, scale_update_for_settings  # noqa: E402
+from .config import data_dir  # noqa: E402
+from .diagnosis import diagnose, strengths  # noqa: E402
+from .history import TRACKED, previous_summaries, score_links, weekly  # noqa: E402
+from .storage import load_session, write_json  # noqa: E402
+
+# palette (bleu, orange, turquoise) + encres de texte
+C1, C2, C3 = "#257de0", "#f47230", "#00b894"
+INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+
+plt.rcParams.update({
+    "font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": "#bbbbbb",
+    "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2,
+    "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
+    "grid.color": GRID, "grid.linewidth": 0.6, "axes.titlesize": 10, "axes.titlecolor": INK,
+    "axes.titleweight": "bold", "axes.titlelocation": "left",
+})
+
+CSS = """
+:root{--bg:#fafafa;--card:#fff;--ink:#191919;--ink2:#666;--line:#e6e6e6;--accent:#257de0;--warn:#c2410c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 10px}h3{font-size:16px;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0 0 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile .v{font-size:22px;font-weight:650}.tile .l{color:var(--ink2);font-size:13px}
+.sev{height:6px;background:#eee;border-radius:3px;margin:8px 0 10px}.sev>i{display:block;height:6px;border-radius:3px;background:var(--warn)}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:12px;padding:1px 8px;margin:2px 4px 2px 0;color:var(--ink2)}
+.scn{display:inline-block;font-size:13px;background:#eef5fd;color:#1b5fae;border-radius:12px;padding:2px 10px;margin:2px 4px 2px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--ink2);font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
+img{max-width:100%;height:auto}.muted{color:var(--ink2);font-size:13px}.warn{color:var(--warn)}
+ul{margin:6px 0 0 18px;padding:0}
+"""
+
+
+def _png(fig) -> str:
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _ok(x):
+    return isinstance(x, (int, float)) and math.isfinite(x)
+
+
+def fmt(unit: str, v) -> str:
+    if not _ok(v):
+        return "—"
+    if unit == "%":
+        return f"{v * 100:.0f} %"
+    if unit == "ms":
+        return f"{v * 1000:.0f} ms"
+    if unit == "px":
+        return f"{v:.2f} px"
+    if unit == "bits/s":
+        return f"{v:.2f} bits/s"
+    if unit == "×":
+        return f"{v:.2f}×"
+    return f"{v:.2f}"
+
+
+def _track_fmt(key, unit, v):
+    if not _ok(v):
+        return "—"
+    if key == "lag_ms":
+        return f"{v:.0f} ms"
+    if key == "reversal_rt":
+        return f"{v * 1000:.0f} ms"
+    return fmt(unit, v)
+
+
+def _esc(x) -> str:
+    return html.escape(str(x))
+
+
+# ---------------------------------------------------------------------------
+# Graphiques de session
+# ---------------------------------------------------------------------------
+def chart_profile(flicks) -> str | None:
+    trajs = [f["_traj"] for f in flicks if "_traj" in f]
+    if len(trajs) < 10:
+        return None
+    T = np.arange(81) * 5
+    A = np.vstack(trajs)
+    fig, ax = plt.subplots(figsize=(7.2, 3.2))
+    rng = np.random.default_rng(0)
+    pick = rng.choice(len(A), min(60, len(A)), replace=False)
+    for i in pick:
+        ax.plot(T, A[i], color=C1, alpha=0.18, lw=1)
+    med = np.nanmedian(A, axis=0)
+    cnt = np.sum(np.isfinite(A), axis=0)
+    med[cnt < 5] = np.nan
+    ax.plot(T, med, color=INK, lw=2, label="Ton geste médian")
+    ax.axhline(1.0, color=C2, lw=1.5, ls="--", label="Centre de la cible")
+    ax.set_ylim(-0.05, 1.5)
+    ax.set_xlabel("Temps depuis le début du geste (ms)")
+    ax.set_ylabel("Distance parcourue\n(1 = centre de la cible)")
+    ax.set_title("Forme de tes flicks : au-dessus de la ligne = dépassement")
+    ax.legend(frameon=False, loc="lower right")
+    return _png(fig)
+
+
+def chart_click_errors(flicks) -> str | None:
+    pts = [(f["click_ex_r"], f["click_ey_r"], f.get("hit")) for f in flicks
+           if _ok(f.get("click_ex_r")) and _ok(f.get("click_ey_r"))]
+    if len(pts) < 10:
+        return None
+    P = np.array([(p[0], p[1]) for p in pts])
+    P = np.clip(P, -3, 3)
+    fig, ax = plt.subplots(figsize=(3.6, 3.6))
+    th = np.linspace(0, 2 * np.pi, 200)
+    ax.fill(np.cos(th), np.sin(th), color="#f3f3f3", zorder=0)
+    ax.plot(np.cos(th), np.sin(th), color="#999", lw=1)
+    ax.scatter(P[:, 0], P[:, 1], s=14, color=C1, alpha=0.55, edgecolors="white", linewidths=0.6)
+    mx, my = np.median(P[:, 0]), np.median(P[:, 1])
+    ax.scatter([mx], [my], s=60, color=C2, edgecolors="white", linewidths=1.5, zorder=5, label="Point moyen")
+    ax.set_xlim(-2.2, 2.2)
+    ax.set_ylim(2.2, -2.2)
+    ax.set_aspect("equal")
+    ax.set_xlabel("← gauche   |   droite →")
+    ax.set_ylabel("haut ↑   |   bas ↓")
+    ax.set_title("Où part ton tir (cercle = cible)")
+    ax.legend(frameon=False, loc="upper right", fontsize=8)
+    return _png(fig)
+
+
+def chart_directions(fl_summary) -> str | None:
+    bd = {k: v for k, v in (fl_summary.get("by_direction") or {}).items() if v.get("n", 0) >= 5}
+    if len(bd) < 3:
+        return None
+    order = ["haut", "haut-droite", "droite", "bas-droite", "bas", "bas-gauche", "gauche", "haut-gauche"]
+    names = [o for o in order if o in bd]
+    vals = [bd[n]["n_corrections"] for n in names]
+    fig, ax = plt.subplots(figsize=(7.2, 2.8))
+    bars = ax.bar(names, vals, color=C1, width=0.6)
+    for b, n in zip(bars, names):
+        ax.text(b.get_x() + b.get_width() / 2, b.get_height(), f"{bd[n]['n']} tirs",
+                ha="center", va="bottom", fontsize=7.5, color=INK2)
+    base = fl_summary.get("n_corrections")
+    if _ok(base):
+        ax.axhline(base, color=C2, lw=1.5, ls="--", label="Ta moyenne")
+        ax.legend(frameon=False, loc="upper right")
+    ax.set_ylabel("Micro-corrections par tir")
+    ax.set_title("Micro-corrections selon la direction du flick")
+    ax.tick_params(axis="x", labelsize=8)
+    return _png(fig)
+
+
+def chart_fatigue(flicks, track_ps, t0_min=0.0) -> str | None:
+    have_f = len(flicks) >= 40
+    have_t = len(track_ps) >= 30
+    if not (have_f or have_t):
+        return None
+    n = int(have_f) * 2 + int(have_t)
+    fig, axes = plt.subplots(n, 1, figsize=(7.2, 2.0 * n), sharex=True)
+    axes = np.atleast_1d(axes)
+    i = 0
+    if have_f:
+        t = np.array([f["t"] for f in flicks]) / 60
+        o = np.argsort(t)
+        t = t[o]
+        for key, label, col in (("n_corrections", "Micro-corrections par tir", C1),
+                                ("jitter_px", "Tremblement avant le tir (px)", C3)):
+            v = np.array([float(flicks[j].get(key, np.nan)) if flicks[j].get(key) is not None else np.nan for j in o])
+            w = 25
+            roll = np.array([np.nanmean(v[max(0, k - w):k + 1]) if np.isfinite(v[max(0, k - w):k + 1]).sum() >= 5 else np.nan
+                             for k in range(len(v))])
+            axes[i].plot(t, roll, color=col, lw=2)
+            axes[i].set_ylabel(label, fontsize=8)
+            i += 1
+    if have_t:
+        tp = np.array([p[0] for p in track_ps]) / 60
+        on = np.array([p[1] for p in track_ps]) * 100
+        o = np.argsort(tp)
+        axes[i].plot(tp[o], on[o], color=C2, lw=0, marker="o", ms=3, alpha=0.7)
+        axes[i].set_ylabel("Tracking : % sur la cible", fontsize=8)
+        axes[i].set_ylim(0, 100)
+    axes[0].set_title("Évolution pendant la session (moyenne glissante)")
+    axes[-1].set_xlabel("Minutes depuis le début de l'enregistrement")
+    return _png(fig)
+
+
+# ---------------------------------------------------------------------------
+# Rapport de session
+# ---------------------------------------------------------------------------
+def analyze_and_report(folder: Path, settings) -> dict:
+    folder = Path(folder)
+    data = load_session(folder)
+    summ = analyze_session(data, settings)
+    series = summ.pop("_series", {"flicks": [], "track_per_second": []})
+    hist = previous_summaries(folder)
+    findings = diagnose(summ, hist) if not summ.get("empty") else []
+    summ["findings"] = findings
+    summ["strengths"] = strengths(summ) if not summ.get("empty") else []
+    write_json(folder / "summary.json", _clean(summ))
+    page = build_report(summ, series, folder)
+    (folder / "report.html").write_text(page, encoding="utf-8")
+    # éléments rouges fixes à ignorer à l'avenir
+    if summ.get("static_zones"):
+        settings.ignore_zones = list(settings.ignore_zones) + summ["static_zones"]
+        settings.save()
+    # met à jour l'échelle et la focale mesurées
+    k, n, f = scale_update_for_settings(summ)
+    if n:
+        settings.update_scale(k, n)
+        if _ok(f):
+            settings.focal_px = f if not settings.focal_px else 0.7 * settings.focal_px + 0.3 * f
+        settings.save()
+    return summ
+
+
+def _clean(o):
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items() if not str(k).startswith("_")}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, (np.floating, float)):
+        return float(o) if math.isfinite(o) else None
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    return o
+
+
+def build_report(summ: dict, series: dict, folder: Path) -> str:
+    started = summ.get("started") or folder.name
+    try:
+        dt = datetime.fromisoformat(str(started)[:19]).strftime("%d/%m/%Y à %Hh%M")
+    except Exception:
+        dt = str(started)
+    parts = [f"<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+             f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+             f"<title>Rapport de visée — {_esc(dt)}</title><style>{CSS}</style></head><body><main>"]
+    parts.append(f"<h1>Rapport de visée</h1><p class='sub'>Session du {_esc(dt)} · "
+                 f"{summ.get('session_minutes', 0):.0f} min enregistrées · {len(summ.get('runs', []))} scénario(s)</p>")
+    if summ.get("empty"):
+        parts.append("<div class='card'>Pas assez de données dans cette session.</div></main></body></html>")
+        return "".join(parts)
+
+    fl = summ.get("flick") or {}
+    tr = summ.get("tracking") or {}
+    tiles = []
+    if fl:
+        tiles += [("Tirs sur la cible", fmt("%", fl.get("hit"))),
+                  ("Dépassements", fmt("%", fl.get("overshoot"))),
+                  ("Micro-corrections / tir", fmt("", fl.get("n_corrections"))),
+                  ("Tremblement avant le tir", fmt("px", fl.get("jitter_px")))]
+    if tr:
+        tiles += [("Tracking : sur la cible", fmt("%", tr.get("on_target"))),
+                  ("Tracking : retard", _track_fmt("lag_ms", "ms", tr.get("lag_ms")))]
+    if tiles:
+        parts.append("<div class='grid'>" + "".join(
+            f"<div class='tile'><div class='v'>{_esc(v)}</div><div class='l'>{_esc(l)}</div></div>" for l, v in tiles) + "</div>")
+
+    # priorités
+    findings = summ.get("findings") or []
+    parts.append("<h2>Tes priorités</h2>")
+    if not findings:
+        parts.append("<div class='card'>Aucune faiblesse nette détectée sur cette session.</div>")
+    for f in findings[:5]:
+        ev = "".join(f"<span class='tag'>{_esc(k)} : {_esc(v)}</span>" for k, v in f["evidence"].items())
+        sc = "".join(f"<span class='scn'>{_esc(s)}</span>" for s in f["scenarios"])
+        tips = "".join(f"<li>{_esc(t)}</li>" for t in f["tips"])
+        ref = ""
+        if f.get("personal_ref") is not None:
+            ref = "<p class='muted'>Comparé à ta moyenne des sessions précédentes : voir le tableau détaillé.</p>"
+        parts.append(
+            f"<div class='card'><h3>{_esc(f['title'])}</h3>"
+            f"<div class='sev'><i style='width:{max(4, f['severity'])}%'></i></div>"
+            f"<p>{_esc(f['detail'])}</p><div>{ev}</div>"
+            f"<p class='muted'>Gravité {f['severity']}/100 · confiance {_esc(f['confidence'])} "
+            f"(sur {f['n']} mesures)</p>"
+            + (f"<div><b>Scénarios Aim Lab conseillés :</b> {sc}</div>" if sc else "")
+            + f"<ul>{tips}</ul>{ref}</div>")
+    st = summ.get("strengths") or []
+    if st:
+        parts.append("<h2>Tes points forts</h2><div class='card'><ul>" +
+                     "".join(f"<li>{_esc(s)}</li>" for s in st) + "</ul></div>")
+
+    # graphiques
+    flicks = series.get("flicks") or []
+    imgs = [chart_profile(flicks), chart_directions(fl) if fl else None]
+    ce = chart_click_errors(flicks)
+    fat = chart_fatigue(flicks, series.get("track_per_second") or [])
+    charts = [i for i in imgs if i]
+    if charts or ce or fat:
+        parts.append("<h2>En images</h2>")
+        for c in charts:
+            parts.append(f"<div class='card'><img src='{c}' alt=''></div>")
+        if ce:
+            parts.append(f"<div class='card'><img src='{ce}' alt='' style='max-width:380px'>"
+                         f"<p class='muted'>Chaque point est un tir, placé par rapport au centre de la cible. "
+                         f"Si le point orange est décalé, tu as tendance à tirer toujours du même côté.</p></div>")
+        if fat:
+            parts.append(f"<div class='card'><img src='{fat}' alt=''></div>")
+
+    # détail chiffré
+    prev = previous_summaries(folder)
+    def personal(sec, key):
+        vals = [p.get(sec, {}).get(key) for p in prev if isinstance(p.get(sec), dict)]
+        vals = [v for v in vals if _ok(v)]
+        return float(np.median(vals)) if len(vals) >= 3 else None
+
+    if fl:
+        rows = []
+        for key, (label, unit, hib) in FLICK_METRICS.items():
+            v = fl.get(key)
+            ref = personal("flick", key)
+            rows.append(f"<tr><td>{_esc(label)}</td><td class='n'>{_esc(fmt(unit, v))}</td>"
+                        f"<td class='n'>{_esc(fmt(unit, ref)) if ref is not None else '—'}</td></tr>")
+        parts.append("<h2>Détail — flicks</h2><div class='card'><table><tr><th>Mesure</th><th>Cette session</th>"
+                     f"<th>Ta moyenne</th></tr>{''.join(rows)}</table>"
+                     f"<p class='muted'>{fl.get('n_clicks', 0)} tirs analysés, dont {fl.get('n_flicks', 0)} flicks "
+                     "avec cible identifiée. « Ta moyenne » apparaît après 3 sessions.</p></div>")
+        bd = fl.get("by_distance") or {}
+        if bd:
+            rows = "".join(
+                f"<tr><td>{_esc(k)}</td><td class='n'>{v['n']}</td><td class='n'>{fmt('%', v.get('hit'))}</td>"
+                f"<td class='n'>{fmt('%', v.get('overshoot'))}</td><td class='n'>{fmt('%', v.get('undershoot'))}</td>"
+                f"<td class='n'>{fmt('', v.get('n_corrections'))}</td></tr>"
+                for k, v in sorted(bd.items(), key=lambda kv: ["courte", "moyenne", "longue"].index(kv[0]) if kv[0] in ("courte", "moyenne", "longue") else 9))
+            parts.append("<div class='card'><h3>Selon la distance du flick</h3><table><tr><th>Distance</th><th>Tirs</th>"
+                         "<th>Réussite</th><th>Dépassements</th><th>Trop courts</th><th>Corrections</th></tr>"
+                         f"{rows}</table><p class='muted'>Courte : moins de 8°, moyenne : 8 à 20°, longue : plus de 20°.</p></div>")
+    if tr:
+        rows = []
+        for key, (label, unit, hib) in TRACK_METRICS.items():
+            ref = personal("tracking", key)
+            rows.append(f"<tr><td>{_esc(label)}</td><td class='n'>{_esc(_track_fmt(key, unit, tr.get(key)))}</td>"
+                        f"<td class='n'>{_esc(_track_fmt(key, unit, ref)) if ref is not None else '—'}</td></tr>")
+        parts.append("<h2>Détail — tracking</h2><div class='card'><table><tr><th>Mesure</th><th>Cette session</th>"
+                     f"<th>Ta moyenne</th></tr>{''.join(rows)}</table></div>")
+
+    # scénarios joués
+    runs = summ.get("runs") or []
+    if runs:
+        rows = []
+        for r in runs:
+            st_ = r.get("stats") or {}
+            main = ""
+            if r.get("flick"):
+                main = f"{fmt('%', r['flick'].get('hit'))} sur cible · {fmt('', r['flick'].get('n_corrections'))} corr./tir"
+            elif r.get("tracking", {}).get("ok"):
+                main = f"{fmt('%', r['tracking'].get('on_target'))} sur la cible"
+            aim = " · ".join(f"{k} {v}" for k, v in (("score", st_.get("score")), ("précision", st_.get("accuracy")),
+                                                     ("réaction", st_.get("rt_ms"))) if v not in (None, ""))
+            rows.append(f"<tr><td>{_esc(r['scenario'])}</td><td class='n'>{r['duration'] / 60:.1f} min</td>"
+                        f"<td>{_esc(main)}</td><td>{_esc(aim) or '<span class=muted>non saisi</span>'}</td></tr>")
+        parts.append("<h2>Scénarios joués</h2><div class='card'><table><tr><th>Scénario</th><th>Durée</th>"
+                     f"<th>Mesures</th><th>Stats Aim Lab</th></tr>{''.join(rows)}</table></div>")
+
+    # fatigue
+    fat_d = summ.get("fatigue") or {}
+    if fat_d:
+        names = {"hit": "Tirs sur la cible", "movement_time": "Temps par cible", "n_corrections": "Micro-corrections",
+                 "jitter_px": "Tremblement", "click_err_r": "Erreur au clic", "reaction": "Temps de réaction",
+                 "track_on_target": "Tracking : temps sur la cible"}
+        rows = "".join(
+            f"<tr><td>{_esc(names.get(k, k))}</td><td class='n'>{v['change'] * 100:+.0f} %</td>"
+            f"<td>{'<span class=warn>dégradation nette</span>' if (v.get('worse') and v.get('p', 1) < 0.01 and abs(v['change']) >= 0.1) else ('amélioration nette' if (not v.get('worse') and v.get('p', 1) < 0.01 and abs(v['change']) >= 0.1) else 'stable')}</td></tr>"
+            for k, v in fat_d.items() if v)
+        parts.append("<h2>Fatigue (début vs fin de session)</h2><div class='card'><table><tr><th>Mesure</th>"
+                     f"<th>Évolution</th><th>Verdict</th></tr>{rows}</table>"
+                     "<p class='muted'>Compare le premier et le dernier tiers de tes tirs. « Nette » = différence "
+                     "trop grande pour être due au hasard (test statistique, p &lt; 1 %).</p></div>")
+
+    # qualité de la mesure
+    sc = summ.get("scale") or {}
+    fov = sc.get("fov") or {}
+    q = [("Fréquence souris mesurée", f"{summ.get('polling_hz', float('nan')):.0f} Hz" if _ok(summ.get("polling_hz")) else "—"),
+         ("Images analysées par seconde", f"{summ.get('capture_fps', float('nan')):.0f}" if _ok(summ.get("capture_fps")) else "—"),
+         ("Échelle", (f"{sc.get('k_used'):.4f} px par unité souris ({_esc(summ.get('scale_source'))})" if _ok(sc.get("k_used")) else "—")),
+         ("Retard d'affichage mesuré", f"{sc.get('lag_ms'):.1f} ms" if _ok(sc.get("lag_ms")) else "—"),
+         ("FOV réel mesuré", (f"{fov['hfov']:.1f}° horizontal / {fov['vfov']:.1f}° vertical" if fov else "pas encore mesuré")),
+         ("Distance souris pour un tour complet", f"{summ['cm_per_360']:.1f} cm" if _ok(summ.get("cm_per_360")) else "—")]
+    parts.append("<h2>Qualité de la mesure</h2><div class='card'><table>" +
+                 "".join(f"<tr><td>{_esc(a)}</td><td>{_esc(b)}</td></tr>" for a, b in q) + "</table>")
+    for w in summ.get("warnings") or []:
+        parts.append(f"<p class='warn'>⚠ {_esc(w)}</p>")
+    parts.append("</div><p class='muted'>Rapport généré par Aim Analyzer · données 100 % locales.</p></main></body></html>")
+    return "".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Tableau de bord de progression
+# ---------------------------------------------------------------------------
+METRIC_LABELS = {**{k: v[0] for k, v in FLICK_METRICS.items()}, **{k: v[0] for k, v in TRACK_METRICS.items()}}
+
+
+def build_dashboard() -> Path:
+    wk = weekly()
+    parts = [f"<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+             f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+             f"<title>Progression — Aim Analyzer</title><style>{CSS}</style></head><body><main>"
+             "<h1>Ta progression</h1><p class='sub'>Médiane de tes sessions, semaine par semaine.</p>"]
+    if not wk:
+        parts.append("<div class='card'>Pas encore de session analysée.</div>")
+    else:
+        for path, label, unit, hib, fac in TRACKED:
+            if label not in wk:
+                continue
+            pts = wk[label]["points"]
+            fig, ax = plt.subplots(figsize=(7.2, 2.4))
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            ax.plot(xs, ys, color=C1, lw=2, marker="o", ms=5, markeredgecolor="white")
+            ax.set_title(f"{label}" + (" (plus haut = mieux)" if hib else " (plus bas = mieux)"))
+            ax.set_ylabel(unit)
+            ax.tick_params(axis="x", labelsize=8)
+            if len(xs) > 1:
+                ch = (ys[-1] - ys[0])
+                rel = abs(ch) / max(abs(ys[0]), 1e-9)
+                good = (ch > 0) == hib
+                u = "points" if unit == "%" else unit
+                txt = f"{'+' if ch >= 0 else ''}{ch:.2f} {u} depuis la semaine {xs[0]}"
+                verdict = "Stable" if rel < 0.05 else ("Progrès" if good else "Recul")
+                parts.append(f"<div class='card'><img src='{_png(fig)}' alt=''><p class='muted'>"
+                             f"{verdict} : {_esc(txt)}</p></div>")
+            else:
+                parts.append(f"<div class='card'><img src='{_png(fig)}' alt=''></div>")
+        links = score_links()
+        if links:
+            parts.append("<h2>Ce qui fait monter ton score Aim Lab</h2>")
+            for L in links:
+                if not L["links"]:
+                    parts.append(f"<div class='card'><h3>{_esc(L['scenario'])}</h3><p class='muted'>"
+                                 f"{L['n']} passage(s) avec score saisi. Il en faut au moins {L.get('need', 8)} "
+                                 "pour mesurer le lien.</p></div>")
+                    continue
+                rows = "".join(
+                    f"<tr><td>{_esc(METRIC_LABELS.get(x['metric'], x['metric']))}</td>"
+                    f"<td class='n'>{x['rho']:+.2f}</td><td>{'lien net' if x['p'] < 0.05 else 'lien faible'}</td></tr>"
+                    for x in L["links"])
+                parts.append(f"<div class='card'><h3>{_esc(L['scenario'])} ({L['n']} passages)</h3><table>"
+                             f"<tr><th>Mesure</th><th>Lien avec le score</th><th></th></tr>{rows}</table>"
+                             "<p class='muted'>+1 : quand cette mesure monte, ton score monte. −1 : l'inverse. "
+                             "Proche de 0 : pas de lien.</p></div>")
+    parts.append("</main></body></html>")
+    out = data_dir() / "progression.html"
+    out.write_text("".join(parts), encoding="utf-8")
+    return out
