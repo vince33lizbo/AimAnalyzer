@@ -36,6 +36,11 @@ LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
 
+# position physique des touches proposées comme raccourci
+HOTKEY_SCANCODES = {0x75: 0x40, 0x76: 0x41, 0x77: 0x42, 0x78: 0x43, 0x79: 0x44,
+                    0x4A: 0x24, 0x4B: 0x25, 0x48: 0x23, 0x47: 0x22}
+
+
 class RAWINPUTDEVICE(ctypes.Structure):
     _fields_ = [("usUsagePage", wt.USHORT), ("usUsage", wt.USHORT),
                 ("dwFlags", wt.DWORD), ("hwndTarget", wt.HWND)]
@@ -130,7 +135,7 @@ class RawInputListener:
         self._hotkey_down = False
         self.on_debug = None
         # même touche repérée par sa position physique (F6..F10 = 0x40..0x44)
-        self.hotkey_scan = {0x75: 0x40, 0x76: 0x41, 0x77: 0x42, 0x78: 0x43, 0x79: 0x44}.get(hotkey_vk, -1)
+        self.hotkey_scan = HOTKEY_SCANCODES.get(hotkey_vk, -1)
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, name="RawInput", daemon=True)

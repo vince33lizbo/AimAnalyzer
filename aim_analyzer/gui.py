@@ -344,7 +344,7 @@ class App:
         self.btn_manual = ttk.Button(row, text="Démarrer à la main", command=self.toggle_manual)
         self.btn_manual.pack(side="left")
         self.btn_run = ttk.Button(row, text=f"Début / fin de scénario ({self.settings.hotkey_name})",
-                                  command=lambda: self.rec._on_hotkey(time.perf_counter_ns()))
+                                  command=self._manual_run_toggle)
         self.btn_run.pack(side="left", padx=8)
 
         grid = ttk.Frame(r)
@@ -635,6 +635,15 @@ class App:
         self.root.after(1000, self._refresh_status)
 
     # ------------------------------------------------------------- actions
+    def _manual_run_toggle(self):
+        # bouton de la fenêtre : pas besoin qu'Aim Lab soit au premier plan
+        foc = self.rec.focused
+        self.rec.focused = True
+        try:
+            self.rec._on_hotkey(time.perf_counter_ns())
+        finally:
+            self.rec.focused = foc
+
     def toggle_manual(self):
         if self.rec.session_dir is None:
             self.rec.begin_session()
@@ -833,7 +842,7 @@ class App:
             "3. Affichage : « Fenêtré sans bordure » (borderless), en 1920×1080.\n"
             "4. Limite d'images par seconde : 240 ou plus.\n"
             "5. Sensibilité 1.4 et FOV 70, sans les changer ensuite.\n"
-            "6. Ta première session : un Gridshot complet (F9 au début, F9 à la fin). "
+            f"6. Ta première session : un Gridshot complet ({self.settings.hotkey_name} au début, {self.settings.hotkey_name} à la fin). "
             "L'appli y mesure toute seule l'échelle, le retard d'affichage et ton vrai FOV."
         )
         ttk.Label(frm, text=steps, wraplength=480, justify="left").pack(anchor="w", pady=(8, 14))
@@ -910,7 +919,7 @@ class App:
             vars_[key] = (v, typ)
         r0 = len(fields)
         ttk.Label(frm, text="Raccourci début/fin de scénario").grid(row=r0, column=0, sticky="w", pady=4)
-        keys = {"F6": 0x75, "F7": 0x76, "F8": 0x77, "F9": 0x78, "F10": 0x79}
+        keys = {"J": 0x4A, "K": 0x4B, "H": 0x48, "G": 0x47, "F6": 0x75, "F7": 0x76, "F8": 0x77, "F9": 0x78, "F10": 0x79}
         v_hk = tk.StringVar(value=s.hotkey_name)
         ttk.Combobox(frm, textvariable=v_hk, values=list(keys), state="readonly", width=8).grid(row=r0, column=1, sticky="w")
         ttk.Label(frm, text="Nom du programme Aim Lab").grid(row=r0 + 1, column=0, sticky="w", pady=4)

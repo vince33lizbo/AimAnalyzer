@@ -57,9 +57,11 @@ class Settings:
     # Détection d'Aim Lab
     process_names: list = field(default_factory=lambda: ["AimLab_tb.exe", "AimLab.exe"])
 
-    # Raccourci début / fin de scénario (code de touche virtuelle Windows, F9 = 0x78)
-    hotkey_vk: int = 0x78
-    hotkey_name: str = "F9"
+    # Raccourci début / fin de scénario (code de touche virtuelle Windows, J = 0x4A).
+    # Pris en compte seulement quand Aim Lab est au premier plan.
+    hotkey_vk: int = 0x4A
+    hotkey_name: str = "J"
+    hk_v2: bool = True  # raccourci passé de F9 à J (déc. 2026)
 
     # Détection de la cible rouge (HSV OpenCV : teinte 0-180)
     red_hue_low: int = 10       # rouge = teinte <= red_hue_low ...
@@ -102,6 +104,9 @@ class Settings:
                 for k, v in raw.items():
                     if hasattr(s, k):
                         setattr(s, k, v)
+                if not raw.get("hk_v2") and raw.get("hotkey_name") == "F9":
+                    s.hotkey_vk, s.hotkey_name = 0x4A, "J"
+                s.hk_v2 = True
                 # les zones fixes sont repérées session par session (jamais mémorisées)
                 s.ignore_zones = []
             except Exception:

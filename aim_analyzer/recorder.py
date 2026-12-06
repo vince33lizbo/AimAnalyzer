@@ -3,7 +3,7 @@
 - Surveille Aim Lab : la session démarre quand Aim Lab s'ouvre et se termine
   quand il se ferme.
 - N'enregistre que lorsque la fenêtre d'Aim Lab est au premier plan.
-- Le raccourci (F9 par défaut) marque le début puis la fin d'un scénario.
+- Le raccourci (J par défaut) marque le début puis la fin d'un scénario.
 """
 from __future__ import annotations
 
@@ -103,6 +103,8 @@ class Recorder:
             self.counts["keys"] += 1
 
     def _on_hotkey(self, t: int) -> None:
+        if not self.focused:  # seulement dans Aim Lab (pour pouvoir écrire ailleurs)
+            return
         if self.session_dir is None:
             self.events.put(("hotkey_no_session", None))
             return

@@ -566,7 +566,7 @@ def build_centrale(current: Path | None) -> str:
     if current is not None:
         parts.append("<h2>Session en cours</h2>")
         if not cur:
-            parts.append("<div class='card'>Appuie sur F9 au début et à la fin d'un scénario : "
+            parts.append("<div class='card'>Appuie sur ton raccourci (J par défaut) au début et à la fin d'un scénario : "
                          "ses résultats apparaîtront ici quelques secondes après.</div>")
         for i in cur:
             r = runs[i]

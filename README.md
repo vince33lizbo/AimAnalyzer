@@ -20,7 +20,7 @@ Tout reste sur ton PC.
 ## Utilisation
 
 1. Lance Aim Analyzer, puis Aim Lab : l'enregistrement démarre tout seul.
-2. **F9** au début d'un scénario, **F9** à la fin. Un son confirme chaque appui, et un bandeau en haut à gauche d'Aim Lab indique si le scénario est enregistré.
+2. **J** au début d'un scénario, **J** à la fin (seulement quand Aim Lab est au premier plan). Un son confirme chaque appui, et un bandeau en haut à gauche d'Aim Lab indique si le scénario est enregistré.
 3. Une petite fenêtre s'ouvre : choisis le scénario et recopie score / précision / temps de réaction.
 4. Ferme Aim Lab : le rapport s'ouvre dans ton navigateur.
 5. **Ma progression** : ton évolution semaine par semaine et ce qui fait monter ton score.
@@ -30,7 +30,7 @@ Le premier Gridshot sert aussi à mesurer automatiquement l'échelle, le retard 
 ## Ce qui est enregistré
 
 - Les mouvements et clics de la souris (unités brutes du capteur, 1000 Hz).
-- Les 4 touches de déplacement (position ZQSD/WASD) et F9. Aucune autre touche.
+- Les 4 touches de déplacement (position ZQSD/WASD) et J. Aucune autre touche.
 - La position des cibles rouges à l'écran (pas d'images enregistrées, seulement des coordonnées).
 - Seulement quand Aim Lab est au premier plan.
 
