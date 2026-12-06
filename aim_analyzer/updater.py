@@ -73,7 +73,8 @@ def check_latest(timeout: float = 8.0) -> dict | None:
         return None
     for a in data.get("assets") or []:
         if a.get("name", "").lower() == "aimanalyzer.exe":
-            return {"version": tag.lstrip("vV"), "url": a["browser_download_url"], "size": int(a.get("size") or 0)}
+            return {"version": tag.lstrip("vV"), "url": a["browser_download_url"], "size": int(a.get("size") or 0),
+                    "notes": data.get("body") or "", "from": current_version()}
     return None
 
 
@@ -115,6 +116,12 @@ def download_and_install(info: dict, log=lambda m: None) -> bool:
         os.replace(old, exe)      # retour en arrière
         raise
     log(f"mise à jour installée : {current_version()} -> {info['version']}")
+    try:
+        from .config import data_dir
+        from .storage import write_json
+        write_json(data_dir() / "derniere_mise_a_jour.json", info)
+    except Exception:
+        pass
     return True
 
 

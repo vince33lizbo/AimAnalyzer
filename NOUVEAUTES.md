@@ -1,0 +1,23 @@
+# Historique des versions
+
+Chaque mise à jour ajoute sa section en haut de ce fichier. Le texte de NOTES_VERSION.md
+(nouveautés de la version en cours) est affiché dans l'appli après la mise à jour.
+
+## v1.0.6
+- Notification « Nouveautés » après chaque mise à jour automatique.
+
+## v1.0.5
+- Raccourci de scénario sur J, actif seulement dans Aim Lab.
+
+## v1.0.4
+- Mise à jour automatique, bips via la sortie audio normale, F9 reconnu par sa position.
+
+## v1.0.3
+- Notifications en haut à droite, centrale mise à jour après chaque scénario, rapports en fenêtre d'appli,
+  déblocage de la mesure souris à 1000 Hz, secondes avant le début de l'exercice ignorées.
+
+## v1.0.2
+- Bandeau en jeu, bips, capture d'écran fiabilisée et journalisée.
+
+## v1.0.1
+- Première version.

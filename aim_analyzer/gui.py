@@ -406,8 +406,13 @@ class App:
         updater.cleanup_old()
         self.root.title(f"Aim Analyzer v{updater.current_version()}")
         if "--updated" in sys.argv:
+            info = read_json(data_dir() / "derniere_mise_a_jour.json", {}) or {}
+            notes = (info.get("notes") or "").strip()
+            first = next((l.strip("-• ").strip() for l in notes.splitlines() if l.strip() and not l.startswith("#")), "")
             self.root.after(1500, lambda: self.toasts.show(
-                f"Aim Analyzer mis à jour ✓", f"Nouvelle version installée : v{updater.current_version()}.", None, 12))
+                f"Mis à jour en v{updater.current_version()} ✓",
+                (first[:110] + ("…" if len(first) > 110 else "")) + "\nClique pour lire toutes les nouveautés.",
+                self.open_news, 60))
         self._pending_update = None
 
         def loop():
@@ -456,6 +461,11 @@ class App:
         updater.relaunch(["--updated"])
         self.root.destroy()
         os._exit(0)
+
+    def open_news(self):
+        from .server import open_app_window
+        if self.hub.port:
+            open_app_window(f"http://127.0.0.1:{self.hub.port}/nouveautes", size=(760, 720))
 
     def open_centrale(self):
         from .server import open_app_window

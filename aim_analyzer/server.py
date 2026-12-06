@@ -64,6 +64,31 @@ class Hub:
         return page
 
 
+def news_html() -> str:
+    """Page « Nouveautés » : notes de la dernière mise à jour."""
+    import html as _h
+    from .report import CSS
+    from .storage import read_json
+    info = read_json(data_dir() / "derniere_mise_a_jour.json", {}) or {}
+    notes = info.get("notes") or "Pas de notes pour cette version."
+    body = []
+    for line in notes.splitlines():
+        t = line.strip()
+        if not t:
+            continue
+        if t.startswith("#"):
+            body.append(f"<h2>{_h.escape(t.lstrip('#').strip())}</h2>")
+        elif t.startswith(("-", "*", "•")):
+            body.append(f"<li>{_h.escape(t.lstrip('-*• ').strip())}</li>")
+        else:
+            body.append(f"<p>{_h.escape(t)}</p>")
+    html_body = "".join(body).replace("</h2><li>", "</h2><ul><li>")
+    return (f"<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Nouveautés</title>"
+            f"<style>{CSS}</style></head><body><main><h1>Nouveautés — v{_h.escape(str(info.get('version', '')))}</h1>"
+            f"<p class='sub'>Mise à jour depuis la v{_h.escape(str(info.get('from', '?')))}.</p>"
+            f"<div class='card'>{html_body}</div><p><a href='/centrale'>← Centrale</a></p></main></body></html>")
+
+
 def _handler(hub: Hub):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -84,6 +109,8 @@ def _handler(hub: Hub):
                     self._send(200, json.dumps({"v": hub.version}).encode(), "application/json")
                 elif p in ("/", "/centrale"):
                     self._send(200, hub.centrale_html().encode("utf-8"))
+                elif p == "/nouveautes":
+                    self._send(200, news_html().encode("utf-8"))
                 elif p.startswith("/report/"):
                     name = p[len("/report/"):].strip("/")
                     f = sessions_dir() / name / "report.html"

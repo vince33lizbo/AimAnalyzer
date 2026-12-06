@@ -52,7 +52,5 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Aim Analyzer v1.0.${{ github.run_number }}
           make_latest: true
-          body: |
-            Télécharge **AimAnalyzer.exe** ci-dessous et double-clique dessus.
-            Windows peut afficher « Windows a protégé votre ordinateur » : clique sur « Informations complémentaires » puis « Exécuter quand même ».
+          body_path: NOTES_VERSION.md
           files: dist/AimAnalyzer.exe
