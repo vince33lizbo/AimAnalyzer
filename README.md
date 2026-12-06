@@ -20,7 +20,7 @@ Tout reste sur ton PC.
 ## Utilisation
 
 1. Lance Aim Analyzer, puis Aim Lab : l'enregistrement démarre tout seul.
-2. **F9** au début d'un scénario, **F9** à la fin.
+2. **F9** au début d'un scénario, **F9** à la fin. Un son confirme chaque appui, et un bandeau en haut à gauche d'Aim Lab indique si le scénario est enregistré.
 3. Une petite fenêtre s'ouvre : choisis le scénario et recopie score / précision / temps de réaction.
 4. Ferme Aim Lab : le rapport s'ouvre dans ton navigateur.
 5. **Ma progression** : ton évolution semaine par semaine et ce qui fait monter ton score.

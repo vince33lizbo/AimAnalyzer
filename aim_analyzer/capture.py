@@ -72,22 +72,70 @@ class TargetDetector:
         return out[order[:MAX_BLOBS]]
 
 
-def _open_camera():
-    """Capture DXGI (rapide) ; repli sur mss (plus lent) si indisponible."""
+def _log(msg: str) -> None:
+    try:
+        from .config import data_dir
+        with open(data_dir() / "journal.txt", "a", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "[capture] " + msg + "\n")
+    except Exception:
+        pass
+
+
+def _write_status(status_path: str, st: dict) -> None:
+    import json
+    try:
+        tmp = status_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(st, f)
+        import os
+        os.replace(tmp, status_path)
+    except Exception:
+        pass
+
+
+def _open_camera(w: int, h: int):
+    """Capture DXGI (rapide), en essayant chaque carte graphique et chaque écran,
+    puis repli sur mss (plus lent mais compatible partout)."""
+    errors = []
     try:
         import dxcam
-        cam = dxcam.create(output_idx=0, output_color="BGR")
-        if cam is None:
-            raise RuntimeError("dxcam indisponible")
-        return "dxcam", cam
-    except Exception:
-        import mss
-        sct = mss.mss()
-        return "mss", sct
+        for dev in range(0, 3):
+            for out in range(0, 3):
+                try:
+                    cam = dxcam.create(device_idx=dev, output_idx=out, output_color="BGR")
+                except Exception as e:
+                    errors.append(f"dxcam {dev}/{out}: {e}")
+                    continue
+                if cam is None:
+                    continue
+                if getattr(cam, "width", w) != w or getattr(cam, "height", h) != h:
+                    try:
+                        cam.release()
+                    except Exception:
+                        pass
+                    errors.append(f"dxcam {dev}/{out}: écran {getattr(cam, 'width', '?')}x{getattr(cam, 'height', '?')}")
+                    continue
+                return "dxcam", cam, errors
+    except Exception as e:
+        errors.append(f"dxcam: {e}")
+    import mss
+    sct = mss.mss()
+    return "mss", sct, errors
 
 
 def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focus_flag) -> None:
-    """Point d'entrée du processus de capture."""
+    """Point d'entrée du processus de capture (toutes les erreurs sont journalisées)."""
+    _write_status(status_path, {"state": "démarrage"})
+    try:
+        _capture_loop(out_path, status_path, settings, stop_evt, focus_flag)
+    except Exception:
+        import traceback
+        tb = traceback.format_exc()
+        _log(tb)
+        _write_status(status_path, {"state": "erreur", "error": tb[-600:]})
+
+
+def _capture_loop(out_path: str, status_path: str, settings: dict, stop_evt, focus_flag) -> None:
     from .winutil import enable_high_res_timer, set_dpi_aware, screen_size
 
     set_dpi_aware()
@@ -100,7 +148,10 @@ def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focu
 
     w, h = screen_size()
     det = TargetDetector(settings, w, h)
-    kind, cam = _open_camera()
+    kind, cam, cam_errors = _open_camera(w, h)
+    if cam_errors:
+        _log("essais de capture : " + " | ".join(cam_errors))
+    _log(f"capture prête : {kind}, écran {w}x{h}")
     min_dt = 1.0 / max(30, int(settings.get("max_capture_fps", 240)))
 
     buf = np.zeros(256, dtype=FRAME_DT)
@@ -110,25 +161,27 @@ def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focu
     proc_hist = []
     frames = 0
     t_stat = time.perf_counter()
+    t_flush = time.perf_counter()
     last = 0.0
     mon = None
     if kind == "mss":
         mon = cam.monitors[1]
 
     def write_status(extra=None):
-        import json
-        st = {"backend": kind, "stride": det.stride, "fps": 0.0, "proc_ms": 0.0, "w": w, "h": h}
+        st = {"state": "ok", "backend": kind, "stride": det.stride, "fps": 0.0, "proc_ms": 0.0, "w": w, "h": h}
         if extra:
             st.update(extra)
-        try:
-            Path(status_path).write_text(json.dumps(st))
-        except Exception:
-            pass
+        _write_status(status_path, st)
 
     write_status()
     try:
         while not stop_evt.is_set():
             if not focus_flag.value:
+                if time.perf_counter() - t_stat > 2.0:
+                    write_status({"paused": True})
+                    t_stat = time.perf_counter()
+                    frames = 0
+                    proc_hist = []
                 time.sleep(0.02)
                 continue
             now = time.perf_counter()
@@ -155,10 +208,11 @@ def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focu
             if len(blobs):
                 rec["b"][: len(blobs)] = blobs
             nb += 1
-            if nb == len(buf):
-                buf.tofile(f)
+            if nb == len(buf) or (time.perf_counter() - t_flush > 1.0):
+                buf[:nb].tofile(f)
                 f.flush()
                 nb = 0
+                t_flush = time.perf_counter()
             frames += 1
             proc_hist.append(proc)
             # auto-réglage : si l'analyse d'une image prend trop de temps,
@@ -170,7 +224,8 @@ def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focu
                     det.stride += 1
                 elif pm < 0.0012 and det.stride > max(1, int(settings.get("capture_stride", 2))):
                     det.stride -= 1
-                write_status({"fps": frames / el, "proc_ms": pm * 1000})
+                write_status({"fps": frames / el, "proc_ms": pm * 1000,
+                              "targets_seen": int(len(blobs))})
                 frames = 0
                 proc_hist = []
                 t_stat = time.perf_counter()

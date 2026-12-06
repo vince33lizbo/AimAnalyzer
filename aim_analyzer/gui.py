@@ -38,6 +38,101 @@ def open_file(path: Path) -> None:
         webbrowser.open(path.as_uri())
 
 
+def beep(kind: str) -> None:
+    """Petit son pour confirmer une action sans quitter le jeu."""
+    if os.name != "nt":
+        return
+
+    def play():
+        try:
+            import winsound
+            if kind == "start":
+                winsound.Beep(880, 90)
+                winsound.Beep(1320, 140)
+            elif kind == "end":
+                winsound.Beep(1320, 90)
+                winsound.Beep(660, 180)
+            elif kind == "session":
+                winsound.Beep(1000, 120)
+            else:  # erreur
+                for _ in range(3):
+                    winsound.Beep(400, 150)
+        except Exception:
+            pass
+    threading.Thread(target=play, daemon=True).start()
+
+
+class Overlay:
+    """Petit bandeau toujours visible par-dessus Aim Lab.
+
+    Il ne prend jamais le focus (sinon Aim Lab passerait en arrière-plan) et
+    laisse passer les clics. Pour le cacher, on le déplace hors de l'écran au
+    lieu de le fermer : réafficher une fenêtre peut lui donner le focus.
+    """
+
+    def __init__(self, root: tk.Tk):
+        self.w = tk.Toplevel(root)
+        self.w.overrideredirect(True)
+        try:
+            self.w.attributes("-alpha", 0.88)
+        except Exception:
+            pass
+        self.w.configure(bg="#111111")
+        self.lbl = tk.Label(self.w, text="Aim Analyzer", font=("Segoe UI", 11, "bold"), fg="#ffffff",
+                            bg="#111111", padx=12, pady=6)
+        self.lbl.pack()
+        self.w.geometry("+-3000+-3000")
+        self.w.update_idletasks()
+        self.hwnd = None
+        self._setup_win()
+        self.visible = False
+        self._last_top = 0.0
+
+    def _setup_win(self):
+        if os.name != "nt":
+            return
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            self.hwnd = u.GetParent(self.w.winfo_id()) or self.w.winfo_id()
+            GWL_EXSTYLE = -20
+            WS_EX_LAYERED, WS_EX_TRANSPARENT = 0x80000, 0x20
+            WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE, WS_EX_TOPMOST = 0x80, 0x08000000, 0x8
+            st = u.GetWindowLongW(self.hwnd, GWL_EXSTYLE)
+            u.SetWindowLongW(self.hwnd, GWL_EXSTYLE, st | WS_EX_LAYERED | WS_EX_TRANSPARENT
+                             | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST)
+            self._topmost()
+        except Exception:
+            self.hwnd = None
+
+    def _topmost(self):
+        if not self.hwnd:
+            return
+        try:
+            import ctypes
+            HWND_TOPMOST = -1
+            SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_SHOWWINDOW = 0x1, 0x2, 0x10, 0x40
+            ctypes.windll.user32.SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                                              SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+        except Exception:
+            pass
+
+    def set(self, text: str, color: str):
+        # jamais de rouge : c'est la couleur des cibles
+        if self.lbl.cget("text") != text or self.lbl.cget("fg") != color:
+            self.lbl.config(text=text, fg=color)
+        if time.time() - self._last_top > 1.0:
+            self._last_top = time.time()
+            self._topmost()
+
+    def show(self, on: bool):
+        if on != self.visible:
+            self.w.geometry("+12+12" if on else "+-3000+-3000")
+            self.visible = on
+            if on:
+                self._topmost()
+
+
 class App:
     def __init__(self):
         self.settings = Settings.load()
@@ -54,9 +149,13 @@ class App:
         self._build()
         self.pending_forms: list = []
         self.analyzing = False
+        self.capture_error = None
+        self.session_wall = None
+        self.overlay = Overlay(self.root)
         self.rec.start()
         self.root.after(100, self._poll)
         self.root.after(1000, self._refresh_status)
+        self.root.after(250, self._refresh_overlay)
         if not self.settings.calibrated:
             self.root.after(600, self.open_calibration)
 
@@ -146,6 +245,9 @@ class App:
 
     def _handle(self, ev, val):
         if ev == "session_started":
+            self.capture_error = None
+            self.session_wall = time.time()
+            beep("session")
             self.v_rec.set("Enregistrement : EN COURS")
             self.btn_manual.config(text="Arrêter la session")
             log(f"session démarrée {val}")
@@ -156,15 +258,64 @@ class App:
             log(f"session terminée {val}")
             self.analyze(Path(val), open_after=True)
         elif ev == "run_started":
+            beep("start")
             self.v_run.set(f"Scénario n°{val} en cours… ({self.settings.hotkey_name} pour le terminer)")
         elif ev == "run_ended":
+            beep("end")
             self.v_run.set(f"Scénario n°{val + 1} terminé : saisis tes stats")
             self.stats_form(self.rec.last_dir, val, live=True)
         elif ev == "focus":
             pass
+        elif ev == "capture_died":
+            self.capture_error = "la capture d'écran s'est arrêtée"
+            log(f"processus de capture arrêté (code {val})")
+            beep("error")
         elif ev == "error":
             log(val)
             messagebox.showerror("Aim Analyzer", val)
+
+    def _capture_state(self):
+        """(texte, problème ?) de la capture d'écran."""
+        d = self.rec.session_dir
+        if d is None:
+            return "", False
+        st = read_json(d / "capture_status.json", None)
+        if st is None:
+            if self.session_wall and time.time() - self.session_wall > 8:
+                return "capture écran : ne démarre pas", True
+            return "capture écran : démarrage…", False
+        if st.get("state") == "erreur":
+            return "capture écran : erreur (voir journal.txt)", True
+        if self.capture_error:
+            return f"capture écran : {self.capture_error}", True
+        if st.get("paused"):
+            return "capture écran : en pause", False
+        fps = st.get("fps", 0) or 0
+        if st.get("state") == "ok" and fps == 0:
+            return "capture écran : prête", False
+        return f"écran {fps:.0f} img/s", fps < 60
+
+    def _refresh_overlay(self):
+        try:
+            on = self.rec.session_dir is not None and self.rec.focused
+            self.overlay.show(on)
+            if on:
+                cap, bad = self._capture_state()
+                if self.rec.run_open is not None:
+                    el = int(time.time() - (self.rec.run_started_wall or time.time()))
+                    n = len(self.rec.runs) + 1
+                    txt = f"● SCÉNARIO {n} ENREGISTRÉ  {el // 60}:{el % 60:02d}   ({self.settings.hotkey_name} = fin)"
+                    col = "#4ade80"
+                else:
+                    txt = f"Aim Analyzer prêt — {self.settings.hotkey_name} au début du scénario"
+                    col = "#e5e7eb"
+                if bad:
+                    txt += f"   ⚠ {cap}"
+                    col = "#fbbf24"
+                self.overlay.set(txt, col)
+        except Exception:
+            pass
+        self.root.after(250, self._refresh_overlay)
 
     def _refresh_status(self):
         try:
@@ -172,7 +323,10 @@ class App:
                 foc = "au premier plan" if self.rec.focused else "en arrière-plan (pause)"
                 self.v_aimlab.set(f"Aim Lab : ouvert, {foc}")
                 st = read_json(self.rec.session_dir / "capture_status.json", {})
-                if st:
+                cap, bad = self._capture_state()
+                if bad:
+                    self.v_cap.set(f"Souris : {self.rec.counts['mouse']} mouvements · ⚠ {cap}")
+                elif st and st.get("backend"):
                     self.v_cap.set(f"Souris : {self.rec.counts['mouse']} mouvements · Écran : "
                                    f"{st.get('fps', 0):.0f} images/s analysées ({st.get('backend')}, "
                                    f"{st.get('proc_ms', 0):.1f} ms par image)")

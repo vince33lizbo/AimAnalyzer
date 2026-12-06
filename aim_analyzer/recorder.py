@@ -46,6 +46,8 @@ class Recorder:
         self.auto = True
         self._stop = threading.Event()
         self.counts = {"mouse": 0, "keys": 0}
+        self.run_started_wall = None
+        self.capture_alive = False
 
     # ---------- démarrage ----------
     def start(self) -> None:
@@ -94,12 +96,15 @@ class Recorder:
         with self.lock:
             if self.run_open is None:
                 self.run_open = {"start_ns": t, "end_ns": None, "scenario": None, "stats": {}}
+                self.run_started_wall = time.time()
+                self._save_runs()
                 self.events.put(("run_started", len(self.runs) + 1))
             else:
                 self.run_open["end_ns"] = t
                 self.runs.append(self.run_open)
                 idx = len(self.runs) - 1
                 self.run_open = None
+                self.run_started_wall = None
                 self._save_runs()
                 self.events.put(("run_ended", idx))
 
@@ -127,6 +132,19 @@ class Recorder:
                     self.begin_session()
                 elif not running and self.session_dir is not None and self.aimlab_pid:
                     self.end_session()
+            if now - getattr(self, "_last_flush", 0) > 1.0:
+                self._last_flush = now
+                for w_ in (self.mouse_w, self.key_w):
+                    if w_ is not None:
+                        try:
+                            w_.flush()
+                        except Exception:
+                            pass
+                cp = self.capture_proc
+                alive = bool(cp is not None and cp.is_alive())
+                if self.session_dir is not None and cp is not None and self.capture_alive and not alive:
+                    self.events.put(("capture_died", cp.exitcode))
+                self.capture_alive = alive
             fg = winutil.foreground_pid()
             foc = bool(fg) and self._proc_name(fg).lower() in names
             if foc != self.focused:
@@ -174,6 +192,7 @@ class Recorder:
                 self.run_open["end_ns"] = time.perf_counter_ns()
                 self.runs.append(self.run_open)
                 self.run_open = None
+            self.run_started_wall = None
             self._save_runs()
         self.focus_flag.value = 0
         self.session_dir = None
@@ -207,4 +226,7 @@ class Recorder:
     def _save_runs(self) -> None:
         d = self.session_dir or self.last_dir
         if d is not None:
-            write_json(d / "runs.json", self.runs)
+            runs = list(self.runs)
+            if self.run_open is not None:
+                runs = runs + [dict(self.run_open)]
+            write_json(d / "runs.json", runs)

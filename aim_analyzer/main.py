@@ -31,6 +31,35 @@ def selftest(out_path: str) -> int:
             lines.append(f"rawinput: {'erreur ' + li.error if li.error else 'ok'}")
             time.sleep(0.3)
             li.stop()
+            # le processus de capture doit pouvoir démarrer depuis le .exe
+            import json
+            import multiprocessing as mp
+            import os
+            import tempfile
+            from .capture import capture_main
+            tmp = tempfile.mkdtemp()
+            fpath, spath = os.path.join(tmp, "frames.bin"), os.path.join(tmp, "status.json")
+            stop, flag = mp.Event(), mp.Value("b", 1)
+            pr = mp.Process(target=capture_main, args=(fpath, spath, asdict(Settings()), stop, flag), daemon=True)
+            pr.start()
+            st = {}
+            for _ in range(60):
+                time.sleep(0.25)
+                if os.path.exists(spath):
+                    try:
+                        st = json.load(open(spath, encoding="utf-8"))
+                    except Exception:
+                        continue
+                    if st.get("state") in ("ok", "erreur"):
+                        break
+            time.sleep(1.5)
+            stop.set()
+            pr.join(5)
+            n = os.path.getsize(fpath) if os.path.exists(fpath) else -1
+            lines.append(f"capture: {st.get('state')} backend={st.get('backend')} bytes={n} "
+                         f"err={(st.get('error') or '')[-300:]}")
+            if not st:
+                raise RuntimeError("le processus de capture ne démarre pas")
         lines.append("SELFTEST OK")
     except Exception:
         import traceback
