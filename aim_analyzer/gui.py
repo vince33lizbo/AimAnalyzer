@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import queue
 import threading
 import time
@@ -51,23 +52,45 @@ def beep(kind: str) -> None:
     if os.name != "nt":
         return
 
+    tones = {"start": [(880, 0.09), (1320, 0.14)], "end": [(1320, 0.09), (660, 0.18)],
+             "session": [(1000, 0.12)], "error": [(400, 0.15), (0, 0.05), (400, 0.15), (0, 0.05), (400, 0.15)]}
+    seq = tones.get(kind, tones["error"])
+
     def play():
         try:
             import winsound
-            if kind == "start":
-                winsound.Beep(880, 90)
-                winsound.Beep(1320, 140)
-            elif kind == "end":
-                winsound.Beep(1320, 90)
-                winsound.Beep(660, 180)
-            elif kind == "session":
-                winsound.Beep(1000, 120)
-            else:  # erreur
-                for _ in range(3):
-                    winsound.Beep(400, 150)
+            winsound.PlaySound(_wav(seq), winsound.SND_MEMORY)
         except Exception:
-            pass
+            try:
+                import winsound
+                for f, d in seq:
+                    if f:
+                        winsound.Beep(f, int(d * 1000))
+            except Exception:
+                pass
     threading.Thread(target=play, daemon=True).start()
+
+
+def _wav(seq, rate=44100) -> bytes:
+    """Petit son (bips) fabriqué en mémoire : passe par la sortie audio normale."""
+    import io
+    import math
+    import struct
+    import wave
+    frames = bytearray()
+    for f, d in seq:
+        n = int(rate * d)
+        for i in range(n):
+            env = min(1.0, i / (0.005 * rate), (n - i) / (0.01 * rate))
+            v = 0.35 * env * math.sin(2 * math.pi * f * i / rate) if f else 0.0
+            frames += struct.pack("<h", int(v * 32767))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+    return buf.getvalue()
 
 
 class Overlay:
@@ -272,6 +295,7 @@ class App:
             log(traceback.format_exc())
         self.live_running = False
         self.live_queue: list = []
+        self._start_updater()
         self.rec.start()
         self.root.after(100, self._poll)
         self.root.after(1000, self._refresh_status)
@@ -376,6 +400,63 @@ class App:
             messagebox.showerror("Aim Analyzer", "Impossible de modifier ce réglage Windows.")
         self._refresh_hz()
 
+    # ------------------------------------------------------- mises à jour
+    def _start_updater(self):
+        from . import updater
+        updater.cleanup_old()
+        self.root.title(f"Aim Analyzer v{updater.current_version()}")
+        if "--updated" in sys.argv:
+            self.root.after(1500, lambda: self.toasts.show(
+                f"Aim Analyzer mis à jour ✓", f"Nouvelle version installée : v{updater.current_version()}.", None, 12))
+        self._pending_update = None
+
+        def loop():
+            while True:
+                try:
+                    info = updater.check_latest()
+                    if info:
+                        self._pending_update = info
+                        self.root.after(0, self._try_update)
+                except Exception as e:
+                    log(f"vérification de mise à jour impossible : {e}")
+                time.sleep(1800)
+        if updater.is_frozen():
+            threading.Thread(target=loop, daemon=True).start()
+
+    def _try_update(self):
+        info = self._pending_update
+        if not info:
+            return
+        if self.rec.session_dir is not None or self.analyzing or self.live_running:
+            self.root.after(15000, self._try_update)  # on attend la fin de la session
+            return
+        self._pending_update = None
+        self.toasts.show("Mise à jour en cours…", f"Version {info['version']} : l'appli va redémarrer toute seule.", None, 30)
+
+        def work():
+            from . import updater
+            try:
+                ok = updater.download_and_install(info, log)
+            except Exception:
+                log(traceback.format_exc())
+                ok = False
+            if ok:
+                self.root.after(0, self._restart_after_update)
+            else:
+                self.root.after(0, lambda: self.toasts.show("Mise à jour impossible",
+                                                            "Détails dans journal.txt. Réessai plus tard.", None, 12))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _restart_after_update(self):
+        from . import updater
+        try:
+            self.rec.shutdown()
+        except Exception:
+            pass
+        updater.relaunch(["--updated"])
+        self.root.destroy()
+        os._exit(0)
+
     def open_centrale(self):
         from .server import open_app_window
         if self.hub.port:
@@ -474,6 +555,9 @@ class App:
             self.live_analyze(folder, val)
         elif ev == "focus":
             pass
+        elif ev == "hotkey_no_session":
+            beep("error")
+            self.toasts.show("Pas de session en cours", "Ouvre Aim Lab d'abord : l'enregistrement démarre avec lui.", None, 8)
         elif ev == "capture_died":
             self.capture_error = "la capture d'écran s'est arrêtée"
             log(f"processus de capture arrêté (code {val})")

@@ -4,3 +4,5 @@ build/
 dist/
 *.spec
 selftest.txt
+_build.py
+aim_analyzer/_build.py

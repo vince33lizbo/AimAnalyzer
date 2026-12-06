@@ -55,6 +55,18 @@ class Recorder:
             from .rawinput import RawInputListener
             self.listener = RawInputListener(self._on_mouse, self._on_key, self._on_hotkey,
                                              self.settings.hotkey_vk)
+            self._dbg_n = 0
+
+            def dbg(msg):
+                if self._dbg_n < 40:
+                    self._dbg_n += 1
+                    from .config import data_dir
+                    try:
+                        with open(data_dir() / "journal.txt", "a", encoding="utf-8") as f:
+                            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + msg + "\n")
+                    except Exception:
+                        pass
+            self.listener.on_debug = dbg
             self.listener.start()
             if self.listener.error:
                 self.events.put(("error", f"Lecture souris impossible : {self.listener.error}"))
@@ -92,6 +104,7 @@ class Recorder:
 
     def _on_hotkey(self, t: int) -> None:
         if self.session_dir is None:
+            self.events.put(("hotkey_no_session", None))
             return
         with self.lock:
             if self.run_open is None:

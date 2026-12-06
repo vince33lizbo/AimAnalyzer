@@ -28,6 +28,10 @@ jobs:
           python tests/test_detection.py
           python tests/test_analysis.py
 
+      - name: Numéro de version
+        shell: pwsh
+        run: Set-Content -Path aim_analyzer/_build.py -Value 'VERSION = "1.0.${{ github.run_number }}"'
+
       - name: Fabriquer le .exe
         run: >
           pyinstaller --noconfirm --onefile --windowed --name AimAnalyzer

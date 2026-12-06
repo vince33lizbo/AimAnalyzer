@@ -128,6 +128,9 @@ class RawInputListener:
         self.error: Optional[str] = None
         self.absolute_warning = False
         self._hotkey_down = False
+        self.on_debug = None
+        # même touche repérée par sa position physique (F6..F10 = 0x40..0x44)
+        self.hotkey_scan = {0x75: 0x40, 0x76: 0x41, 0x77: 0x42, 0x78: 0x43, 0x79: 0x44}.get(hotkey_vk, -1)
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, name="RawInput", daemon=True)
@@ -203,13 +206,21 @@ class RawInputListener:
                     elif typ == RIM_TYPEKEYBOARD:
                         k = raw.data.keyboard
                         down = 0 if (k.Flags & RI_KEY_BREAK) else 1
-                        if k.VKey == self.hotkey_vk:
+                        is_hot = k.VKey == self.hotkey_vk or (
+                            k.MakeCode == self.hotkey_scan and not (k.Flags & 0x02))
+                        if is_hot:
                             if down and not self._hotkey_down:
                                 try:
                                     self.on_hotkey(t)
                                 except Exception:
                                     pass
                             self._hotkey_down = bool(down)
+                        elif down and (0x70 <= k.VKey <= 0x87 or 0xAD <= k.VKey <= 0xB7) and self.on_debug:
+                            # touches F1-F24 et multimédia : notées pour diagnostiquer le raccourci
+                            try:
+                                self.on_debug(f"touche reçue : VK=0x{k.VKey:02X} code=0x{k.MakeCode:02X}")
+                            except Exception:
+                                pass
                         elif k.MakeCode in move_keys and not (k.Flags & 0x02):  # 0x02 = E0 (flèches)
                             try:
                                 self.on_key(t, k.MakeCode, down)
