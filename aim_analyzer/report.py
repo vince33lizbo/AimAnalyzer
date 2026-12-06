@@ -219,9 +219,6 @@ def analyze_and_report(folder: Path, settings) -> dict:
     page = build_report(summ, series, folder)
     (folder / "report.html").write_text(page, encoding="utf-8")
     # éléments rouges fixes à ignorer à l'avenir
-    if summ.get("static_zones"):
-        settings.ignore_zones = list(settings.ignore_zones) + summ["static_zones"]
-        settings.save()
     # met à jour l'échelle et la focale mesurées
     k, n, f = scale_update_for_settings(summ)
     if n:
@@ -463,3 +460,234 @@ def build_dashboard() -> Path:
     out = data_dir() / "progression.html"
     out.write_text("".join(parts), encoding="utf-8")
     return out
+
+
+# ---------------------------------------------------------------------------
+# Analyse d'un scénario dès qu'il est terminé (pour la centrale)
+# ---------------------------------------------------------------------------
+def analyze_run_live(folder: Path, idx: int, settings) -> dict | None:
+    """Analyse seulement le scénario n° idx de la session en cours."""
+    folder = Path(folder)
+    data = load_session(folder)
+    runs = data["runs"] or []
+    if not (0 <= idx < len(runs)) or runs[idx].get("end_ns") is None:
+        return None
+    r = runs[idx]
+    a, b = r["start_ns"] - 3_000_000_000, r["end_ns"] + 1_000_000_000
+    m = data["mouse"]
+    fr = data["frames"]
+    sub = {"mouse": m[(m["t"] >= a) & (m["t"] <= b)],
+           "keys": data["keys"][(data["keys"]["t"] >= a) & (data["keys"]["t"] <= b)] if len(data["keys"]) else data["keys"],
+           "frames": fr[(fr["t"] >= a) & (fr["t"] <= b)] if len(fr) else fr,
+           "runs": [dict(r)], "meta": data["meta"]}
+    summ = analyze_session(sub, settings)
+    summ.pop("_series", None)
+    ro = (summ.get("runs") or [{}])[0]
+    ro["index"] = idx
+    out = {"index": idx, "scenario": r.get("scenario"), "run": _clean(ro),
+           "scale_source": summ.get("scale_source"), "warnings": summ.get("warnings", [])}
+    (folder / "live").mkdir(exist_ok=True)
+    write_json(folder / "live" / f"run_{idx:03d}.json", out)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Centrale
+# ---------------------------------------------------------------------------
+KEY_FLICK = [("hit", "Tirs sur la cible", "%", True), ("overshoot", "Dépassements", "%", False),
+             ("n_corrections", "Micro-corrections / tir", "", False), ("jitter_px", "Tremblement", "px", False),
+             ("hesitation", "Hésitation", "ms", False), ("reaction", "Réaction", "ms", False)]
+KEY_TRACK = [("on_target", "Temps sur la cible", "%", True), ("lag_ms", "Retard", "ms*", False),
+             ("reversal_rt", "Réaction aux virages", "ms", False), ("jitter_px", "Tremblement", "px", False)]
+
+
+def _fmtk(unit, v):
+    if unit == "ms*":
+        return f"{v:.0f} ms" if _ok(v) else "—"
+    return fmt(unit, v)
+
+
+def _all_runs(current: Path | None) -> list:
+    """Tous les scénarios joués, du plus ancien au plus récent."""
+    from .history import list_sessions
+    from .storage import read_json
+    out = []
+    for s in list_sessions():
+        d = s["dir"]
+        try:
+            day = datetime.fromisoformat(str(s["started"])[:19])
+        except Exception:
+            day = None
+        stats_now = read_json(d / "runs.json", []) or []
+        summ = s["summary"]
+        got = False
+        if summ and summ.get("runs") and not (current is not None and Path(d) == Path(current)):
+            for r in summ["runs"]:
+                if r.get("scenario") == "Non précisé":
+                    continue
+                st = stats_now[r["index"]].get("stats") if r["index"] < len(stats_now) else r.get("stats")
+                out.append({"day": day, "session": d.name, "scenario": r["scenario"], "mode": r.get("mode"),
+                            "flick": r.get("flick"), "tracking": r.get("tracking"), "stats": st or {},
+                            "index": r["index"], "live": False})
+                got = True
+        if not got and (d / "live").exists():
+            for f in sorted((d / "live").glob("run_*.json")):
+                lr = read_json(f, None)
+                if not lr:
+                    continue
+                r = lr["run"]
+                i = lr["index"]
+                sc = (stats_now[i].get("scenario") if i < len(stats_now) else None) or r.get("scenario")
+                st = stats_now[i].get("stats") if i < len(stats_now) else {}
+                out.append({"day": day, "session": d.name, "scenario": sc, "mode": r.get("mode"),
+                            "flick": r.get("flick"), "tracking": r.get("tracking"), "stats": st or {},
+                            "index": i, "live": True})
+    return out
+
+
+def build_centrale(current: Path | None) -> str:
+    from .history import list_sessions, score_links
+    runs = _all_runs(current)
+    parts = [f"<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+             f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
+             f"<title>Centrale — Aim Analyzer</title><style>{CSS}</style></head><body><main>"
+             "<h1>Centrale</h1><p class='sub'>Mise à jour automatique après chaque scénario.</p>"]
+
+    # référence personnelle par scénario (médiane de tous les passages précédents)
+    def ref(scen, sec, key, before):
+        vals = []
+        for r in runs[:before]:
+            if r["scenario"] == scen and isinstance(r.get(sec), dict) and _ok(r[sec].get(key)):
+                vals.append(r[sec][key])
+        return float(np.median(vals)) if len(vals) >= 3 else None
+
+    # --- session en cours ---
+    cur = [i for i, r in enumerate(runs) if current is not None and r["session"] == Path(current).name]
+    if current is not None:
+        parts.append("<h2>Session en cours</h2>")
+        if not cur:
+            parts.append("<div class='card'>Appuie sur F9 au début et à la fin d'un scénario : "
+                         "ses résultats apparaîtront ici quelques secondes après.</div>")
+        for i in cur:
+            r = runs[i]
+            sec = "tracking" if r["mode"] == "tracking" else "flick"
+            keys = KEY_TRACK if sec == "tracking" else KEY_FLICK
+            data = r.get(sec) or {}
+            tiles = []
+            for key, label, unit, hib in keys:
+                v = data.get(key)
+                rv = ref(r["scenario"], sec, key, i)
+                delta = ""
+                if rv is not None and _ok(v) and rv != 0:
+                    ch = (v - rv) / abs(rv)
+                    good = (ch > 0) == hib
+                    if abs(ch) >= 0.05:
+                        delta = f"<div class='l' style='color:{'#15803d' if good else '#c2410c'}'>{'▲' if ch > 0 else '▼'} {abs(ch) * 100:.0f} % vs ta moyenne</div>"
+                    else:
+                        delta = "<div class='l'>≈ ta moyenne</div>"
+                tiles.append(f"<div class='tile'><div class='v'>{_esc(_fmtk(unit, v))}</div>"
+                             f"<div class='l'>{_esc(label)}</div>{delta}</div>")
+            st = r.get("stats") or {}
+            aim = " · ".join(f"{k} {v}" for k, v in (("score", st.get("score")), ("précision", st.get("accuracy")),
+                                                     ("réaction", st.get("rt_ms"))) if v not in (None, ""))
+            parts.append(f"<div class='card'><h3>Scénario n°{r['index'] + 1} — {_esc(r['scenario'] or 'à préciser')}</h3>"
+                         f"<p class='muted'>Stats Aim Lab : {_esc(aim) if aim else 'pas encore saisies'}</p>"
+                         f"<div class='grid'>{''.join(tiles)}</div></div>")
+
+    # --- dernières priorités ---
+    sess = [s for s in list_sessions() if s["summary"] and s["summary"].get("findings") is not None]
+    if sess:
+        last = sess[-1]
+        f = last["summary"]["findings"][:3]
+        parts.append(f"<h2>Tes priorités du moment</h2>")
+        if f:
+            for x in f:
+                sc = "".join(f"<span class='scn'>{_esc(s)}</span>" for s in x["scenarios"])
+                parts.append(f"<div class='card'><h3>{_esc(x['title'])}</h3>"
+                             f"<div class='sev'><i style='width:{max(4, x['severity'])}%'></i></div>"
+                             f"<p>{_esc(x['detail'])}</p>{('<div>' + sc + '</div>') if sc else ''}</div>")
+        else:
+            parts.append("<div class='card'>Aucune faiblesse nette sur ta dernière session.</div>")
+        parts.append(f"<p class='muted'><a href='/report/{_esc(last['dir'].name)}'>Ouvrir le rapport complet de la dernière session →</a></p>")
+
+    # --- évolution scénario par scénario ---
+    by_scen = {}
+    for r in runs:
+        if r["scenario"]:
+            by_scen.setdefault(r["scenario"], []).append(r)
+    if by_scen:
+        parts.append("<h2>Ton évolution, scénario par scénario</h2>")
+    for scen, rs in sorted(by_scen.items(), key=lambda kv: -len(kv[1])):
+        rs = rs[-40:]
+        sec = "tracking" if rs[-1]["mode"] == "tracking" else "flick"
+        keys = KEY_TRACK if sec == "tracking" else KEY_FLICK
+        if len(rs) < 2:
+            parts.append(f"<div class='card'><h3>{_esc(scen)}</h3><p class='muted'>1 passage pour l'instant : "
+                         "la courbe apparaît dès le 2e.</p></div>")
+            continue
+        series = []
+        for key, label, unit, hib in keys[:4]:
+            ys = [(r.get(sec) or {}).get(key) for r in rs]
+            ys = [y if _ok(y) else np.nan for y in ys]
+            if np.isfinite(ys).sum() >= 2:
+                series.append((key, label, unit, hib, ys))
+        scores = [r["stats"].get("score") for r in rs]
+        scores = [float(s) if isinstance(s, (int, float)) else np.nan for s in scores]
+        if np.isfinite(scores).sum() >= 2:
+            series.insert(0, ("score", "Score Aim Lab", "", True, scores))
+        if not series:
+            continue
+        n = len(series)
+        fig, axes = plt.subplots(n, 1, figsize=(7.2, 1.55 * n + 0.5), sharex=True)
+        axes = np.atleast_1d(axes)
+        x = np.arange(len(rs))
+        for ax, (key, label, unit, hib, ys) in zip(axes, series):
+            y = np.array(ys, float)
+            if unit == "%":
+                y = y * 100
+            elif unit == "ms":
+                y = y * 1000
+            ax.plot(x, y, color=C1, lw=1.6, marker="o", ms=3.5, markeredgecolor="white", markeredgewidth=0.8)
+            if np.isfinite(y).sum() >= 4:
+                k = min(5, np.isfinite(y).sum())
+                yy = np.array([np.nanmean(y[max(0, i - k + 1):i + 1]) for i in range(len(y))])
+                ax.plot(x, yy, color=INK, lw=1.2, alpha=0.6)
+            u = unit.replace("*", "")
+            arrow = "↑ mieux" if hib else "↓ mieux"
+            ax.set_ylabel(f"{label}\n{u + ' · ' if u else ''}{arrow}", fontsize=7.5)
+        lab = [f"{r['day'].strftime('%d/%m') if r['day'] else ''}" for r in rs]
+        step = max(1, len(rs) // 10)
+        axes[-1].set_xticks(x[::step])
+        axes[-1].set_xticklabels(lab[::step], fontsize=7.5)
+        axes[0].set_title(f"{scen} — {len(rs)} derniers passages (trait gris : moyenne des 5 derniers)")
+        parts.append(f"<div class='card'><img src='{_png(fig)}' alt=''></div>")
+
+    # --- lien avec le score ---
+    links = [L for L in score_links() if L["links"]]
+    if links:
+        parts.append("<h2>Ce qui fait monter ton score Aim Lab</h2>")
+        for L in links:
+            rows = "".join(
+                f"<tr><td>{_esc(METRIC_LABELS.get(x['metric'], x['metric']))}</td>"
+                f"<td class='n'>{x['rho']:+.2f}</td><td>{'lien net' if x['p'] < 0.05 else 'lien faible'}</td></tr>"
+                for x in L["links"])
+            parts.append(f"<div class='card'><h3>{_esc(L['scenario'])} ({L['n']} passages)</h3><table>"
+                         f"<tr><th>Mesure</th><th>Lien avec le score</th><th></th></tr>{rows}</table></div>")
+
+    # --- sessions ---
+    all_s = [s for s in list_sessions() if (s["dir"] / "report.html").exists()]
+    if all_s:
+        rows = []
+        for s in reversed(all_s[-30:]):
+            try:
+                dt = datetime.fromisoformat(str(s["started"])[:19]).strftime("%d/%m/%Y %Hh%M")
+            except Exception:
+                dt = s["dir"].name
+            n = len((s["summary"] or {}).get("runs") or [])
+            rows.append(f"<tr><td><a href='/report/{_esc(s['dir'].name)}'>{_esc(dt)}</a></td>"
+                        f"<td class='n'>{n} scénario(s)</td></tr>")
+        parts.append("<h2>Toutes tes sessions</h2><div class='card'><table>" + "".join(rows) + "</table></div>")
+    if not runs and not all_s:
+        parts.append("<div class='card'>Rien pour l'instant : lance Aim Lab et joue un scénario avec F9.</div>")
+    parts.append("</main></body></html>")
+    return "".join(parts)

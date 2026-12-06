@@ -19,6 +19,14 @@ BG = "#f6f7f9"
 ACCENT = "#257de0"
 
 
+def _pct(v) -> str:
+    return f"{v * 100:.0f} %" if isinstance(v, (int, float)) and v == v else "—"
+
+
+def _num(v, d=1) -> str:
+    return f"{v:.{d}f}" if isinstance(v, (int, float)) and v == v else "—"
+
+
 def log(msg: str) -> None:
     try:
         with open(data_dir() / "journal.txt", "a", encoding="utf-8") as f:
@@ -133,6 +141,109 @@ class Overlay:
                 self._topmost()
 
 
+class Toasts:
+    """Notifications en haut à droite de l'écran, par-dessus Aim Lab.
+
+    Les fenêtres sont créées une fois au démarrage, hors de l'écran, et ne
+    prennent jamais le focus : Aim Lab reste au premier plan. On clique
+    dessus pour agir.
+    """
+    W, H = 380, 86
+
+    def __init__(self, root: tk.Tk, n: int = 3):
+        self.root = root
+        self.slots = []
+        for _ in range(n):
+            w = tk.Toplevel(root)
+            w.overrideredirect(True)
+            w.configure(bg="#2a2a2a")
+            fr = tk.Frame(w, bg="#161616", padx=14, pady=10, cursor="hand2")
+            fr.pack(fill="both", expand=True, padx=1, pady=1)
+            t = tk.Label(fr, text="", font=("Segoe UI", 11, "bold"), fg="#ffffff", bg="#161616",
+                         anchor="w", justify="left", cursor="hand2")
+            t.pack(fill="x")
+            b = tk.Label(fr, text="", font=("Segoe UI", 9), fg="#c9c9c9", bg="#161616", anchor="w",
+                         justify="left", wraplength=self.W - 40, cursor="hand2")
+            b.pack(fill="x", pady=(2, 0))
+            x = tk.Label(fr, text="✕", font=("Segoe UI", 9), fg="#888888", bg="#161616", cursor="hand2")
+            x.place(relx=1.0, x=-2, y=-4, anchor="ne")
+            w.geometry(f"{self.W}x{self.H}+-4000+-4000")
+            w.update_idletasks()
+            slot = {"w": w, "t": t, "b": b, "x": x, "fr": fr, "busy": False, "cb": None, "job": None, "hwnd": None}
+            for wid in (fr, t, b):
+                wid.bind("<Button-1>", lambda e, sl=slot: self._click(sl))
+            x.bind("<Button-1>", lambda e, sl=slot: self.hide(sl))
+            slot["hwnd"] = self._noactivate(w)
+            self.slots.append(slot)
+
+    def _noactivate(self, w):
+        if os.name != "nt":
+            return None
+        try:
+            import ctypes
+            u = ctypes.windll.user32
+            hwnd = u.GetParent(w.winfo_id()) or w.winfo_id()
+            st = u.GetWindowLongW(hwnd, -20)
+            u.SetWindowLongW(hwnd, -20, st | 0x80 | 0x08000000 | 0x8)  # TOOLWINDOW | NOACTIVATE | TOPMOST
+            return hwnd
+        except Exception:
+            return None
+
+    def _topmost(self, slot):
+        if slot["hwnd"]:
+            try:
+                import ctypes
+                ctypes.windll.user32.SetWindowPos(slot["hwnd"], -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40)
+            except Exception:
+                pass
+        else:
+            try:
+                slot["w"].attributes("-topmost", True)
+            except Exception:
+                pass
+
+    def _place(self):
+        sw = self.root.winfo_screenwidth()
+        k = 0
+        for sl in self.slots:
+            if sl["busy"]:
+                sl["w"].geometry(f"{self.W}x{self.H}+{sw - self.W - 16}+{16 + k * (self.H + 10)}")
+                self._topmost(sl)
+                k += 1
+
+    def show(self, title: str, body: str, on_click=None, seconds: int = 25):
+        free = [s for s in self.slots if not s["busy"]]
+        slot = free[0] if free else self.slots[0]
+        if slot["job"]:
+            self.root.after_cancel(slot["job"])
+        slot["t"].config(text=title)
+        slot["b"].config(text=body)
+        slot["cb"] = on_click
+        slot["busy"] = True
+        slot["job"] = self.root.after(seconds * 1000, lambda: self.hide(slot))
+        self._place()
+
+    def hide(self, slot):
+        slot["busy"] = False
+        if slot["job"]:
+            try:
+                self.root.after_cancel(slot["job"])
+            except Exception:
+                pass
+            slot["job"] = None
+        slot["w"].geometry(f"{self.W}x{self.H}+-4000+-4000")
+        self._place()
+
+    def _click(self, slot):
+        cb = slot["cb"]
+        self.hide(slot)
+        if cb:
+            try:
+                cb()
+            except Exception:
+                log(traceback.format_exc())
+
+
 class App:
     def __init__(self):
         self.settings = Settings.load()
@@ -152,6 +263,15 @@ class App:
         self.capture_error = None
         self.session_wall = None
         self.overlay = Overlay(self.root)
+        self.toasts = Toasts(self.root)
+        from .server import Hub, start_server
+        self.hub = Hub(self.settings, lambda: self.rec.session_dir)
+        try:
+            start_server(self.hub)
+        except Exception:
+            log(traceback.format_exc())
+        self.live_running = False
+        self.live_queue: list = []
         self.rec.start()
         self.root.after(100, self._poll)
         self.root.after(1000, self._refresh_status)
@@ -206,8 +326,8 @@ class App:
         grid = ttk.Frame(r)
         grid.pack(fill="x", padx=18)
         buttons = [
-            ("Dernier rapport", self.open_last_report, "Accent.TButton"),
-            ("Ma progression", self.open_dashboard, "TButton"),
+            ("Centrale", self.open_centrale, "Accent.TButton"),
+            ("Dernier rapport", self.open_last_report, "TButton"),
             ("Mes sessions", self.open_sessions, "TButton"),
             ("Calibrage", self.open_calibration, "TButton"),
             ("Réglages", self.open_settings, "TButton"),
@@ -221,6 +341,90 @@ class App:
 
         self.v_info = tk.StringVar(value=self._calib_text())
         ttk.Label(r, textvariable=self.v_info, wraplength=520, foreground="#666").pack(anchor="w", padx=18, pady=(12, 0))
+
+        # limite de la souris à 125 Hz en arrière-plan (Windows 11)
+        self.hz_frame = ttk.Frame(r, style="Card.TFrame", padding=10)
+        self.v_hz = tk.StringVar(value="")
+        ttk.Label(self.hz_frame, textvariable=self.v_hz, style="Card.TLabel", wraplength=500).pack(anchor="w")
+        self.btn_hz = ttk.Button(self.hz_frame, text="", command=self.toggle_throttle)
+        self.btn_hz.pack(anchor="w", pady=(6, 0))
+        self._refresh_hz()
+
+    def _refresh_hz(self):
+        from .winsettings import throttle_state
+        st = throttle_state()
+        if st == "on":
+            self.v_hz.set("⚠ Windows 11 limite ta souris à 125 Hz pour Aim Analyzer (logiciel en arrière-plan). "
+                          "Débloque-la pour mesurer à 1000 Hz (redémarrage du PC nécessaire).")
+            self.btn_hz.config(text="Débloquer la mesure à 1000 Hz")
+            self.hz_frame.pack(fill="x", padx=18, pady=(12, 0))
+        elif st == "off":
+            self.v_hz.set("Mesure souris à pleine fréquence : activée "
+                          "(si tu viens de la débloquer, redémarre le PC si ce n'est pas déjà fait).")
+            self.btn_hz.config(text="Remettre la limite de Windows")
+            self.hz_frame.pack(fill="x", padx=18, pady=(12, 0))
+        else:
+            self.hz_frame.pack_forget()
+
+    def toggle_throttle(self):
+        from .winsettings import set_throttle, throttle_state
+        on = throttle_state() == "on"
+        if set_throttle(not on):
+            log(f"limite souris arrière-plan : {'désactivée' if on else 'réactivée'}")
+            messagebox.showinfo("Aim Analyzer", "C'est fait. Redémarre le PC pour que le changement s'applique.")
+        else:
+            messagebox.showerror("Aim Analyzer", "Impossible de modifier ce réglage Windows.")
+        self._refresh_hz()
+
+    def open_centrale(self):
+        from .server import open_app_window
+        if self.hub.port:
+            open_app_window(f"http://127.0.0.1:{self.hub.port}/centrale")
+
+    def open_report(self, folder: Path):
+        from .server import open_app_window
+        if self.hub.port:
+            open_app_window(f"http://127.0.0.1:{self.hub.port}/report/{Path(folder).name}")
+        else:
+            open_file(Path(folder) / "report.html")
+
+    def live_analyze(self, folder: Path, idx: int, notify: bool = True):
+        """Analyse un scénario terminé, en arrière-plan, puis met la centrale à jour."""
+        self.live_queue.append((folder, idx, notify))
+        if self.live_running:
+            return
+        self.live_running = True
+
+        def work():
+            while self.live_queue:
+                f, i, nt = self.live_queue.pop(0)
+                try:
+                    from .report import analyze_run_live
+                    res = analyze_run_live(f, i, self.settings)
+                    self.root.after(0, lambda r=res, nt=nt: self._live_done(r, nt))
+                except Exception:
+                    log(traceback.format_exc())
+            self.live_running = False
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _live_done(self, res, notify):
+        self.hub.bump()
+        if not res or not notify:
+            return
+        r = res.get("run") or {}
+        sc = res.get("scenario") or r.get("scenario") or "Scénario"
+        if r.get("flick"):
+            fl = r["flick"]
+            body = (f"{_pct(fl.get('hit'))} sur la cible · {_num(fl.get('n_corrections'))} micro-corrections/tir · "
+                    f"tremblement {_num(fl.get('jitter_px'))} px")
+        elif (r.get("tracking") or {}).get("ok"):
+            tr = r["tracking"]
+            body = f"{_pct(tr.get('on_target'))} du temps sur la cible · retard {_num(tr.get('lag_ms'), 0)} ms"
+        else:
+            body = "Pas assez de données sur ce scénario."
+        name = sc if sc not in (None, "Non précisé") else f"Scénario n°{res['index'] + 1}"
+        self.toasts.show(f"{name} analysé ✓", body + "\nClique pour ouvrir la centrale.", self.open_centrale, 20)
 
     def _calib_text(self) -> str:
         s = self.settings
@@ -262,8 +466,12 @@ class App:
             self.v_run.set(f"Scénario n°{val} en cours… ({self.settings.hotkey_name} pour le terminer)")
         elif ev == "run_ended":
             beep("end")
-            self.v_run.set(f"Scénario n°{val + 1} terminé : saisis tes stats")
-            self.stats_form(self.rec.last_dir, val, live=True)
+            self.v_run.set(f"Scénario n°{val + 1} terminé")
+            folder = self.rec.last_dir
+            self.toasts.show(f"Scénario n°{val + 1} terminé",
+                             "Clique ici pour noter le scénario joué et tes stats Aim Lab.",
+                             lambda f=folder, i=val: self.stats_form(f, i, live=True), 40)
+            self.live_analyze(folder, val)
         elif ev == "focus":
             pass
         elif ev == "capture_died":
@@ -371,20 +579,26 @@ class App:
     def _analysis_done(self, folder, open_after, err):
         self.analyzing = False
         self.v_info.set(self._calib_text())
+        self.hub.bump()
         if err:
             self.v_rec.set("Enregistrement : arrêté — l'analyse a échoué (voir journal.txt)")
+            self.toasts.show("Analyse impossible", "Une erreur est notée dans journal.txt.", None, 20)
             return
         self.v_rec.set("Enregistrement : arrêté — rapport prêt")
         self.v_cap.set("")
         if open_after and (folder / "report.html").exists():
-            open_file(folder / "report.html")
+            summ = read_json(folder / "summary.json", {}) or {}
+            f = (summ.get("findings") or [])
+            body = f"Priorité n°1 : {f[0]['title']}" if f else "Aucune faiblesse nette sur cette session."
+            self.toasts.show("Ton rapport est prêt", body + "\nClique pour l'ouvrir.",
+                             lambda: self.open_report(folder), 60)
 
     def open_last_report(self):
         sess = sorted([d for d in sessions_dir().iterdir() if (d / "report.html").exists()]) if sessions_dir().exists() else []
         if not sess:
             messagebox.showinfo("Aim Analyzer", "Pas encore de rapport : joue une session dans Aim Lab.")
             return
-        open_file(sess[-1] / "report.html")
+        self.open_report(sess[-1])
 
     def open_dashboard(self):
         from .report import build_dashboard
@@ -449,6 +663,7 @@ class App:
                     rr[idx]["stats"] = vals
                     write_json(folder / "runs.json", rr)
             w.destroy()
+            self.hub.bump()
             if on_save:
                 on_save()
 
@@ -491,7 +706,7 @@ class App:
         def open_rep():
             d = sel()
             if d and (d / "report.html").exists():
-                open_file(d / "report.html")
+                self.open_report(d)
             elif d:
                 self.analyze(d, open_after=True)
 

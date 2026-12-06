@@ -102,6 +102,8 @@ class Settings:
                 for k, v in raw.items():
                     if hasattr(s, k):
                         setattr(s, k, v)
+                # les zones fixes sont repérées session par session (jamais mémorisées)
+                s.ignore_zones = []
             except Exception:
                 pass
         return s

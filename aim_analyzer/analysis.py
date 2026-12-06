@@ -578,6 +578,27 @@ class Ctx:
 # ---------------------------------------------------------------------------
 # 6. Analyse des flicks (Gridshot, Sixshot, Spidershot...)
 # ---------------------------------------------------------------------------
+def active_window(fr: "Frames", t0: float, t1: float, need: float = 0.6):
+    """Début et fin réels de l'exercice : la période où des cibles sont à
+    l'écran de façon continue (au moins 80 % des images sur 0,6 s)."""
+    m = (fr.t >= t0) & (fr.t <= t1)
+    tt = fr.t[m]
+    has = fr.n[m] > 0
+    if len(tt) < 30 or not has.any():
+        return None, None
+    fps = 1.0 / max(1e-3, np.median(np.diff(tt))) if len(tt) > 2 else 60
+    w = max(5, int(need * fps))
+    if len(has) < w:
+        return None, None
+    frac = np.convolve(has.astype(float), np.ones(w) / w, mode="valid")
+    ok = np.nonzero(frac >= 0.8)[0]
+    if len(ok) == 0:
+        return None, None
+    a = float(tt[ok[0]]) - 0.05
+    b = float(tt[min(len(tt) - 1, ok[-1] + w - 1)]) + 0.1
+    return max(t0, a), min(t1, b)
+
+
 def analyze_flicks(ctx: Ctx, t_start: float, t_end: float, keys_down_fn=None) -> list:
     aim, fr = ctx.aim, ctx.fr
     clicks = aim.clicks()
@@ -702,6 +723,8 @@ def analyze_flicks(ctx: Ctx, t_start: float, t_end: float, keys_down_fn=None) ->
             # décision : apparition de la cible (ou tir précédent si elle était déjà là)
             t0 = max(t_app, prev) if not before else prev
             rec["reaction"] = float(t_on - t0) if t_on >= t0 else float("nan")
+            if len(out) == 0:  # 1er tir du scénario : pas de vrai temps de réaction
+                rec["reaction"] = float("nan")
             rec["pre_moving"] = bool(t_on < t0)
             if D > tr * 1.2:
                 ux, uy = dx / D, dy / D
@@ -1024,7 +1047,7 @@ def analyze_session(data: dict, settings) -> dict:
             fr.drop_zones(zones)
             out["static_zones"] = zones
             out["warnings"].append(f"{len(zones)} élément(s) rouge(s) fixe(s) à l'écran (interface ou viseur) "
-                                   "ont été ignorés et le seront automatiquement à l'avenir.")
+                                   "ont été ignorés.")
     out["polling_hz"] = aim.polling_rate()
     out["capture_fps"] = fr.fps() if fr is not None else float("nan")
     out["n_mouse_events"] = int(len(mouse))
@@ -1041,6 +1064,15 @@ def analyze_session(data: dict, settings) -> dict:
         rr = [{"i": 0, "t0": float(aim.t[0]), "t1": float(aim.t[-1]), "scenario": "Non précisé", "stats": {}}]
         out["warnings"].append(f"Aucun scénario marqué avec {getattr(settings, 'hotkey_name', 'F9')} : "
                                "toute la session est analysée d'un bloc.")
+
+    # on ne garde que la partie où le scénario tourne vraiment (cibles à l'écran),
+    # pour ignorer les secondes entre F9 et le début de l'exercice
+    if fr is not None:
+        for r in rr:
+            a, b = active_window(fr, r["t0"], r["t1"])
+            if a is not None:
+                r["t0_marked"], r["t1_marked"] = r["t0"], r["t1"]
+                r["t0"], r["t1"] = a, b
 
     # mode de chaque run
     clicks = aim.clicks()
