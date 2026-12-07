@@ -27,6 +27,7 @@ jobs:
         run: |
           python tests/test_detection.py
           python tests/test_analysis.py
+          python tests/test_antiban.py
 
       - name: Numéro de version
         shell: pwsh

@@ -678,7 +678,10 @@ class App:
 
     def toggle_manual(self):
         if self.rec.session_dir is None:
-            self.rec.begin_session()
+            if not self.rec.begin_session():
+                # pas de notification (elle s'afficherait par-dessus le jeu) : simple texte dans la fenêtre
+                self.v_rec.set("Démarrage impossible : un jeu protégé par un anti-triche est lancé. "
+                               "Aim Analyzer reste en pause jusqu'à sa fermeture.")
         else:
             self.rec.end_session()
 
@@ -861,6 +864,10 @@ class App:
 
     # ------------------------------------------------------------- calibrage
     def open_calibration(self):
+        # anti-ban : aucune fenêtre ni lecture de la souris pendant un jeu protégé
+        if getattr(self.rec, "game_running", False) or self.rec.game_guard_active():
+            self.root.after(30000, lambda: None if self.settings.calibrated else self.open_calibration())
+            return
         w = tk.Toplevel(self.root)
         w.title("Calibrage")
         w.configure(bg=BG)

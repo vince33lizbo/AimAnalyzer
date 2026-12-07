@@ -121,6 +121,8 @@ class Recorder:
             self.counts["keys"] += 1
 
     def _on_hotkey(self, t: int) -> None:
+        if self.game_running:
+            return
         if not self.focused:  # seulement dans Aim Lab (pour pouvoir écrire ailleurs)
             return
         if self.session_dir is None:
@@ -202,7 +204,17 @@ class Recorder:
             time.sleep(0.1)
 
     # ---------- session ----------
-    def begin_session(self) -> None:
+    def game_guard_active(self) -> bool:
+        """Vrai si un jeu protégé tourne (vérifié à l'instant, pas seulement au dernier scan)."""
+        if self.game_running:
+            return True
+        return winutil.find_process(self.settings.protected_games) is not None
+
+    def begin_session(self) -> bool:
+        # protection anti-ban : jamais de session (souris + capture d'écran) pendant un jeu protégé,
+        # même si on la demande à la main
+        if self.game_guard_active():
+            return False
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         d = sessions_dir() / stamp
         d.mkdir(parents=True, exist_ok=True)
@@ -230,6 +242,7 @@ class Recorder:
             self.capture_proc.start()
         self.focus_flag.value = 1 if self.focused else 0
         self.events.put(("session_started", str(d)))
+        return True
 
     def end_session(self) -> None:
         d = self.session_dir
