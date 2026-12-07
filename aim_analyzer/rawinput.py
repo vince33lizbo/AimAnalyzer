@@ -27,6 +27,7 @@ WM_CLOSE = 0x0010
 RIM_TYPEMOUSE = 0
 RIM_TYPEKEYBOARD = 1
 RIDEV_INPUTSINK = 0x00000100
+RIDEV_REMOVE = 0x00000001
 RID_INPUT = 0x10000003
 RI_KEY_BREAK = 0x01
 MOUSE_MOVE_ABSOLUTE = 0x01
@@ -122,6 +123,8 @@ HotkeyCb = Callable[[int], None]
 
 
 class RawInputListener:
+    _count = 0
+    _keep = []  # garde en vie les fonctions de rappel Windows
     def __init__(self, on_mouse: MouseCb, on_key: KeyCb, on_hotkey: HotkeyCb, hotkey_vk: int = 0x78):
         self.on_mouse = on_mouse
         self.on_key = on_key
@@ -134,6 +137,7 @@ class RawInputListener:
         self.absolute_warning = False
         self._hotkey_down = False
         self.on_debug = None
+        self.stopped = False
         # même touche repérée par sa position physique (F6..F10 = 0x40..0x44)
         self.hotkey_scan = HOTKEY_SCANCODES.get(hotkey_vk, -1)
 
@@ -158,10 +162,12 @@ class RawInputListener:
             kernel32.SetThreadPriority(kernel32.GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL)
             hinst = kernel32.GetModuleHandleW(None)
             self._proc = WNDPROC(self._wndproc)  # garder une référence
+            RawInputListener._keep.append(self._proc)
             wc = WNDCLASSW()
             wc.lpfnWndProc = self._proc
             wc.hInstance = hinst
-            wc.lpszClassName = "AimAnalyzerRawInput"
+            RawInputListener._count += 1
+            wc.lpszClassName = f"AimAnalyzerRawInput{RawInputListener._count}"
             user32.RegisterClassW(ctypes.byref(wc))
             hwnd = user32.CreateWindowExW(0, wc.lpszClassName, "AimAnalyzer", 0, 0, 0, 0, 0,
                                           HWND_MESSAGE, None, hinst, None)
@@ -233,3 +239,12 @@ class RawInputListener:
                                 pass
             user32.TranslateMessage(ctypes.byref(msg))
             user32.DispatchMessageW(ctypes.byref(msg))
+        # fin d'écoute : on se désinscrit explicitement de la souris et du clavier
+        try:
+            rm = (RAWINPUTDEVICE * 2)()
+            rm[0].usUsagePage, rm[0].usUsage, rm[0].dwFlags, rm[0].hwndTarget = 0x01, 0x02, RIDEV_REMOVE, None
+            rm[1].usUsagePage, rm[1].usUsage, rm[1].dwFlags, rm[1].hwndTarget = 0x01, 0x06, RIDEV_REMOVE, None
+            user32.RegisterRawInputDevices(rm, 2, ctypes.sizeof(RAWINPUTDEVICE))
+        except Exception:
+            pass
+        self.stopped = True

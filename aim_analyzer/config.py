@@ -28,6 +28,27 @@ def sessions_dir() -> Path:
     return data_dir() / "sessions"
 
 
+PROTECTED_GAMES = [
+    # Riot (Vanguard)
+    "VALORANT-Win64-Shipping.exe", "League of Legends.exe",
+    # Epic / EasyAntiCheat
+    "FortniteClient-Win64-Shipping.exe", "FortniteClient-Win64-Shipping_EAC.exe",
+    "FortniteClient-Win64-Shipping_EAC_EOS.exe", "FortniteClient-Win64-Shipping_BE.exe",
+    "EasyAntiCheat.exe", "EasyAntiCheat_EOS.exe", "start_protected_game.exe",
+    # BattlEye
+    "BEService.exe", "BEService_x64.exe",
+    # Call of Duty (Ricochet)
+    "cod.exe", "cod23-cod.exe", "cod24-cod.exe", "cod25-cod.exe", "ModernWarfare.exe", "BlackOps6.exe",
+    # Battlefield (Javelin)
+    "bf6.exe", "BF6.exe", "bf2042.exe", "BF2042.exe",
+    # Marvel Rivals, Overwatch, Apex, CS2, Rainbow Six, PUBG, The Finals, Deadlock, Tarkov, Rust
+    "Marvel-Win64-Shipping.exe", "Overwatch.exe", "r5apex.exe", "r5apex_dx12.exe", "cs2.exe",
+    "RainbowSix.exe", "RainbowSix_BE.exe", "RainbowSix_Vulkan.exe", "TslGame.exe", "Discovery.exe",
+    "project8.exe", "EscapeFromTarkov.exe", "RustClient.exe", "FragPunk.exe",
+    # FACEIT (client de partie)
+    "faceit-ac-client.exe",
+]
+
 SCENARIOS = [
     "Gridshot",
     "Strafetrack",
@@ -56,6 +77,11 @@ class Settings:
 
     # Détection d'Aim Lab
     process_names: list = field(default_factory=lambda: ["AimLab_tb.exe", "AimLab.exe"])
+
+    # Jeux protégés par un anti-triche : quand l'un d'eux tourne, Aim Analyzer
+    # se met en pause complète (aucune lecture souris/clavier, aucune capture,
+    # aucun affichage par-dessus le jeu, aucune mise à jour).
+    protected_games: list = field(default_factory=lambda: list(PROTECTED_GAMES))
 
     # Raccourci début / fin de scénario (code de touche virtuelle Windows, J = 0x4A).
     # Pris en compte seulement quand Aim Lab est au premier plan.
@@ -107,6 +133,8 @@ class Settings:
                 if not raw.get("hk_v2") and raw.get("hotkey_name") == "F9":
                     s.hotkey_vk, s.hotkey_name = 0x4A, "J"
                 s.hk_v2 = True
+                # complète la liste des jeux protégés avec les nouveaux noms connus
+                s.protected_games = sorted(set(s.protected_games) | set(PROTECTED_GAMES), key=str.lower)
                 # les zones fixes sont repérées session par session (jamais mémorisées)
                 s.ignore_zones = []
             except Exception:

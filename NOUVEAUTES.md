@@ -3,6 +3,9 @@
 Chaque mise à jour ajoute sa section en haut de ce fichier. Le texte de NOTES_VERSION.md
 (nouveautés de la version en cours) est affiché dans l'appli après la mise à jour.
 
+## v1.0.7
+- Pause complète automatique quand un jeu protégé par un anti-triche tourne (anti-ban).
+
 ## v1.0.6
 - Notification « Nouveautés » après chaque mise à jour automatique.
 

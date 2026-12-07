@@ -48,9 +48,18 @@ class Recorder:
         self.counts = {"mouse": 0, "keys": 0}
         self.run_started_wall = None
         self.capture_alive = False
+        self.game_running = False
 
     # ---------- démarrage ----------
     def start(self) -> None:
+        self.game_running = winutil.find_process(self.settings.protected_games) is not None
+        if self.game_running:
+            self.events.put(("game_guard", True))
+        else:
+            self._start_listener()
+        threading.Thread(target=self._watch, name="Watch", daemon=True).start()
+
+    def _start_listener(self) -> None:
         if winutil.IS_WINDOWS:
             from .rawinput import RawInputListener
             self.listener = RawInputListener(self._on_mouse, self._on_key, self._on_hotkey,
@@ -70,7 +79,16 @@ class Recorder:
             self.listener.start()
             if self.listener.error:
                 self.events.put(("error", f"Lecture souris impossible : {self.listener.error}"))
-        threading.Thread(target=self._watch, name="Watch", daemon=True).start()
+
+    def _stop_listener(self) -> None:
+        li = self.listener
+        self.listener = None
+        if li is not None:
+            li.stop()
+            for _ in range(50):
+                if li.stopped:
+                    break
+                time.sleep(0.02)
 
     def shutdown(self) -> None:
         self._stop.set()
@@ -141,6 +159,21 @@ class Recorder:
             now = time.time()
             if now - last_scan > 1.5:
                 last_scan = now
+                # protection anti-ban : un jeu protégé tourne -> pause complète
+                game = winutil.find_process(self.settings.protected_games) is not None
+                if game and not self.game_running:
+                    self.game_running = True
+                    if self.session_dir is not None:
+                        self.end_session()
+                    self._stop_listener()
+                    self.events.put(("game_guard", True))
+                elif not game and self.game_running:
+                    self.game_running = False
+                    self._start_listener()
+                    self.events.put(("game_guard", False))
+                if self.game_running:
+                    time.sleep(0.5)
+                    continue
                 running = winutil.find_process(self.settings.process_names)
                 if running and self.session_dir is None and self.auto:
                     self.aimlab_pid = running

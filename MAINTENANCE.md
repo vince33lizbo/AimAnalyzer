@@ -26,6 +26,12 @@ Guide pour la tâche planifiée qui améliore le logiciel chaque jour.
    (auto-test du .exe compris). S'il échoue : corriger tout de suite, ne jamais laisser une release cassée.
 
 ## Règles
+- ANTI-BAN (prioritaire) : quand un jeu protégé par un anti-triche tourne (liste `PROTECTED_GAMES` dans
+  config.py), l'appli doit rester en pause complète : aucune lecture Raw Input, aucune capture d'écran,
+  aucune fenêtre par-dessus le jeu, aucune mise à jour/relance. Ne jamais affaiblir cette protection ;
+  on peut seulement ajouter des jeux à la liste.
+- La tâche planifiée ne fait que LIRE des fichiers sur le PC de Vincent : jamais de contrôle de l'ordinateur,
+  jamais lancer/fermer/installer un programme.
 - Ne jamais enregistrer d'autres touches que les 4 touches de déplacement et le raccourci.
 - Ne jamais rien envoyer sur internet depuis l'appli (seule exception : vérifier les mises à jour sur GitHub).
 - Ne pas modifier les réglages Windows ou G HUB de Vincent sans lui demander.

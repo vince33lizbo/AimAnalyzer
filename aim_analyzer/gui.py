@@ -234,7 +234,11 @@ class Toasts:
                 self._topmost(sl)
                 k += 1
 
+    quiet = None  # fonction : True quand un jeu protégé tourne -> aucune fenêtre par-dessus
+
     def show(self, title: str, body: str, on_click=None, seconds: int = 25):
+        if self.quiet and self.quiet():
+            return
         free = [s for s in self.slots if not s["busy"]]
         slot = free[0] if free else self.slots[0]
         if slot["job"]:
@@ -287,6 +291,7 @@ class App:
         self.session_wall = None
         self.overlay = Overlay(self.root)
         self.toasts = Toasts(self.root)
+        self.toasts.quiet = lambda: bool(getattr(self.rec, "game_running", False))
         from .server import Hub, start_server
         self.hub = Hub(self.settings, lambda: self.rec.session_dir)
         try:
@@ -432,7 +437,8 @@ class App:
         info = self._pending_update
         if not info:
             return
-        if self.rec.session_dir is not None or self.analyzing or self.live_running:
+        if (self.rec.session_dir is not None or self.analyzing or self.live_running
+                or getattr(self.rec, "game_running", False)):
             self.root.after(15000, self._try_update)  # on attend la fin de la session
             return
         self._pending_update = None
@@ -565,6 +571,18 @@ class App:
             self.live_analyze(folder, val)
         elif ev == "focus":
             pass
+        elif ev == "game_guard":
+            if val:
+                log("jeu protégé détecté : pause complète (anti-ban)")
+                self.overlay.show(False)
+                for sl in self.toasts.slots:
+                    if sl["busy"]:
+                        self.toasts.hide(sl)
+                self.v_aimlab.set("⏸ En pause : un jeu protégé par un anti-triche est lancé")
+                self.v_rec.set("Aucune lecture de la souris ni de l'écran tant que le jeu tourne.")
+            else:
+                log("jeu protégé fermé : reprise")
+                self.v_rec.set("Enregistrement : arrêté")
         elif ev == "hotkey_no_session":
             beep("error")
             self.toasts.show("Pas de session en cours", "Ouvre Aim Lab d'abord : l'enregistrement démarre avec lui.", None, 8)
@@ -599,7 +617,8 @@ class App:
 
     def _refresh_overlay(self):
         try:
-            on = self.rec.session_dir is not None and self.rec.focused
+            on = (self.rec.session_dir is not None and self.rec.focused
+                  and not getattr(self.rec, "game_running", False))
             self.overlay.show(on)
             if on:
                 cap, bad = self._capture_state()
@@ -620,6 +639,9 @@ class App:
         self.root.after(250, self._refresh_overlay)
 
     def _refresh_status(self):
+        if getattr(self.rec, "game_running", False):
+            self.root.after(1000, self._refresh_status)
+            return
         try:
             if self.rec.session_dir is not None:
                 foc = "au premier plan" if self.rec.focused else "en arrière-plan (pause)"
