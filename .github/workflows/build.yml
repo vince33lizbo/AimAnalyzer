@@ -37,7 +37,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --onefile --windowed --name AimAnalyzer
           --collect-submodules dxcam --collect-submodules comtypes
-          --hidden-import scipy.signal --hidden-import scipy.ndimage --hidden-import scipy.stats
+          --hidden-import PIL.ImageTk --hidden-import PIL._tkinter_finder --hidden-import scipy.signal --hidden-import scipy.ndimage --hidden-import scipy.stats
           run_aim_analyzer.py
 
       - name: Vérifier le .exe
