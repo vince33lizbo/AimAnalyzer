@@ -142,10 +142,16 @@ class Overlay:
             self.w.attributes("-alpha", 0.88)
         except Exception:
             pass
-        self.w.configure(bg=BG)
-        self.lbl = tk.Label(self.w, text="Aim Analyzer", font=("Segoe UI", 11, "bold"), fg=INK,
-                            bg=BG, padx=14, pady=7)
-        self.lbl.pack()
+        self.w.configure(bg=SURF3)
+        box = tk.Frame(self.w, bg=SURF)
+        box.pack(padx=1, pady=1)
+        self.dot = tk.Label(box, text="●", font=("Segoe UI", 14), fg=ACCENT, bg=SURF, padx=0)
+        self.dot.pack(side="left", padx=(14, 8), pady=6)
+        self.lbl = tk.Label(box, text="Aim Analyzer", font=("Segoe UI", 12, "bold"), fg=INK,
+                            bg=SURF, pady=8)
+        self.lbl.pack(side="left")
+        self.sub = tk.Label(box, text="", font=("Segoe UI", 10), fg=INK2, bg=SURF, padx=0)
+        self.sub.pack(side="left", padx=(10, 16))
         self.w.geometry("+-3000+-3000")
         self.w.update_idletasks()
         self.hwnd = None
@@ -182,10 +188,12 @@ class Overlay:
         except Exception:
             pass
 
-    def set(self, text: str, color: str):
+    def set(self, text: str, color: str, sub: str = ""):
         # jamais de rouge : c'est la couleur des cibles
-        if self.lbl.cget("text") != text or self.lbl.cget("fg") != color:
+        if self.lbl.cget("text") != text or self.lbl.cget("fg") != color or self.sub.cget("text") != sub:
             self.lbl.config(text=text, fg=color)
+            self.dot.config(fg=color)
+            self.sub.config(text=sub)
         if time.time() - self._last_top > 1.0:
             self._last_top = time.time()
             self._topmost()
@@ -733,18 +741,24 @@ class App:
             self.overlay.show(on)
             if on:
                 cap, bad = self._capture_state()
+                hk = self.settings.hotkey_label()
                 if self.rec.run_open is not None:
-                    el = int(time.time() - (self.rec.run_started_wall or time.time()))
                     n = len(self.rec.runs) + 1
-                    txt = f"● SCÉNARIO {n} ENREGISTRÉ  {el // 60}:{el % 60:02d}   ·  {self.settings.hotkey_label()} = fin"
-                    col = "#4ade80"
+                    if self.rec.run_live(capture_ok=not bad):
+                        live_wall = self.rec.run_open.setdefault("_live_wall", time.time())
+                        el = int(time.time() - live_wall)
+                        txt, col = f"ENREGISTREMENT  ·  scénario {n}  ·  {el // 60}:{el % 60:02d}", GOOD
+                        sub = f"{hk} = fin"
+                    else:
+                        txt, col = "EN ATTENTE DU DÉBUT", WARN
+                        sub = "passe au vert à ton premier tir"
                 else:
-                    txt = f"Aim Analyzer prêt — {self.settings.hotkey_label()} au début du scénario"
-                    col = "#e5e7eb"
+                    txt, col, sub = "PRÊT", ACCENT_HI, f"{hk} au début du scénario"
                 if bad:
-                    txt += f"   ⚠ {cap}"
-                    col = "#fbbf24"
-                self.overlay.set(txt, col)
+                    sub = f"⚠ {cap}"
+                    if self.rec.run_open is None:
+                        col = WARN
+                self.overlay.set(txt, col, sub)
         except Exception:
             pass
         self.root.after(250, self._refresh_overlay)

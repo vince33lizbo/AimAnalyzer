@@ -1,5 +1,7 @@
 ## Nouveautés
 
-- F9 marche de nouveau pour marquer le début et la fin d'un scénario, en plus de J. Utilise celle que tu préfères.
-- Pendant ta séance du 14 décembre, tu as appuyé sur F9, mais seul J était reconnu : le scénario n'a pas été marqué et toute la séance a été analysée d'un bloc. Ça n'arrivera plus.
-- Les textes de l'appli indiquent maintenant « J (ou F9) ».
+- Nouveau look inspiré d'Apple : fond sombre, cartes arrondies, gros bouton « Ouvrir la centrale » et menu façon « Réglages » de l'iPhone. Les rapports et la centrale passent aussi au sombre, avec les chiffres importants en grand.
+- Nouvel indicateur en haut à gauche de l'écran, dans Aim Lab :
+  - bleu « PRÊT » : tout est en place, appuie sur J (ou F9) au début du scénario ;
+  - orange « EN ATTENTE DU DÉBUT » : le raccourci est pris en compte, l'appli attend la fin du compte à rebours d'Aim Lab ;
+  - vert « ENREGISTREMENT » : le scénario a vraiment commencé (à ton premier tir, quand les cibles bougent), avec le chrono.

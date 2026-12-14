@@ -3,6 +3,10 @@
 Chaque mise à jour ajoute sa section en haut de ce fichier. Le texte de NOTES_VERSION.md
 (nouveautés de la version en cours) est affiché dans l'appli après la mise à jour.
 
+## v1.0.10
+- Nouveau look inspiré d'Apple (fenêtre, rapports, centrale).
+- Indicateur à l'écran : bleu = prêt, orange = attente du début, vert = enregistrement réel.
+
 ## v1.0.9
 - F9 (l'ancien raccourci) marche de nouveau en plus de J pour marquer un scénario.
 

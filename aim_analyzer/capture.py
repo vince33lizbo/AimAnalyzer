@@ -123,11 +123,29 @@ def _open_camera(w: int, h: int):
     return "mss", sct, errors
 
 
-def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focus_flag) -> None:
-    """Point d'entrée du processus de capture (toutes les erreurs sont journalisées)."""
+def blobs_changed(prev: np.ndarray, cur: np.ndarray, tol_px: float = 10.0) -> bool:
+    """Vrai si les cibles ont bougé, sont apparues ou ont disparu entre deux images.
+
+    Les éléments rouges fixes de l'interface ne bougent jamais : seul un scénario
+    en cours (cibles touchées, caméra qui tourne, cible qui se déplace) fait changer
+    la scène. Sert à savoir quand le scénario a VRAIMENT commencé.
+    """
+    a = np.asarray(prev, dtype=float).reshape(-1, 4)[:, :2] if len(prev) else np.zeros((0, 2))
+    b = np.asarray(cur, dtype=float).reshape(-1, 4)[:, :2] if len(cur) else np.zeros((0, 2))
+    if len(a) == 0 and len(b) == 0:
+        return False
+    if len(a) == 0 or len(b) == 0:
+        return True
+    d = np.sqrt(((a[:, None, :] - b[None, :, :]) ** 2).sum(-1))
+    return bool((d.min(axis=1) > tol_px).any() or (d.min(axis=0) > tol_px).any())
+
+
+def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focus_flag, activity=None) -> None:
+    """Point d'entrée du processus de capture (toutes les erreurs sont journalisées).
+    `activity` (facultatif, mp.Value 'q') reçoit l'heure de la dernière image où les cibles ont changé."""
     _write_status(status_path, {"state": "démarrage"})
     try:
-        _capture_loop(out_path, status_path, settings, stop_evt, focus_flag)
+        _capture_loop(out_path, status_path, settings, stop_evt, focus_flag, activity)
     except Exception:
         import traceback
         tb = traceback.format_exc()
@@ -135,7 +153,7 @@ def capture_main(out_path: str, status_path: str, settings: dict, stop_evt, focu
         _write_status(status_path, {"state": "erreur", "error": tb[-600:]})
 
 
-def _capture_loop(out_path: str, status_path: str, settings: dict, stop_evt, focus_flag) -> None:
+def _capture_loop(out_path: str, status_path: str, settings: dict, stop_evt, focus_flag, activity=None) -> None:
     from .winutil import enable_high_res_timer, set_dpi_aware, screen_size
 
     set_dpi_aware()
@@ -166,6 +184,8 @@ def _capture_loop(out_path: str, status_path: str, settings: dict, stop_evt, foc
     mon = None
     if kind == "mss":
         mon = cam.monitors[1]
+    ref_blobs = np.zeros((0, 4))
+    ref_t = 0
 
     def write_status(extra=None):
         st = {"state": "ok", "backend": kind, "stride": det.stride, "fps": 0.0, "proc_ms": 0.0, "w": w, "h": h}
@@ -207,6 +227,12 @@ def _capture_loop(out_path: str, status_path: str, settings: dict, stop_evt, foc
             rec["b"][:] = 0
             if len(blobs):
                 rec["b"][: len(blobs)] = blobs
+            # la scène change-t-elle ? (comparaison avec l'image d'il y a ~0,25 s)
+            if activity is not None and t - ref_t > 250_000_000:
+                cur = np.asarray(blobs, dtype=float).reshape(-1, 4) if len(blobs) else np.zeros((0, 4))
+                if ref_t and blobs_changed(ref_blobs, cur):
+                    activity.value = t
+                ref_blobs, ref_t = cur, t
             nb += 1
             if nb == len(buf) or (time.perf_counter() - t_flush > 1.0):
                 buf[:nb].tofile(f)

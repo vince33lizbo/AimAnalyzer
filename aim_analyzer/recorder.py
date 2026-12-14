@@ -34,6 +34,9 @@ class Recorder:
         self.capture_proc: Optional[mp.Process] = None
         self.stop_evt = None
         self.focus_flag = mp.Value("b", 0)
+        # heure (horloge haute précision) de la dernière image où les cibles ont bougé
+        self.activity_ns = mp.Value("q", 0)
+        self.last_click_ns = 0  # dernier clic gauche dans Aim Lab (pour savoir quand le scénario a commencé)
         self.focused = False
         self.aimlab_pid: Optional[int] = None
         self.runs: list = []
@@ -105,6 +108,8 @@ class Recorder:
             sink(t, dx, dy, btn)
         w = self.mouse_w
         if w is not None and self.focused:
+            if btn & 0x0001:
+                self.last_click_ns = t
             w.append(t, dx, dy, btn, 0)
             self.counts["mouse"] += 1
 
@@ -221,6 +226,7 @@ class Recorder:
         d.mkdir(parents=True, exist_ok=True)
         self.runs = []
         self.run_open = None
+        self.activity_ns.value = 0
         self.counts = {"mouse": 0, "keys": 0}
         meta = {"started": datetime.now().isoformat(timespec="seconds"),
                 "t0_ns": time.perf_counter_ns(), "settings": asdict(self.settings)}
@@ -238,7 +244,7 @@ class Recorder:
             self.capture_proc = mp.Process(
                 target=capture_main,
                 args=(str(d / "frames.bin"), str(d / "capture_status.json"),
-                      asdict(self.settings), self.stop_evt, self.focus_flag),
+                      asdict(self.settings), self.stop_evt, self.focus_flag, self.activity_ns),
                 daemon=True)
             self.capture_proc.start()
         self.focus_flag.value = 1 if self.focused else 0
@@ -277,6 +283,22 @@ class Recorder:
         meta["t1_ns"] = time.perf_counter_ns()
         write_json(d / "meta.json", meta)
         self.events.put(("session_ended", str(d)))
+
+    def run_live(self, capture_ok: bool = True) -> bool:
+        """Vrai quand le scénario marqué a vraiment commencé : premier tir après l'appui sur le
+        raccourci (le compte à rebours d'Aim Lab est passé), et cibles qui bougent à l'écran.
+        Une fois commencé, le reste jusqu'à la fin du scénario."""
+        ro = self.run_open
+        if not ro:
+            return False
+        if ro.get("live"):
+            return True
+        start = ro["start_ns"]
+        clicked = self.last_click_ns > start
+        seen = self.activity_ns.value > start
+        if clicked and (seen or not capture_ok):
+            ro["live"] = True
+        return bool(ro.get("live"))
 
     def set_run_info(self, idx: int, scenario: str, stats: dict) -> None:
         with self.lock:
