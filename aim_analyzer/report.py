@@ -24,40 +24,67 @@ from .diagnosis import diagnose, strengths  # noqa: E402
 from .history import TRACKED, previous_summaries, score_links, weekly  # noqa: E402
 from .storage import load_session, write_json  # noqa: E402
 
-# palette (bleu, orange, turquoise) + encres de texte
-C1, C2, C3 = "#257de0", "#f47230", "#00b894"
-INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+# Palette du thème sombre (mêmes couleurs que la fenêtre de l'appli).
+# Jamais de rouge vif : c'est la couleur des cibles d'Aim Lab.
+C1, C2, C3 = "#6c8cff", "#f5a524", "#2dd4bf"
+INK, INK2, GRID = "#e9ecf3", "#8b93a7", "#232838"
+SURF, SURF2 = "#121520", "#181c29"
 
 plt.rcParams.update({
-    "font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": "#bbbbbb",
-    "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2,
+    "font.family": ["Segoe UI", "DejaVu Sans"], "font.size": 9, "axes.edgecolor": "#2c3243",
+    "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "text.color": INK,
+    "axes.facecolor": SURF, "figure.facecolor": SURF, "savefig.facecolor": SURF,
     "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
-    "grid.color": GRID, "grid.linewidth": 0.6, "axes.titlesize": 10, "axes.titlecolor": INK,
-    "axes.titleweight": "bold", "axes.titlelocation": "left",
+    "grid.color": GRID, "grid.linewidth": 0.6, "axes.titlesize": 10.5, "axes.titlecolor": INK,
+    "axes.titleweight": "bold", "axes.titlelocation": "left", "axes.titlepad": 12,
+    "legend.labelcolor": INK2, "xtick.major.size": 0, "ytick.major.size": 0, "axes.axisbelow": True,
 })
 
 CSS = """
-:root{--bg:#fafafa;--card:#fff;--ink:#191919;--ink2:#666;--line:#e6e6e6;--accent:#257de0;--warn:#c2410c}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Segoe UI,sans-serif}
-main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 10px}h3{font-size:16px;margin:0 0 6px}
-.sub{color:var(--ink2);margin:0 0 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:10px 0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.tile .v{font-size:22px;font-weight:650}.tile .l{color:var(--ink2);font-size:13px}
-.sev{height:6px;background:#eee;border-radius:3px;margin:8px 0 10px}.sev>i{display:block;height:6px;border-radius:3px;background:var(--warn)}
-.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:12px;padding:1px 8px;margin:2px 4px 2px 0;color:var(--ink2)}
-.scn{display:inline-block;font-size:13px;background:#eef5fd;color:#1b5fae;border-radius:12px;padding:2px 10px;margin:2px 4px 2px 0}
-table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
-th{color:var(--ink2);font-weight:600}td.n{text-align:right;font-variant-numeric:tabular-nums}
-img{max-width:100%;height:auto}.muted{color:var(--ink2);font-size:13px}.warn{color:var(--warn)}
-ul{margin:6px 0 0 18px;padding:0}
+:root{--bg:#0b0d14;--card:#121520;--card2:#181c29;--line:#232838;--ink:#e9ecf3;--ink2:#8b93a7;--ink3:#5d6578;
+--accent:#6c8cff;--accent2:#8fa7ff;--good:#34d399;--warn:#f5a524;--radius:14px}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.6 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+background:radial-gradient(1200px 500px at 10% -10%,rgba(108,140,255,.14),transparent 60%),var(--bg);
+-webkit-font-smoothing:antialiased;min-height:100vh}
+main{max-width:1000px;margin:0 auto;padding:44px 28px 80px}
+h1{font:700 32px/1.15 "Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h1::before{content:"AIM ANALYZER";display:block;font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--accent2);margin-bottom:10px}
+h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--ink2);margin:44px 0 14px}
+h3{font-size:16px;font-weight:650;margin:0 0 8px;letter-spacing:-.005em}
+p{margin:8px 0}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+.sub{color:var(--ink2);margin:0 0 28px;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;margin:12px 0;
+box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -18px rgba(0,0,0,.6)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:4px 0}
+.tile{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px}
+.tile .v{font:700 30px/1.1 "Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;letter-spacing:-.02em;
+font-variant-numeric:tabular-nums;margin-bottom:6px}
+.tile .l{color:var(--ink2);font-size:13px}
+.sev{height:6px;background:var(--card2);border-radius:99px;margin:10px 0 14px;overflow:hidden}
+.sev>i{display:block;height:6px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--warn))}
+.tag{display:inline-block;font-size:12.5px;background:var(--card2);border:1px solid var(--line);border-radius:99px;
+padding:3px 10px;margin:3px 6px 3px 0;color:var(--ink2)}
+.scn{display:inline-block;font-size:13px;font-weight:600;background:rgba(108,140,255,.14);color:var(--accent2);
+border-radius:99px;padding:3px 11px;margin:3px 6px 3px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{color:var(--ink3);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+tr:hover td{background:rgba(255,255,255,.015)}
+img{max-width:100%;height:auto;border-radius:8px;display:block}
+.muted{color:var(--ink2);font-size:13px}.warn{color:var(--warn)}
+ul{margin:10px 0 0 20px;padding:0}li{margin:4px 0}li::marker{color:var(--accent)}
+b{font-weight:650}
 """
 
 
 def _png(fig) -> str:
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor="white")
+    fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor=SURF)
     plt.close(fig)
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
@@ -132,11 +159,11 @@ def chart_click_errors(flicks) -> str | None:
     P = np.clip(P, -3, 3)
     fig, ax = plt.subplots(figsize=(3.6, 3.6))
     th = np.linspace(0, 2 * np.pi, 200)
-    ax.fill(np.cos(th), np.sin(th), color="#f3f3f3", zorder=0)
-    ax.plot(np.cos(th), np.sin(th), color="#999", lw=1)
-    ax.scatter(P[:, 0], P[:, 1], s=14, color=C1, alpha=0.55, edgecolors="white", linewidths=0.6)
+    ax.fill(np.cos(th), np.sin(th), color=SURF2, zorder=0)
+    ax.plot(np.cos(th), np.sin(th), color="#3a4157", lw=1)
+    ax.scatter(P[:, 0], P[:, 1], s=14, color=C1, alpha=0.55, edgecolors=SURF, linewidths=0.6)
     mx, my = np.median(P[:, 0]), np.median(P[:, 1])
-    ax.scatter([mx], [my], s=60, color=C2, edgecolors="white", linewidths=1.5, zorder=5, label="Point moyen")
+    ax.scatter([mx], [my], s=60, color=C2, edgecolors=SURF, linewidths=1.5, zorder=5, label="Point moyen")
     ax.set_xlim(-2.2, 2.2)
     ax.set_ylim(2.2, -2.2)
     ax.set_aspect("equal")
@@ -424,7 +451,7 @@ def build_dashboard() -> Path:
             fig, ax = plt.subplots(figsize=(7.2, 2.4))
             xs = [p[0] for p in pts]
             ys = [p[1] for p in pts]
-            ax.plot(xs, ys, color=C1, lw=2, marker="o", ms=5, markeredgecolor="white")
+            ax.plot(xs, ys, color=C1, lw=2, marker="o", ms=5, markeredgecolor=SURF)
             ax.set_title(f"{label}" + (" (plus haut = mieux)" if hib else " (plus bas = mieux)"))
             ax.set_ylabel(unit)
             ax.tick_params(axis="x", labelsize=8)
@@ -582,7 +609,7 @@ def build_centrale(current: Path | None) -> str:
                     ch = (v - rv) / abs(rv)
                     good = (ch > 0) == hib
                     if abs(ch) >= 0.05:
-                        delta = f"<div class='l' style='color:{'#15803d' if good else '#c2410c'}'>{'▲' if ch > 0 else '▼'} {abs(ch) * 100:.0f} % vs ta moyenne</div>"
+                        delta = f"<div class='l' style='color:{'#34d399' if good else '#f5a524'}'>{'▲' if ch > 0 else '▼'} {abs(ch) * 100:.0f} % vs ta moyenne</div>"
                     else:
                         delta = "<div class='l'>≈ ta moyenne</div>"
                 tiles.append(f"<div class='tile'><div class='v'>{_esc(_fmtk(unit, v))}</div>"
@@ -647,7 +674,7 @@ def build_centrale(current: Path | None) -> str:
                 y = y * 100
             elif unit == "ms":
                 y = y * 1000
-            ax.plot(x, y, color=C1, lw=1.6, marker="o", ms=3.5, markeredgecolor="white", markeredgewidth=0.8)
+            ax.plot(x, y, color=C1, lw=1.6, marker="o", ms=3.5, markeredgecolor=SURF, markeredgewidth=0.8)
             if np.isfinite(y).sum() >= 4:
                 k = min(5, np.isfinite(y).sum())
                 yy = np.array([np.nanmean(y[max(0, i - k + 1):i + 1]) for i in range(len(y))])

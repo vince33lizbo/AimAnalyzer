@@ -16,8 +16,54 @@ from tkinter import messagebox, ttk
 from .config import SCENARIOS, Settings, data_dir, sessions_dir
 from .storage import read_json, write_json
 
-BG = "#f6f7f9"
-ACCENT = "#257de0"
+# Thème sombre (mêmes couleurs que les rapports). Jamais de rouge vif : c'est la couleur des cibles.
+BG = "#0b0d14"
+SURF = "#121520"
+SURF2 = "#181c29"
+SURF3 = "#20263a"
+LINE = "#232838"
+INK = "#e9ecf3"
+INK2 = "#8b93a7"
+INK3 = "#5d6578"
+ACCENT = "#6c8cff"
+ACCENT_HI = "#8fa7ff"
+ACCENT_LO = "#5574e6"
+GOOD = "#34d399"
+WARN = "#f5a524"
+PAUSE = "#a78bfa"
+
+
+def pick_font(root, *names) -> str:
+    try:
+        import tkinter.font as tkfont
+        fams = set(tkfont.families(root))
+        for n in names:
+            if n in fams:
+                return n
+    except Exception:
+        pass
+    return names[-1]
+
+
+def dark_titlebar(win) -> None:
+    """Barre de titre sombre (Windows 10/11) : ne touche qu'aux fenêtres d'Aim Analyzer."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+        val = ctypes.c_int(1)
+        for attr in (20, 19):  # DWMWA_USE_IMMERSIVE_DARK_MODE (nouveau, puis ancien numéro)
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                break
+        # coins arrondis + couleur de la bordure (Windows 11, ignoré ailleurs)
+        corner = ctypes.c_int(2)
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner), ctypes.sizeof(corner))
+        border = ctypes.c_int(0x00382823)  # COLORREF = 0x00BBGGRR -> #232838
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border), ctypes.sizeof(border))
+    except Exception:
+        pass
 
 
 def _pct(v) -> str:
@@ -108,9 +154,9 @@ class Overlay:
             self.w.attributes("-alpha", 0.88)
         except Exception:
             pass
-        self.w.configure(bg="#111111")
-        self.lbl = tk.Label(self.w, text="Aim Analyzer", font=("Segoe UI", 11, "bold"), fg="#ffffff",
-                            bg="#111111", padx=12, pady=6)
+        self.w.configure(bg=BG)
+        self.lbl = tk.Label(self.w, text="Aim Analyzer", font=("Segoe UI", 11, "bold"), fg=INK,
+                            bg=BG, padx=14, pady=7)
         self.lbl.pack()
         self.w.geometry("+-3000+-3000")
         self.w.update_idletasks()
@@ -179,16 +225,17 @@ class Toasts:
         for _ in range(n):
             w = tk.Toplevel(root)
             w.overrideredirect(True)
-            w.configure(bg="#2a2a2a")
-            fr = tk.Frame(w, bg="#161616", padx=14, pady=10, cursor="hand2")
-            fr.pack(fill="both", expand=True, padx=1, pady=1)
-            t = tk.Label(fr, text="", font=("Segoe UI", 11, "bold"), fg="#ffffff", bg="#161616",
+            w.configure(bg=LINE)
+            tk.Frame(w, bg=ACCENT, width=3).pack(side="left", fill="y", pady=1, padx=(1, 0))
+            fr = tk.Frame(w, bg=SURF, padx=14, pady=10, cursor="hand2")
+            fr.pack(fill="both", expand=True, padx=(0, 1), pady=1)
+            t = tk.Label(fr, text="", font=("Segoe UI", 11, "bold"), fg=INK, bg=SURF,
                          anchor="w", justify="left", cursor="hand2")
             t.pack(fill="x")
-            b = tk.Label(fr, text="", font=("Segoe UI", 9), fg="#c9c9c9", bg="#161616", anchor="w",
+            b = tk.Label(fr, text="", font=("Segoe UI", 9), fg=INK2, bg=SURF, anchor="w",
                          justify="left", wraplength=self.W - 40, cursor="hand2")
             b.pack(fill="x", pady=(2, 0))
-            x = tk.Label(fr, text="✕", font=("Segoe UI", 9), fg="#888888", bg="#161616", cursor="hand2")
+            x = tk.Label(fr, text="✕", font=("Segoe UI", 9), fg=INK3, bg=SURF, cursor="hand2")
             x.place(relx=1.0, x=-2, y=-4, anchor="ne")
             w.geometry(f"{self.W}x{self.H}+-4000+-4000")
             w.update_idletasks()
@@ -279,8 +326,8 @@ class App:
         self.rec = Recorder(self.settings, self.events)
         self.root = tk.Tk()
         self.root.title("Aim Analyzer")
-        self.root.geometry("560x600")
-        self.root.minsize(520, 560)
+        self.root.geometry("600x680")
+        self.root.minsize(560, 660)
         self.root.configure(bg=BG)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         self._style()
@@ -310,74 +357,177 @@ class App:
 
     # ------------------------------------------------------------------ UI
     def _style(self):
-        st = ttk.Style(self.root)
+        r = self.root
+        self.F = pick_font(r, "Segoe UI Variable Text", "Segoe UI", "Helvetica")
+        self.FD = pick_font(r, "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", "Helvetica")
+        F, FD = self.F, self.FD
+        st = ttk.Style(r)
         try:
             st.theme_use("clam")
         except Exception:
             pass
+        st.configure(".", background=BG, foreground=INK, font=(F, 10), bordercolor=LINE,
+                     lightcolor=LINE, darkcolor=LINE, troughcolor=SURF, focuscolor=ACCENT,
+                     selectbackground=ACCENT, selectforeground="white", insertcolor=INK)
         st.configure("TFrame", background=BG)
-        st.configure("Card.TFrame", background="white", relief="solid", borderwidth=1)
-        st.configure("TLabel", background=BG, font=("Segoe UI", 10))
-        st.configure("Card.TLabel", background="white", font=("Segoe UI", 10))
-        st.configure("Title.TLabel", background=BG, font=("Segoe UI", 16, "bold"))
-        st.configure("Big.TLabel", background="white", font=("Segoe UI", 12, "bold"))
-        st.configure("Muted.TLabel", background="white", foreground="#666", font=("Segoe UI", 9))
-        st.configure("TButton", font=("Segoe UI", 10), padding=6)
-        st.configure("Accent.TButton", font=("Segoe UI", 10, "bold"), padding=8, foreground="white",
-                     background=ACCENT)
-        st.map("Accent.TButton", background=[("active", "#1b67bd")])
+        st.configure("Card.TFrame", background=SURF, relief="flat", borderwidth=0)
+        st.configure("TLabel", background=BG, foreground=INK, font=(F, 10))
+        st.configure("Card.TLabel", background=SURF, foreground=INK2, font=(F, 10))
+        st.configure("Title.TLabel", background=BG, foreground=INK, font=(FD, 20, "bold"))
+        st.configure("Eyebrow.TLabel", background=BG, foreground=ACCENT_HI, font=(F, 8, "bold"))
+        st.configure("Sub.TLabel", background=BG, foreground=INK2, font=(F, 10))
+        st.configure("Pill.TLabel", background=SURF2, foreground=INK2, font=(F, 8), padding=(8, 2))
+        st.configure("Big.TLabel", background=SURF, foreground=INK, font=(FD, 14, "bold"))
+        st.configure("Run.TLabel", background=SURF, foreground=ACCENT_HI, font=(F, 10, "bold"))
+        st.configure("Muted.TLabel", background=SURF, foreground=INK3, font=(F, 9))
+        st.configure("Foot.TLabel", background=BG, foreground=INK3, font=(F, 9))
+        st.configure("Warn.TFrame", background="#211a0d")
+        st.configure("Warn.TLabel", background="#211a0d", foreground="#f8cf83", font=(F, 9))
+
+        common = dict(borderwidth=0, relief="flat", focusthickness=0, anchor="center")
+        st.configure("TButton", background=SURF2, foreground=INK, font=(F, 10), padding=(14, 9),
+                     bordercolor=LINE, lightcolor=SURF2, darkcolor=SURF2, **common)
+        st.map("TButton", background=[("disabled", SURF), ("pressed", SURF), ("active", SURF3)],
+               foreground=[("disabled", INK3)], lightcolor=[("active", SURF3)], darkcolor=[("active", SURF3)])
+        st.configure("Accent.TButton", background=ACCENT, foreground="white", font=(F, 10, "bold"),
+                     padding=(16, 11), lightcolor=ACCENT, darkcolor=ACCENT, bordercolor=ACCENT, **common)
+        st.map("Accent.TButton", background=[("pressed", ACCENT_LO), ("active", ACCENT_HI)],
+               lightcolor=[("active", ACCENT_HI)], darkcolor=[("active", ACCENT_HI)])
+        st.configure("Tile.TButton", background=SURF, foreground=INK, font=(F, 10, "bold"), padding=(16, 14),
+                     lightcolor=SURF, darkcolor=SURF, bordercolor=LINE, anchor="w", borderwidth=0,
+                     relief="flat", focusthickness=0)
+        st.map("Tile.TButton", background=[("pressed", SURF2), ("active", SURF2)],
+               lightcolor=[("active", SURF2)], darkcolor=[("active", SURF2)])
+        st.configure("Ghost.TButton", background=BG, foreground=INK2, font=(F, 9), padding=(6, 4),
+                     lightcolor=BG, darkcolor=BG, bordercolor=BG, **common)
+        st.map("Ghost.TButton", foreground=[("active", INK)], background=[("active", BG)])
+
+        st.configure("TEntry", fieldbackground=SURF2, foreground=INK, bordercolor=LINE, lightcolor=SURF2,
+                     darkcolor=SURF2, padding=6, insertcolor=INK)
+        st.map("TEntry", bordercolor=[("focus", ACCENT)], lightcolor=[("focus", ACCENT)])
+        st.configure("TCombobox", fieldbackground=SURF2, background=SURF2, foreground=INK, arrowcolor=INK2,
+                     bordercolor=LINE, lightcolor=SURF2, darkcolor=SURF2, padding=5)
+        st.map("TCombobox", fieldbackground=[("readonly", SURF2)], foreground=[("readonly", INK)],
+               selectbackground=[("readonly", SURF2)], selectforeground=[("readonly", INK)],
+               bordercolor=[("focus", ACCENT)], arrowcolor=[("active", INK)])
+        r.option_add("*TCombobox*Listbox.background", SURF2)
+        r.option_add("*TCombobox*Listbox.foreground", INK)
+        r.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
+        r.option_add("*TCombobox*Listbox.selectForeground", "white")
+        r.option_add("*TCombobox*Listbox.font", (F, 10))
+        st.configure("Treeview", background=SURF, fieldbackground=SURF, foreground=INK, rowheight=30,
+                     bordercolor=LINE, lightcolor=SURF, darkcolor=SURF, font=(F, 10))
+        st.map("Treeview", background=[("selected", SURF3)], foreground=[("selected", INK)])
+        st.configure("Treeview.Heading", background=BG, foreground=INK3, font=(F, 9, "bold"), relief="flat",
+                     bordercolor=LINE, lightcolor=BG, darkcolor=BG, padding=(8, 8))
+        st.map("Treeview.Heading", background=[("active", BG)])
+        st.configure("Vertical.TScrollbar", background=SURF2, troughcolor=BG, bordercolor=BG,
+                     lightcolor=SURF2, darkcolor=SURF2, arrowcolor=INK3)
+
+    def _card(self, parent, **pack):
+        """Carte : fond légèrement plus clair + fine bordure."""
+        outer = tk.Frame(parent, bg=LINE)
+        outer.pack(**pack)
+        inner = ttk.Frame(outer, style="Card.TFrame", padding=18)
+        inner.pack(fill="both", expand=True, padx=1, pady=1)
+        return outer, inner
 
     def _build(self):
         r = self.root
-        ttk.Label(r, text="Aim Analyzer", style="Title.TLabel").pack(anchor="w", padx=18, pady=(16, 2))
-        ttk.Label(r, text=f"Lance Aim Lab : l'enregistrement démarre tout seul. "
-                          f"{self.settings.hotkey_label()} = début / fin d'un scénario.",
-                  wraplength=520).pack(anchor="w", padx=18)
+        dark_titlebar(r)
+        pad = 24
+        from . import updater
 
-        card = ttk.Frame(r, style="Card.TFrame", padding=14)
-        card.pack(fill="x", padx=18, pady=12)
+        head = ttk.Frame(r)
+        head.pack(fill="x", padx=pad, pady=(22, 0))
+        ttk.Label(head, text="ANALYSE DE VISÉE", style="Eyebrow.TLabel").pack(anchor="w")
+        row = ttk.Frame(head)
+        row.pack(fill="x", pady=(4, 0))
+        ttk.Label(row, text="Aim Analyzer", style="Title.TLabel").pack(side="left")
+        ttk.Label(row, text=f"v{updater.current_version()}", style="Pill.TLabel").pack(side="left", padx=10, pady=(6, 0))
+        ttk.Label(r, text=f"Lance Aim Lab : l'enregistrement démarre tout seul.  "
+                          f"{self.settings.hotkey_label()} = début / fin d'un scénario.",
+                  style="Sub.TLabel", wraplength=540).pack(anchor="w", padx=pad, pady=(6, 0))
+
+        # --- carte d'état ---
+        _, card = self._card(r, fill="x", padx=pad, pady=(18, 0))
         self.v_aimlab = tk.StringVar(value="Aim Lab : en attente…")
         self.v_rec = tk.StringVar(value="Enregistrement : arrêté")
         self.v_run = tk.StringVar(value="")
         self.v_cap = tk.StringVar(value="")
-        ttk.Label(card, textvariable=self.v_aimlab, style="Big.TLabel").pack(anchor="w")
-        ttk.Label(card, textvariable=self.v_rec, style="Card.TLabel").pack(anchor="w", pady=(4, 0))
-        ttk.Label(card, textvariable=self.v_run, style="Card.TLabel").pack(anchor="w")
-        ttk.Label(card, textvariable=self.v_cap, style="Muted.TLabel").pack(anchor="w", pady=(4, 0))
-        row = ttk.Frame(card, style="Card.TFrame")
-        row.pack(fill="x", pady=(10, 0))
-        self.btn_manual = ttk.Button(row, text="Démarrer à la main", command=self.toggle_manual)
+        top = ttk.Frame(card, style="Card.TFrame")
+        top.pack(fill="x")
+        self.dot = tk.Canvas(top, width=12, height=12, bg=SURF, highlightthickness=0)
+        self.dot.pack(side="left", padx=(0, 10), pady=(6, 0))
+        self._dot_id = self.dot.create_oval(1, 1, 11, 11, fill=INK3, outline="")
+        ttk.Label(top, textvariable=self.v_aimlab, style="Big.TLabel").pack(side="left")
+        ttk.Label(card, textvariable=self.v_rec, style="Card.TLabel", wraplength=520).pack(anchor="w", pady=(8, 0))
+        ttk.Label(card, textvariable=self.v_run, style="Run.TLabel").pack(anchor="w", pady=(2, 0))
+        ttk.Label(card, textvariable=self.v_cap, style="Muted.TLabel", wraplength=520).pack(anchor="w", pady=(2, 0))
+        btns = ttk.Frame(card, style="Card.TFrame")
+        btns.pack(fill="x", pady=(14, 0))
+        self.btn_manual = ttk.Button(btns, text="Démarrer à la main", command=self.toggle_manual)
         self.btn_manual.pack(side="left")
-        self.btn_run = ttk.Button(row, text=f"Début / fin de scénario ({self.settings.hotkey_label()})",
+        self.btn_run = ttk.Button(btns, text=f"Début / fin de scénario  ·  {self.settings.hotkey_label()}",
                                   command=self._manual_run_toggle)
         self.btn_run.pack(side="left", padx=8)
 
-        grid = ttk.Frame(r)
-        grid.pack(fill="x", padx=18)
-        buttons = [
-            ("Centrale", self.open_centrale, "Accent.TButton"),
-            ("Dernier rapport", self.open_last_report, "TButton"),
-            ("Mes sessions", self.open_sessions, "TButton"),
-            ("Calibrage", self.open_calibration, "TButton"),
-            ("Réglages", self.open_settings, "TButton"),
-            ("Dossier des données", lambda: open_file(data_dir()), "TButton"),
-        ]
-        for i, (txt, cmd, sty) in enumerate(buttons):
-            b = ttk.Button(grid, text=txt, command=cmd, style=sty)
-            b.grid(row=i // 2, column=i % 2, sticky="ew", padx=4, pady=4)
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
+        # --- action principale ---
+        ttk.Button(r, text="Ouvrir la centrale  →", style="Accent.TButton",
+                   command=self.open_centrale).pack(fill="x", padx=pad, pady=(16, 0))
 
-        self.v_info = tk.StringVar(value=self._calib_text())
-        ttk.Label(r, textvariable=self.v_info, wraplength=520, foreground="#666").pack(anchor="w", padx=18, pady=(12, 0))
+        # --- raccourcis ---
+        grid = ttk.Frame(r)
+        grid.pack(fill="x", padx=pad - 5, pady=(10, 0))
+        tiles = [
+            ("Dernier rapport", "Résultats de ta dernière séance", self.open_last_report),
+            ("Mes sessions", "Historique, stats Aim Lab", self.open_sessions),
+            ("Calibrage", "Test de repos de 20 s", self.open_calibration),
+            ("Réglages", "DPI, sensi, FOV, raccourci", self.open_settings),
+        ]
+        for i, (title, sub, cmd) in enumerate(tiles):
+            outer = tk.Frame(grid, bg=LINE)
+            outer.grid(row=i // 2, column=i % 2, sticky="ew", padx=5, pady=5)
+            box = tk.Frame(outer, bg=SURF, padx=16, pady=13, cursor="hand2")
+            box.pack(fill="both", expand=True, padx=1, pady=1)
+            t = tk.Label(box, text=title, bg=SURF, fg=INK, font=(self.F, 10, "bold"), anchor="w", cursor="hand2")
+            t.pack(fill="x")
+            d = tk.Label(box, text=sub, bg=SURF, fg=INK3, font=(self.F, 9), anchor="w", cursor="hand2")
+            d.pack(fill="x", pady=(2, 0))
+            parts = (box, t, d)
+
+            def hover(on, parts=parts, outer=outer):
+                for w_ in parts:
+                    w_.configure(bg=SURF2 if on else SURF)
+                outer.configure(bg=SURF3 if on else LINE)
+            for w_ in parts:
+                w_.bind("<Enter>", lambda e, h=hover: h(True))
+                w_.bind("<Leave>", lambda e, h=hover: h(False))
+                w_.bind("<Button-1>", lambda e, c=cmd: c())
+        grid.columnconfigure(0, weight=1, uniform="t")
+        grid.columnconfigure(1, weight=1, uniform="t")
 
         # limite de la souris à 125 Hz en arrière-plan (Windows 11)
-        self.hz_frame = ttk.Frame(r, style="Card.TFrame", padding=10)
+        self.hz_frame = ttk.Frame(r, style="Warn.TFrame", padding=14)
         self.v_hz = tk.StringVar(value="")
-        ttk.Label(self.hz_frame, textvariable=self.v_hz, style="Card.TLabel", wraplength=500).pack(anchor="w")
+        ttk.Label(self.hz_frame, textvariable=self.v_hz, style="Warn.TLabel", wraplength=520).pack(anchor="w")
         self.btn_hz = ttk.Button(self.hz_frame, text="", command=self.toggle_throttle)
-        self.btn_hz.pack(anchor="w", pady=(6, 0))
+        self.btn_hz.pack(anchor="w", pady=(8, 0))
+
+        # --- pied de page ---
+        foot = ttk.Frame(r)
+        foot.pack(side="bottom", fill="x", padx=pad, pady=(0, 16))
+        self.v_info = tk.StringVar(value=self._calib_text())
+        ttk.Label(foot, textvariable=self.v_info, style="Foot.TLabel", wraplength=540).pack(anchor="w")
+        ttk.Button(foot, text="Ouvrir le dossier des données", style="Ghost.TButton",
+                   command=lambda: open_file(data_dir())).pack(anchor="w", pady=(4, 0))
         self._refresh_hz()
+
+    def _set_dot(self, color: str) -> None:
+        try:
+            self.dot.itemconfigure(self._dot_id, fill=color)
+        except Exception:
+            pass
 
     def _refresh_hz(self):
         from .winsettings import throttle_state
@@ -386,12 +536,12 @@ class App:
             self.v_hz.set("⚠ Windows 11 limite ta souris à 125 Hz pour Aim Analyzer (logiciel en arrière-plan). "
                           "Débloque-la pour mesurer à 1000 Hz (redémarrage du PC nécessaire).")
             self.btn_hz.config(text="Débloquer la mesure à 1000 Hz")
-            self.hz_frame.pack(fill="x", padx=18, pady=(12, 0))
+            self.hz_frame.pack(fill="x", padx=24, pady=(14, 0))
         elif st == "off":
             self.v_hz.set("Mesure souris à pleine fréquence : activée "
                           "(si tu viens de la débloquer, redémarre le PC si ce n'est pas déjà fait).")
             self.btn_hz.config(text="Remettre la limite de Windows")
-            self.hz_frame.pack(fill="x", padx=18, pady=(12, 0))
+            self.hz_frame.pack(fill="x", padx=24, pady=(14, 0))
         else:
             self.hz_frame.pack_forget()
 
@@ -560,7 +710,7 @@ class App:
             self.analyze(Path(val), open_after=True)
         elif ev == "run_started":
             beep("start")
-            self.v_run.set(f"Scénario n°{val} en cours… ({self.settings.hotkey_label()} pour le terminer)")
+            self.v_run.set(f"Scénario n°{val} en cours — {self.settings.hotkey_label()} pour le terminer")
         elif ev == "run_ended":
             beep("end")
             self.v_run.set(f"Scénario n°{val + 1} terminé")
@@ -625,7 +775,7 @@ class App:
                 if self.rec.run_open is not None:
                     el = int(time.time() - (self.rec.run_started_wall or time.time()))
                     n = len(self.rec.runs) + 1
-                    txt = f"● SCÉNARIO {n} ENREGISTRÉ  {el // 60}:{el % 60:02d}   ({self.settings.hotkey_label()} = fin)"
+                    txt = f"● SCÉNARIO {n} ENREGISTRÉ  {el // 60}:{el % 60:02d}   ·  {self.settings.hotkey_label()} = fin"
                     col = "#4ade80"
                 else:
                     txt = f"Aim Analyzer prêt — {self.settings.hotkey_label()} au début du scénario"
@@ -640,12 +790,14 @@ class App:
 
     def _refresh_status(self):
         if getattr(self.rec, "game_running", False):
+            self._set_dot(PAUSE)
             self.root.after(1000, self._refresh_status)
             return
         try:
             if self.rec.session_dir is not None:
                 foc = "au premier plan" if self.rec.focused else "en arrière-plan (pause)"
                 self.v_aimlab.set(f"Aim Lab : ouvert, {foc}")
+                self._set_dot(GOOD if self.rec.focused else WARN)
                 st = read_json(self.rec.session_dir / "capture_status.json", {})
                 cap, bad = self._capture_state()
                 if bad:
@@ -660,6 +812,7 @@ class App:
                     self.v_cap.set(self.v_cap.get() + " · ⚠ souris en mode absolu (bureau à distance ?)")
             else:
                 self.v_aimlab.set("Aim Lab : fermé (en attente)")
+                self._set_dot(ACCENT if self.analyzing else INK3)
                 if not self.analyzing:
                     self.v_cap.set("")
         except Exception:
@@ -741,6 +894,7 @@ class App:
         w = tk.Toplevel(self.root)
         w.title(f"Scénario n°{idx + 1}")
         w.configure(bg=BG)
+        dark_titlebar(w)
         w.attributes("-topmost", True)
         w.resizable(False, False)
         frm = ttk.Frame(w, padding=16)
@@ -807,6 +961,7 @@ class App:
         w.title("Mes sessions")
         w.geometry("600x420")
         w.configure(bg=BG)
+        dark_titlebar(w)
         tree = ttk.Treeview(w, columns=("date", "duree", "scen", "stats"), show="headings", height=14)
         for c, t, wd in (("date", "Date", 150), ("duree", "Durée", 70), ("scen", "Scénarios", 230), ("stats", "Stats saisies", 110)):
             tree.heading(c, text=t)
@@ -871,6 +1026,7 @@ class App:
         w = tk.Toplevel(self.root)
         w.title("Calibrage")
         w.configure(bg=BG)
+        dark_titlebar(w)
         w.geometry("520x560")
         frm = ttk.Frame(w, padding=16)
         frm.pack(fill="both", expand=True)
@@ -889,7 +1045,7 @@ class App:
         ttk.Label(frm, text="Pose ta main sur la souris comme en jeu, puis ne bouge plus du tout. "
                             "On mesure ton tremblement naturel.", wraplength=480).pack(anchor="w", pady=(2, 8))
         v = tk.StringVar(value="")
-        ttk.Label(frm, textvariable=v, wraplength=480, foreground=ACCENT).pack(anchor="w", pady=4)
+        ttk.Label(frm, textvariable=v, wraplength=480, foreground=ACCENT_HI).pack(anchor="w", pady=4)
         pb = ttk.Progressbar(frm, length=460, maximum=150)
         pb.pack(anchor="w", pady=6)
         events = []
@@ -942,6 +1098,7 @@ class App:
         w = tk.Toplevel(self.root)
         w.title("Réglages")
         w.configure(bg=BG)
+        dark_titlebar(w)
         frm = ttk.Frame(w, padding=16)
         frm.pack(fill="both")
         fields = [
@@ -965,7 +1122,7 @@ class App:
         v_proc = tk.StringVar(value=", ".join(s.process_names))
         ttk.Entry(frm, textvariable=v_proc, width=26).grid(row=r0 + 1, column=1, sticky="w")
         ttk.Label(frm, text="Si tu changes la sensibilité, le FOV ou le DPI, l'échelle sera remesurée "
-                            "automatiquement à la prochaine session.", wraplength=360, foreground="#666").grid(
+                            "automatiquement à la prochaine session.", wraplength=360, foreground=INK2).grid(
             row=r0 + 2, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
         def save():
