@@ -331,7 +331,7 @@ class App:
         r = self.root
         ttk.Label(r, text="Aim Analyzer", style="Title.TLabel").pack(anchor="w", padx=18, pady=(16, 2))
         ttk.Label(r, text=f"Lance Aim Lab : l'enregistrement démarre tout seul. "
-                          f"{self.settings.hotkey_name} = début / fin d'un scénario.",
+                          f"{self.settings.hotkey_label()} = début / fin d'un scénario.",
                   wraplength=520).pack(anchor="w", padx=18)
 
         card = ttk.Frame(r, style="Card.TFrame", padding=14)
@@ -348,7 +348,7 @@ class App:
         row.pack(fill="x", pady=(10, 0))
         self.btn_manual = ttk.Button(row, text="Démarrer à la main", command=self.toggle_manual)
         self.btn_manual.pack(side="left")
-        self.btn_run = ttk.Button(row, text=f"Début / fin de scénario ({self.settings.hotkey_name})",
+        self.btn_run = ttk.Button(row, text=f"Début / fin de scénario ({self.settings.hotkey_label()})",
                                   command=self._manual_run_toggle)
         self.btn_run.pack(side="left", padx=8)
 
@@ -560,7 +560,7 @@ class App:
             self.analyze(Path(val), open_after=True)
         elif ev == "run_started":
             beep("start")
-            self.v_run.set(f"Scénario n°{val} en cours… ({self.settings.hotkey_name} pour le terminer)")
+            self.v_run.set(f"Scénario n°{val} en cours… ({self.settings.hotkey_label()} pour le terminer)")
         elif ev == "run_ended":
             beep("end")
             self.v_run.set(f"Scénario n°{val + 1} terminé")
@@ -625,10 +625,10 @@ class App:
                 if self.rec.run_open is not None:
                     el = int(time.time() - (self.rec.run_started_wall or time.time()))
                     n = len(self.rec.runs) + 1
-                    txt = f"● SCÉNARIO {n} ENREGISTRÉ  {el // 60}:{el % 60:02d}   ({self.settings.hotkey_name} = fin)"
+                    txt = f"● SCÉNARIO {n} ENREGISTRÉ  {el // 60}:{el % 60:02d}   ({self.settings.hotkey_label()} = fin)"
                     col = "#4ade80"
                 else:
-                    txt = f"Aim Analyzer prêt — {self.settings.hotkey_name} au début du scénario"
+                    txt = f"Aim Analyzer prêt — {self.settings.hotkey_label()} au début du scénario"
                     col = "#e5e7eb"
                 if bad:
                     txt += f"   ⚠ {cap}"
@@ -881,7 +881,7 @@ class App:
             "3. Affichage : « Fenêtré sans bordure » (borderless), en 1920×1080.\n"
             "4. Limite d'images par seconde : 240 ou plus.\n"
             "5. Sensibilité 1.4 et FOV 70, sans les changer ensuite.\n"
-            f"6. Ta première session : un Gridshot complet ({self.settings.hotkey_name} au début, {self.settings.hotkey_name} à la fin). "
+            f"6. Ta première session : un Gridshot complet ({self.settings.hotkey_label()} au début, {self.settings.hotkey_name} à la fin). "
             "L'appli y mesure toute seule l'échelle, le retard d'affichage et ton vrai FOV."
         )
         ttk.Label(frm, text=steps, wraplength=480, justify="left").pack(anchor="w", pady=(8, 14))

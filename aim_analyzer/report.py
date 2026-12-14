@@ -688,6 +688,6 @@ def build_centrale(current: Path | None) -> str:
                         f"<td class='n'>{n} scénario(s)</td></tr>")
         parts.append("<h2>Toutes tes sessions</h2><div class='card'><table>" + "".join(rows) + "</table></div>")
     if not runs and not all_s:
-        parts.append("<div class='card'>Rien pour l'instant : lance Aim Lab et joue un scénario avec F9.</div>")
+        parts.append("<div class='card'>Rien pour l'instant : lance Aim Lab et joue un scénario avec J (ou F9) au début et à la fin.</div>")
     parts.append("</main></body></html>")
     return "".join(parts)

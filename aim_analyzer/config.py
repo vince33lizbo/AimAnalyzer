@@ -65,6 +65,24 @@ SCENARIOS = [
 TRACKING_SCENARIOS = {"Strafetrack", "Circletrack", "Autre (tracking)"}
 
 
+# Raccourcis proposés : code de touche virtuelle -> nom, et position physique (scancode)
+HOTKEY_NAMES = {0x4A: "J", 0x4B: "K", 0x48: "H", 0x47: "G",
+                0x75: "F6", 0x76: "F7", 0x77: "F8", 0x78: "F9", 0x79: "F10"}
+HOTKEY_SCANCODES = {0x75: 0x40, 0x76: 0x41, 0x77: 0x42, 0x78: 0x43, 0x79: 0x44,
+                    0x4A: 0x24, 0x4B: 0x25, 0x48: 0x23, 0x47: 0x22}
+
+
+def hotkey_matcher(*vks: int):
+    """Renvoie une fonction (vk, scancode, e0) -> vrai si la touche est l'un des raccourcis.
+    Une touche est reconnue par son code ou par sa position physique sur le clavier."""
+    vk_set = {v for v in vks if v}
+    scan_set = {HOTKEY_SCANCODES[v] for v in vk_set if v in HOTKEY_SCANCODES}
+
+    def match(vk: int, scan: int, e0: bool = False) -> bool:
+        return vk in vk_set or (scan in scan_set and not e0)
+    return match
+
+
 @dataclass
 class Settings:
     # Matériel / jeu
@@ -88,6 +106,8 @@ class Settings:
     hotkey_vk: int = 0x4A
     hotkey_name: str = "J"
     hk_v2: bool = True  # raccourci passé de F9 à J (déc. 2026)
+    # Second raccourci accepté en plus du principal (F9 = l'ancien raccourci, 0 = aucun)
+    hotkey_alt_vk: int = 0x78
 
     # Détection de la cible rouge (HSV OpenCV : teinte 0-180)
     red_hue_low: int = 10       # rouge = teinte <= red_hue_low ...
@@ -113,6 +133,13 @@ class Settings:
     rest_jitter_counts: float = 0.0
     rest_tremor_peak_hz: float = 0.0
     calibrated: bool = False
+
+    def hotkey_label(self) -> str:
+        """Texte affiché pour le raccourci, ex. « J (ou F9) »."""
+        alt = HOTKEY_NAMES.get(self.hotkey_alt_vk or 0)
+        if alt and self.hotkey_alt_vk != self.hotkey_vk:
+            return f"{self.hotkey_name} (ou {alt})"
+        return self.hotkey_name
 
     def save(self) -> None:
         path = data_dir() / "settings.json"

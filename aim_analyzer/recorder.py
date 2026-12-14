@@ -63,7 +63,8 @@ class Recorder:
         if winutil.IS_WINDOWS:
             from .rawinput import RawInputListener
             self.listener = RawInputListener(self._on_mouse, self._on_key, self._on_hotkey,
-                                             self.settings.hotkey_vk)
+                                             self.settings.hotkey_vk,
+                                             getattr(self.settings, "hotkey_alt_vk", 0))
             self._dbg_n = 0
 
             def dbg(msg):

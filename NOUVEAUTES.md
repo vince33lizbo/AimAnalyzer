@@ -3,6 +3,9 @@
 Chaque mise à jour ajoute sa section en haut de ce fichier. Le texte de NOTES_VERSION.md
 (nouveautés de la version en cours) est affiché dans l'appli après la mise à jour.
 
+## v1.0.9
+- F9 (l'ancien raccourci) marche de nouveau en plus de J pour marquer un scénario.
+
 ## v1.0.8
 - Protection anti-ban renforcée : « Démarrer à la main », le raccourci J et le calibrage restent bloqués
   tant qu'un jeu protégé tourne (même lancé depuis moins de 2 secondes).

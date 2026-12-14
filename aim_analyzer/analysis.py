@@ -1028,6 +1028,13 @@ def keys_fn(keys: np.ndarray, t_ref_ns: int):
     return f
 
 
+def _hk_label(settings) -> str:
+    try:
+        return settings.hotkey_label()
+    except Exception:
+        return getattr(settings, "hotkey_name", "J")
+
+
 def analyze_session(data: dict, settings) -> dict:
     """Analyse une session chargée par storage.load_session."""
     mouse, frames, runs, meta = data["mouse"], data["frames"], data["runs"], data["meta"]
@@ -1062,7 +1069,7 @@ def analyze_session(data: dict, settings) -> dict:
                    "scenario": r.get("scenario") or "Non précisé", "stats": r.get("stats") or {}})
     if not rr:
         rr = [{"i": 0, "t0": float(aim.t[0]), "t1": float(aim.t[-1]), "scenario": "Non précisé", "stats": {}}]
-        out["warnings"].append(f"Aucun scénario marqué avec {getattr(settings, 'hotkey_name', 'F9')} : "
+        out["warnings"].append(f"Aucun scénario marqué avec {_hk_label(settings)} : "
                                "toute la session est analysée d'un bloc.")
 
     # on ne garde que la partie où le scénario tourne vraiment (cibles à l'écran),

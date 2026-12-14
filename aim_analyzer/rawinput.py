@@ -37,9 +37,7 @@ LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
 
-# position physique des touches proposées comme raccourci
-HOTKEY_SCANCODES = {0x75: 0x40, 0x76: 0x41, 0x77: 0x42, 0x78: 0x43, 0x79: 0x44,
-                    0x4A: 0x24, 0x4B: 0x25, 0x48: 0x23, 0x47: 0x22}
+from .config import hotkey_matcher
 
 
 class RAWINPUTDEVICE(ctypes.Structure):
@@ -125,7 +123,8 @@ HotkeyCb = Callable[[int], None]
 class RawInputListener:
     _count = 0
     _keep = []  # garde en vie les fonctions de rappel Windows
-    def __init__(self, on_mouse: MouseCb, on_key: KeyCb, on_hotkey: HotkeyCb, hotkey_vk: int = 0x78):
+    def __init__(self, on_mouse: MouseCb, on_key: KeyCb, on_hotkey: HotkeyCb, hotkey_vk: int = 0x78,
+                 hotkey_alt_vk: int = 0):
         self.on_mouse = on_mouse
         self.on_key = on_key
         self.on_hotkey = on_hotkey
@@ -138,8 +137,8 @@ class RawInputListener:
         self._hotkey_down = False
         self.on_debug = None
         self.stopped = False
-        # même touche repérée par sa position physique (F6..F10 = 0x40..0x44)
-        self.hotkey_scan = HOTKEY_SCANCODES.get(hotkey_vk, -1)
+        # raccourci principal + raccourci de secours, repérés aussi par leur position physique
+        self.is_hotkey = hotkey_matcher(hotkey_vk, hotkey_alt_vk)
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, name="RawInput", daemon=True)
@@ -217,8 +216,7 @@ class RawInputListener:
                     elif typ == RIM_TYPEKEYBOARD:
                         k = raw.data.keyboard
                         down = 0 if (k.Flags & RI_KEY_BREAK) else 1
-                        is_hot = k.VKey == self.hotkey_vk or (
-                            k.MakeCode == self.hotkey_scan and not (k.Flags & 0x02))
+                        is_hot = self.is_hotkey(k.VKey, k.MakeCode, bool(k.Flags & 0x02))
                         if is_hot:
                             if down and not self._hotkey_down:
                                 try:

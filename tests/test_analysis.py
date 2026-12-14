@@ -63,5 +63,18 @@ if __name__ == "__main__":
         ok &= abs(fl["undershoot"] - t.under_rate) < 0.08
         ok &= abs(fl["jitter_px"] / t.tremor_px - 1) < 0.3
         ok &= abs(s["tracking"]["lag_ms"] - t.track_lag * 1000) < 25
+
+    # Raccourci : J et l'ancien F9 marquent tous deux un scénario (séance du 14/12 : F9 pressé, ignoré)
+    from aim_analyzer.config import Settings, hotkey_matcher
+    st = Settings()
+    m = hotkey_matcher(st.hotkey_vk, st.hotkey_alt_vk)
+    hk_ok = (m(0x4A, 0x24) and m(0x78, 0x43) and m(0, 0x43)   # J, F9, F9 vu par sa position
+             and not m(0x5A, 0x11) and not m(0x77, 0x42)       # Z (déplacement), F8
+             and not m(0, 0x24, True)                          # touche étendue (E0) au même code
+             and st.hotkey_label() == "J (ou F9)")
+    st.hotkey_alt_vk = 0
+    hk_ok &= st.hotkey_label() == "J" and not hotkey_matcher(st.hotkey_vk, 0)(0x78, 0x43)
+    print("raccourci J/F9 :", "OK" if hk_ok else "ERREUR")
+    ok &= hk_ok
     print("\nRÉSULTAT :", "OK" if ok else "ÉCARTS À CORRIGER")
     sys.exit(0 if ok else 1)
