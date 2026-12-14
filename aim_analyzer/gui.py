@@ -343,7 +343,10 @@ class App:
         self.live_running = False
         self.live_queue: list = []
         self._start_updater()
-        self.rec.start()
+        # on vérifie d'abord les mises à jour (10 s max) : si Aim Lab est déjà ouvert, la séance
+        # démarrerait tout de suite et la mise à jour attendrait sa fin (parfois jamais)
+        self._rec_wait_t0 = time.time()
+        self.root.after(200, self._start_recorder_when_ready)
         self.root.after(100, self._poll)
         self.root.after(1000, self._refresh_status)
         self.root.after(250, self._refresh_overlay)
@@ -538,29 +541,49 @@ class App:
                 (first[:110] + ("…" if len(first) > 110 else "")) + "\nClique pour lire toutes les nouveautés.",
                 self.open_news, 60))
         self._pending_update = None
+        self._updating = False
+        self._first_check = threading.Event()
 
         def loop():
             while True:
                 try:
                     info = updater.check_latest()
                     if info:
+                        if not self._pending_update:
+                            log(f"mise à jour disponible : v{info['version']}")
                         self._pending_update = info
                         self.root.after(0, self._try_update)
                 except Exception as e:
                     log(f"vérification de mise à jour impossible : {e}")
+                self._first_check.set()
                 time.sleep(1800)
         if updater.is_frozen():
             threading.Thread(target=loop, daemon=True).start()
+        else:
+            self._first_check.set()
+
+    def _start_recorder_when_ready(self):
+        """Démarre l'enregistreur après la première vérification des mises à jour."""
+        waited = time.time() - self._rec_wait_t0
+        if self._updating or self._pending_update:
+            if waited < 120:
+                self.root.after(300, self._start_recorder_when_ready)
+                return
+        elif not self._first_check.is_set() and waited < 10:
+            self.root.after(200, self._start_recorder_when_ready)
+            return
+        self.rec.start()
 
     def _try_update(self):
         info = self._pending_update
         if not info:
             return
         if (self.rec.session_dir is not None or self.analyzing or self.live_running
-                or getattr(self.rec, "game_running", False)):
+                or getattr(self.rec, "game_running", False) or self.rec.game_guard_active()):
             self.root.after(15000, self._try_update)  # on attend la fin de la session
             return
         self._pending_update = None
+        self._updating = True
         self.toasts.show("Mise à jour en cours…", f"Version {info['version']} : l'appli va redémarrer toute seule.", None, 30)
 
         def work():
@@ -573,6 +596,7 @@ class App:
             if ok:
                 self.root.after(0, self._restart_after_update)
             else:
+                self._updating = False
                 self.root.after(0, lambda: self.toasts.show("Mise à jour impossible",
                                                             "Détails dans journal.txt. Réessai plus tard.", None, 12))
         threading.Thread(target=work, daemon=True).start()
