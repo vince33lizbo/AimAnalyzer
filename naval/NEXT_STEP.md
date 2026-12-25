@@ -66,6 +66,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
 
+**Modes affichés**
+- Vincent ne veut à l'écran que la guerre totale pirate (premier choix), la guerre totale moderne et la campagne. Les autres modes sont retirés des menus, pas du code : `SHOWN` (`src/game/session.ts`) et `SMALL_FIGHTS` (`src/pirate/menu.ts`) les font revenir. Une sauvegarde d'un mode retiré est gardée mais n'est pas proposée (`Game.saved`).
+
 **Ensuite**
 - Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).

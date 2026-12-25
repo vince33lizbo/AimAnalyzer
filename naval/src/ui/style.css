@@ -159,3 +159,9 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 @media (prefers-reduced-motion:reduce){#nuk.pret{animation:none}#nukf{background:rgba(255,250,240,.45)}}
 #nukc{position:absolute;inset:0;z-index:6;border:solid #000;border-width:7cqh 0;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}#nukc span{padding:0 0 10px;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000}#app.film #hud>*:not(#msg),#app.film #ov{visibility:hidden}#app.film #hud #msg{visibility:visible;top:auto;bottom:16cqh}
 #fire small{display:block;font-size:11px;font-weight:600;line-height:1.1;color:#ffd9a8}#fire small:empty{display:none}#hud .tir #fire.non{background:#4a2a24;border-color:#8d5a4c;padding-top:3px;padding-bottom:3px}.tir #fire{min-height:42px}
+
+/* Accueil : la guerre totale pirate d'abord */
+.home-in nav button.gros{background:var(--amb);color:#17130a;border:0;border-radius:4px;padding:14px 16px;margin-bottom:10px;flex-direction:column;gap:2px;align-items:flex-start}.home-in nav button.gros b{font-size:24px;line-height:1.15}.home-in nav button.gros span{color:#3d2f10;font-size:14px;text-align:left}.home-in nav button.gros:hover,.home-in nav button.gros:focus-visible{color:#17130a;padding-left:16px;background:#ffc766}
+.home-in nav button:not(.gros){padding-top:clamp(9px,1.6cqh,14px);padding-bottom:clamp(9px,1.6cqh,14px)}
+.home-in{max-width:calc(380px + 10cqw)}
+@container (max-height:480px){.home-in{padding-top:3cqh;padding-bottom:10px;gap:9px}.home-in h1{font-size:34px}.home-in h1+p{margin-top:3px!important;max-width:none!important;font-size:13px!important}.home-in nav button.gros{padding:9px 14px;margin-bottom:6px}.home-in nav button.gros b{font-size:21px}.home-in nav button:not(.gros){padding-top:7px;padding-bottom:7px}}
