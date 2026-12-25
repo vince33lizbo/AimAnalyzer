@@ -16,5 +16,5 @@ Version jouable de bout en bout. Les 18 phases ont été parcourues ; ce tableau
 | 13 Rendu avancé | Volumétrie, ombres, occlusion, 4 qualités | |
 | 14 Audio | Synthèse spatialisée et 26 enregistrements CC0 | Non écouté par un humain |
 | 15 Interface | Menus, HUD, carte, réglages, tactile, toujours en paysage | |
-| 16 Optimisation | LOD, culling, définition adaptative | Images par seconde jamais mesurées sur une vraie carte graphique |
+| 16 Optimisation | LOD, culling, définition adaptative | Mesure intégrée aux réglages ; jamais relevée sur une vraie carte graphique |
 | 17 et 18 Tests, livraison | Voir TEST_REPORT.md | |
