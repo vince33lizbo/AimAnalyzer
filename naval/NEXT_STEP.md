@@ -58,6 +58,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - B quitte ou reprend la barre ; un second (`AI`) la tient entre-temps. L'action proposée (E) lance les grappins jusqu'à 24 m, fait sauter à bord jusqu'à 9 m, ou reprend la barre.
 - Un homme visible vaut une part de l'équipage : battu, il la retire par `kill(…, true)`. Un navire se rend quand son pont est vide, ou capitaine battu et moins de 45 % des défenseurs. Pris, il passe côté pirate après 4,5 s ; sa maquette est refaite.
 - Bord à bord, `Crews.hold` égalise vitesses et caps. Les cordes de `rope.ts` y mènent : `Foot.links` amarre quand le treuil a ramené le navire. X coupe les cordes et largue (`Foot.loose`), sauf si des hommes sont chez l'autre. Navire qui change de camp : `PView.turned`.
+- Marins fauchés (téléphone compris) : `posts.ts` tient les postes, partagés par `PWorld.mow` et le dessin ; réglages dans `MOW`. Boulet ou mitraille sur un homme du pont : il tombe, son poste reste vide 20 s, l'équipage perd un quart de ce que cet homme représente. Navires avec équipage à pied : `Crews.mow` par `w.deck`. Le chef est épargné à la barre, pas à pied. Mesuré contre 540f735 : pertes par coup à peu près égales.
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
 
@@ -75,3 +76,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 Jamais vérifié : fluidité sur une vraie carte graphique ou un vrai téléphone, écoute des sons.
 
 Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools/play.mjs dossier étapes.mjs`.
+
+## Style peint du mode pirate (2026-12-25)
+- Une bascule : `paint(true)` à la mise en place, `paint(false)` dans `stop()` (`src/pirate/style.ts`). Elle règle `U.uStyle` et `U.uWater`. Le mode moderne reste à `uStyle = 0` ; image comparée au pixel près avant et après une partie pirate.
+- Où régler : mer (`oceanmesh.ts`, bloc « Style peint »), nuages et ciel (`sky.ts`, `uStyle`), couleurs finales et nuit (`post.ts`, passe `comp`), îles (`terrainmesh.ts`), palmiers et buissons (`render/palms.ts`), bois et toile (`PAINT_WOOD`, `PAINT_CLOTH` dans `wood.ts`, repris par `crowd.ts`), marins du téléphone, figures de proue, lanternes, volutes (`pirate/looks.ts`), pirates à pied (`parts()` dans `men.ts`).
+- Téléphone : marins à gros traits et sans ombre, arbres lointains réduits. Format iPhone, Moyenne, départ de la guerre totale : 772 000 triangles et 230 ordres de dessin (767 000 et 221 sans le style). Coût des shaders égal en rendu logiciel. Jamais mesuré sur un vrai iPhone.
+- Corrigé au passage : cadres de sabords des pièces de pont qui traversaient le pont ; blancs rendus comme du métal ; bords du fond marin visibles par temps de brume (style pirate seulement).

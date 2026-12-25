@@ -8,9 +8,10 @@ import { DETAIL } from '../render/shipmodel';
 import type { PModel } from './model';
 import type { PShip } from './sim';
 import { pdeck } from './specs';
+import { PAINT_CLOTH, PAINT_WOOD } from './wood';
 /** Navires au plus par modèle, trous de coque peints au plus par navire. */
 const CAP = 64, ROWS = 96, HOLES = 16;
-const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash'] as const;
+const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uStyle'] as const;
 const sea = { get value() { return U.uDisp.value[0]; } };
 /** iA : angle des vergues, voilure établie, gonflement, bord sous le vent. iB : hauteur debout de chaque mât, feu. iC : voiles encore là (bits), toile restante, angle du pavillon, ligne des trous × 32 + nombre ; négatif si le navire s'est rendu. */
 const VARY = 'in vec4 iA,iB,iC;uniform vec3 uMast[3];float topOf(float k){return k<.5?iB.x:k<1.5?iB.y:iB.z;}vec3 turn(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x);}';
@@ -29,15 +30,17 @@ function hullMat(uMast: Mast3, uHoles: { value: THREE.Texture }) {
   if((K==5.&&top<M.x*.42)||(K==8.&&top<M.x-.1))transformed=vec3(0.);transformed+=vec3(0.,M.y,M.z);}
  vL=transformed;vBu=iB.w;float ho=abs(iC.w);vHo=vec2(floor(ho/32.),mod(ho,32.));`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vWp;in vec2 vCut;flat in vec2 vHo;flat in float vBu;uniform float uTime,uClip,uWet,uLamp,uFlash;uniform sampler2D uD0;uniform highp sampler2D uHoles;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gR,gK,gUnd,gGlow;`)
+    s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vWp;in vec2 vCut;flat in vec2 vHo;flat in float vBu;uniform float uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;uniform highp sampler2D uHoles;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gR,gK,gUnd,gGlow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  if(uClip>.5&&vWp.y<-.4)discard;if(vCut.x>vCut.y+(vn2(vec2(vL.x*4.,vL.z*4.))-.5))discard;
  gK=floor(vM.z*255./16.+.5);vec3 base=vColor.rgb*vColor.rgb;gR=vM.x;gGlow=0.;float n1=fbm3(vL*.6);
- if(gK==1.||gK==2.||gK==6.)base*=.7+.62*n1;else if(gK!=4.)base*=.8+.4*n1;if(!gl_FrontFacing)base*=vec3(.42,.36,.32);
+ if(gK==1.||gK==2.||gK==6.)base*=.7+.62*n1;else if(gK!=4.)base*=.8+.4*n1;vec2 uv=gK==2.?vL.xz*vec2(.6,.2):gK==6.?vL.xy*vec2(.3,.12):vec2(vL.y*.42,vL.z*.15);
+${PAINT_WOOD}
+ if(!gl_FrontFacing)base*=vec3(.42,.36,.32);
  if(gK<3.5)for(int i=0;i<${HOLES};i++){if(float(i)>=vHo.y)break;vec4 d=texelFetch(uHoles,ivec2(i,int(vHo.x)),0);vec3 v=(vL-d.xyz)*vec3(1.,1.,.62);float r=length(v)/abs(d.w)+(vn3(vL*2.3)-.5)*.6;if(r<1.3){if(d.w>0.){base=mix(vec3(.012,.009,.007),vec3(.46,.29,.14)*(.5+n1),smoothstep(.78,.95,r));gGlow=max(gGlow,(1.3-r)*vBu*.3*smoothstep(1.,2.5,vWp.y));}else base=vec3(.42,.28,.15)*(.65+.5*n1);}}
  base=mix(base,vec3(.012),clamp(vBu*.8*smoothstep(.4,.75,n1),0.,.8)*step(gK,3.5));
  float sy=textureLod(uD0,vWp.xz/1024.,0.).y;gUnd=sy-vWp.y;float wet=max(smoothstep(1.7,.1,vWp.y-sy+(n1-.5)*1.4),uWet*.6);base*=1.-.42*wet;gR=mix(gR,gR*.4+.04,wet*.8);diffuseColor.rgb=base;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7?.7:0.;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7&&vColor.r>vColor.b*1.8?.7:0.;')
       .replace('#include <emissivemap_fragment>', 'if(gK==4.)totalEmissiveRadiance+=vColor.rgb*vColor.rgb*(.4+uLamp*14.);if(gK==9.)totalEmissiveRadiance+=vec3(1.,.45,.13)*(.02+uLamp*1.6);totalEmissiveRadiance+=vec3(8.,1.8,.25)*gGlow+diffuseColor.rgb*uFlash*1.5;')
       .replace('#include <opaque_fragment>', `outgoingLight=totalDiffuse+totalSpecular+totalEmissiveRadiance;\n#include <opaque_fragment>\n${TAIL}`));
   };
@@ -59,14 +62,15 @@ function clothMat(uMast: Mast3, uTint: { value: THREE.Color }, uMap: { value: TH
  vec3 transformed=(G<.5?turn(q+aO,an):turn(q,an)+aO)+vec3(0.,M.y,M.z);bool ok=flag?top>=M.x-.1:G>1.5?top>M.x*.8&&iA.y>.2:mod(floor(iC.x/exp2(aX.z)+.001),2.)>.5;if(!ok)transformed=vec3(0.,M.y,M.z);
  vS=uv;vI=vec4(G,floor(aX.w*.5),G>1.5?1.:iC.y,sign(iC.w));`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;flat in vec4 vI;uniform vec3 uTint;uniform float uTime,uClip,uWet,uFlash;uniform sampler2D uD0,uMap,uMap2,uFlagMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
+    s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;flat in vec4 vI;uniform vec3 uTint;uniform float uTime,uClip,uWet,uFlash,uStyle;uniform sampler2D uD0,uMap,uMap2,uFlagMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;vec2 dx=dFdx(vS),dy=dFdy(vS);dx.y*=-1.;dy.y*=-1.;vec2 t2=vec2(vS.x,1.-vS.y);vec3 base;
  if(vI.x>2.5){vec4 t=textureGrad(uFlagMap,t2,dx,dy);base=vI.w<0.?vec3(.88,.86,.8):t.rgb*t.rgb;}
  else{if(vI.z<.75){float f=vS.y+(vn2(vec2(vS.x*7.,vI.z*31.))-.5)*.5;if(f>.62+vI.z*.6)discard;}
   base=uTint*(.78+.4*vn3(vec3(vS*4.,vWp.y*.05)));if(vI.y>.5){vec4 t=vI.y<1.5?textureGrad(uMap,t2,dx,dy):textureGrad(uMap2,t2,dx,dy);base=mix(base,t.rgb*t.rgb,t.a*.92);}
+  vec2 p=vS*8.;float uSeed=vI.x*3.;${PAINT_CLOTH}
   float hz=(1.-vI.z)*.55;if(hz>.03&&vn2(vS*vec2(9.,7.)+vI.z*3.)>1.-hz*.6)discard;}
  gUnd=textureLod(uD0,vWp.xz/1024.,0.).y-vWp.y;base*=1.-.35*max(uWet,step(0.,gUnd));diffuseColor.rgb=base;`)
-      .replace('#include <emissivemap_fragment>', '{vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz);totalEmissiveRadiance+=base*uSunCol*max(dot(-Nw,uSunDir),0.)*.11*(uSunDir.y>0.?1.:0.)+base*uFlash*1.5;}')
+      .replace('#include <emissivemap_fragment>', '{vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz);totalEmissiveRadiance+=base*uSunCol*max(dot(-Nw,uSunDir),0.)*(uStyle>.5?.24:.11)*(uSunDir.y>0.?1.:0.)+base*uFlash*1.5;}')
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${TAIL}`));
   };
   m.customProgramCacheKey = () => 'foule-toile'; return m;

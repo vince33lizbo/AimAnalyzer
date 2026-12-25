@@ -52,29 +52,33 @@ void main(){vec3 p=vec3(vUv,uZ);float pf=0.,a=.5;for(int i=0;i<4;i++){pf+=a*grd(
  float w1=wor(p,4.)*.625+wor(p,8.)*.25+wor(p,16.)*.125,w2=wor(p,8.)*.625+wor(p,16.)*.25+wor(p,28.)*.125,w3=wor(p,14.)*.7+wor(p,28.)*.3;
  float pw=clamp((pf-(1.-w1)*-1.*0.)/(1.),0.,1.);pw=clamp(mix(pf,w1,.45)+ (w1-.5)*.35,0.,1.);o=vec4(pw,w2,w3,pf);}`, { uZ: { value: 0 } });
     this.quad.material = nm; for (let i = 0; i < 64; i++) { nm.uniforms.uZ.value = (i + 0.5) / 64; r.setRenderTarget(this.noise, i); this.quad.render(r); }
-    this.mat = fsMat(ATMO + GLSL_NOISE + `out vec4 o;uniform sampler3D uN;uniform vec3 uS,uM,uES,uEM;uniform float uCover,uStorm,uVis,uCirrus;uniform vec2 uOff;
+    this.mat = fsMat(ATMO + GLSL_NOISE + `out vec4 o;uniform sampler3D uN;uniform vec3 uS,uM,uES,uEM;uniform float uStyle,uCover,uStorm,uVis,uCirrus;uniform vec2 uOff;
 float cbase(){return mix(1100.,600.,uStorm);}float ctop(){return mix(3000.,5200.,uStorm);}
 float cd(vec3 p,float h,bool hi){float a=(h-cbase())/(ctop()-cbase());if(a<0.||a>1.)return 0.;
- vec2 w=p.xz+uOff;float big=texture(uN,vec3(w/42000.,.37)).a;float mid=texture(uN,vec3(w/17000.,.71)).a;float cov=clamp(uCover*1.25-.2+(big-.5)*1.5*(1.-uStorm*.8)+(mid-.5)*.9*(1.-uStorm*.6),0.,1.);
+ vec2 w=p.xz+uOff;float big=texture(uN,vec3(w/42000.,.37)).a;float mid=texture(uN,vec3(w/17000.,.71)).a;float cov=clamp(uCover*1.25-.2-uStyle*.05+(big-.5)*1.5*(1.-uStorm*.8)+(mid-.5)*.9*(1.-uStorm*.6),0.,1.);
  float topv=mix(.35,1.,smoothstep(.35,.95,cov));float prof=smoothstep(0.,.09,a)*smoothstep(topv,topv*.45,a);
- vec4 n=texture(uN,vec3(w.x,h*1.15,w.y)/5200.);float base=mix(n.r,n.g,.25)*prof;float d=clamp((base-(1.-cov)*.82)/(.30),0.,1.);if(d<=0.)return 0.;
- if(hi){vec4 e=texture(uN,vec3(w.x,h,w.y)/1150.+.31);float er=mix(1.-(e.g*.6+e.b*.4),e.g*.6+e.b*.4,clamp(a*5.,0.,1.));d=clamp((d-(1.-er)*.42)/(1.-.42),0.,1.);}
+ vec4 n=texture(uN,vec3(w.x,h*1.15,w.y)/5200.);float base=mix(n.r,n.g,.25)*prof;float d=clamp((base-(1.-cov)*.82)/(uStyle>.5?.16:.30),0.,1.);if(d<=0.)return 0.;
+ if(hi){vec4 e=texture(uN,vec3(w.x,h,w.y)/1150.+.31);float er=mix(1.-(e.g*.6+e.b*.4),e.g*.6+e.b*.4,clamp(a*5.,0.,1.));float ek=uStyle>.5?.24:.42;d=clamp((d-(1.-er)*ek)/(1.-ek),0.,1.);}
+ if(uStyle>.5)d=smoothstep(.02,.4,d)*1.25; // masses sculptées à bord franc
  return d*mix(.018,.05,uStorm)*mix(.7,1.4,a);}
 float lod(vec3 p,float h,vec3 L){float s=0.,t=0.,ds=90.;for(int i=0;i<5;i++){vec3 q=p+L*(t+ds*.5);s+=cd(q,h+L.y*(t+ds*.5),i<2)*ds;t+=ds;ds*=1.9;}return s;}
 void main(){float el=pow(clamp((vUv.y-.002)/.996,0.,1.),2.)*1.5707963;float az=vUv.x*6.2831853;vec3 d=vec3(sin(az)*cos(el),sin(el),-cos(az)*cos(el));
  vec3 T,T2;vec3 sky=atmo(d,uS,uES,T)+atmo(d,uM,uEM,T2);sky+=vec3(.0011,.0016,.0030)*(1.+.5*(1.-d.y))*T;
  vec3 zen=atmo(vec3(0,1,0),uS,uES,T2);zen+=atmo(vec3(0,1,0),uM,uEM,T2)+vec3(.0011,.0016,.0030);
+ if(uStyle>.5){float l0=dot(sky,vec3(.25,.6,.15));float zl=dot(zen,vec3(.25,.6,.15));sky=max(mix(vec3(l0),sky,1.35),0.)*vec3(.93,1.03,1.04)/(1.+max(l0-zl*2.,0.)/(zl*5.));}
  vec3 L=uS.y>-.06?uS:uM;vec3 EL=uS.y>-.06?uES*trans(2500.,uS.y+.028):uEM*trans(2500.,uM.y);
  float t0=shell(max(d.y,.0),cbase()),t1=min(shell(max(d.y,.0),ctop()),t0+34e3);float Tr=1.;vec3 C=vec3(0);float c=dot(d,L);float ph=mix(hg(c,.72),hg(c,-.18),.42)+.02;float tw=0.,wd=0.;
  // cirrus haute altitude
  float tc=shell(max(d.y,.0),8500.);vec2 cp=(d.xz*tc+uOff*1.6)/vec2(26000.,9000.);float ci=smoothstep(.42,.95,fbm2(cp*1.3+fbm2(cp*3.)*1.2))*uCirrus*smoothstep(.015,.14,d.y);
  vec3 cic=EL*(hg(c,.6)*1.1+.05)+zen*.5;float cia=ci*.55;
- if(uCover>.01&&t0<115e3){const int NS=${steps};float dt=(t1-t0)/float(NS);float t=t0+dt*h12(gl_FragCoord.xy+.5);float od=0.;
+ if(uCover>.01&&t0<115e3){const int NS=${steps};float dt=(t1-t0)/float(NS);float t=t0+dt*h12(gl_FragCoord.xy+.5);float od=0.;bool hit=false;
   for(int i=0;i<NS;i++){float h=t*d.y+t*t*(1.-d.y*d.y)/(2.*RE);vec3 p=d*t;float de=cd(p,h,true);
+   if(uStyle>.5&&!hit&&de>1e-5){hit=true; // surface du nuage cherchée par dichotomie : bord net et sans grain
+    float a0=max(t-dt,t0),b0=t;for(int k=0;k<4;k++){float m=(a0+b0)*.5;if(cd(d*m,m*d.y+m*m*(1.-d.y*d.y)/(2.*RE),true)>1e-5)b0=m;else a0=m;}t=b0+70.;h=t*d.y+t*t*(1.-d.y*d.y)/(2.*RE);p=d*t;de=max(cd(p,h,true),.004);}
    if(de>1e-5){float ls=lod(p,h,L);float a=clamp((h-cbase())/(ctop()-cbase()),0.,1.);
     // diffusion multiple approchée (octaves de Wrenninge)
     float ms=0.,at=1.,bt=1.;for(int k=0;k<3;k++){ms+=at*exp(-ls*bt)*mix(ph,.0796,float(k)*.45);at*=.55;bt*=.28;}
-    float pow_=1.-exp(-ls*2.-de*120.);vec3 am=(zen*.85+EL*.018*max(L.y+.1,0.))*mix(.35,1.,a);vec3 S=EL*ms*mix(1.,pow_*1.6,.45)*1.5+am*.9;
+    float pow_=1.-exp(-ls*2.-de*120.);vec3 am=(zen*.85+EL*.018*max(L.y+.1,0.))*mix(.35,1.,a);vec3 S=EL*ms*mix(1.,pow_*1.6,.45)*1.5+am*.9;if(uStyle>.5)S=EL*vec3(1.08,1.,.88)*ms*2.5+am*vec3(.94,.9,1.16); // lumière dorée, ombres lilas
     float dT=exp(-de*dt);C+=Tr*S*(1.-dT);tw+=t*Tr*(1.-dT);wd+=Tr*(1.-dT);Tr*=dT;if(Tr<.01)break;}
    t+=dt;}}
  float dist=wd>0.?tw/wd:1e5;float aer=exp(-dist/52e3);vec3 base=mix(sky,cic,cia*(1.-0.));
@@ -82,8 +86,8 @@ void main(){float el=pow(clamp((vUv.y-.002)/.996,0.,1.),2.)*1.5707963;float az=v
  // brume basse : l'horizon converge vers la couleur du brouillard
  float hz=3./uVis*340./max(d.y+.006,.006);vec3 hc=atmo(normalize(vec3(d.x,.09,d.z)),uS,uES,T2)+atmo(normalize(vec3(d.x,.09,d.z)),uM,uEM,T2);
  vec2 up=d.xz*t0+uOff;float und=fbm2(up/5200.+fbm2(up/9000.)*1.6)*.65+fbm2(up/1700.+4.)*.35;col*=mix(1.,.22+1.5*smoothstep(.3,.68,und),clamp(uCover*1.4-.55,0.,1.)*(1.-Tr));
- float g=dot(hc,vec3(.3,.5,.2));hc=mix(hc,vec3(g),.35+.4*uCover)*mix(1.,.36,uStorm)*mix(1.,.72,uCover*uCover);float f=(1.-exp(-hz*.55));
- col=mix(col,hc,f);o=vec4(col,Tr*(1.-cia*.8)*exp(-hz));}`, { uMie: { value: 5e-6 }, uN: { value: nt }, uS: { value: this.sun }, uM: { value: this.moon }, uES: { value: new THREE.Vector3(E0, E0, E0) }, uEM: { value: new THREE.Vector3(0.05, 0.062, 0.085) }, uCover: { value: 0.4 }, uStorm: { value: 0 }, uVis: { value: 40000 }, uCirrus: { value: 0.4 }, uOff: { value: new THREE.Vector2() } });
+ float g=dot(hc,vec3(.3,.5,.2));hc=mix(hc,vec3(g),.35+.4*uCover)*mix(1.,.36,uStorm)*mix(1.,.72,uCover*uCover);if(uStyle>.5)hc/=1.+max(g-dot(zen,vec3(.3,.5,.2))*2.,0.)/(dot(zen,vec3(.3,.5,.2))*5.);float f=(1.-exp(-hz*.55));
+ col=mix(col,hc,f);o=vec4(col,Tr*(1.-cia*.8)*exp(-hz));}`, { uStyle: U.uStyle, uMie: { value: 5e-6 }, uN: { value: nt }, uS: { value: this.sun }, uM: { value: this.moon }, uES: { value: new THREE.Vector3(E0, E0, E0) }, uEM: { value: new THREE.Vector3(0.05, 0.062, 0.085) }, uCover: { value: 0.4 }, uStorm: { value: 0 }, uVis: { value: 40000 }, uCirrus: { value: 0.4 }, uOff: { value: new THREE.Vector2() } });
     this.mixM = fsMat(`out vec4 o;uniform sampler2D uA,uB;uniform float uK;void main(){o=mix(texture(uA,vUv),texture(uB,vUv),uK);o.rgb=min(o.rgb,vec3(60.));}`, { uA: { value: null }, uB: { value: null }, uK: { value: 0 } });
     this.envM = fsMat(GLSL_PANO + `out vec4 o;uniform vec3 uWater,uAmb,uSunCol,uSunDir;void main(){float ph=(vUv.x-.5)*6.2831853,th=(vUv.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*cos(th),sin(th),sin(ph)*cos(th));
  vec3 c;if(d.y>=0.)c=skyAt(d,1.);else{vec3 r=vec3(d.x,-d.y,d.z);float F=.02+.98*pow(1.-r.y,5.);c=skyAt(normalize(r+vec3(0,.1,0)),4.)*F*.8+uWater*(uAmb*2.2+uSunCol*max(uSunDir.y,0.)*.5)*1.4;}o=vec4(c,1.);}`, pick('uPano', 'uWater', 'uAmb', 'uSunCol', 'uSunDir'));

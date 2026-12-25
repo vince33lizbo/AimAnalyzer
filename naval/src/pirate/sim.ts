@@ -1,5 +1,6 @@
 // Mode pirate, simulation sans affichage : boulets, mâts qui cassent à l'endroit touché, trous dans la coque,
 // eau embarquée selon la hauteur réelle de chaque trou, flottabilité, pompes, charpentiers, feu, soute aux poudres.
+import { MOW, mow, relief, stations } from './posts';
 import * as THREE from 'three';
 import { DEG, G, Rng, TAU, approach, clamp, sat, smooth, wrapPi } from '../sim/core';
 import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './specs';
@@ -23,8 +24,8 @@ export interface Sail { y: number; h: number; w: number; gaff: boolean; ok: bool
 export interface Mast { name: string; f: number; h: number; r: number; /** hauteur encore debout au-dessus du pont */ top: number; crack: boolean; sails: Sail[] }
 /** Morceau de mât tombé : la partie [lo, hi] du mât, qui bascule autour de la cassure puis flotte. */
 export interface Fallen { ship: PShip; mast: number; lo: number; hi: number; dir: number; a: number; w: number; state: 'chute' | 'traîne' | 'dérive'; t: number; pos: THREE.Vector3; quat: THREE.Quaternion; sails: number[]; wet: boolean }
-export interface Ball { p: THREE.Vector3; v: THREE.Vector3; cal: number; ammo: Ammo; from: PShip; t: number; in: PShip | null; wet: number; skip: number; dead: boolean; done: Set<Mast>; /** déjà passé près des poudres */ pow?: boolean; id: number }
-export type PEvent = { t: 'canon'; p: THREE.Vector3; d: THREE.Vector3; cal: number; ship: PShip } | { t: 'gerbe'; p: THREE.Vector3; cal: number } | { t: 'bois'; p: THREE.Vector3; d: THREE.Vector3; k: number; ship: PShip } | { t: 'trou'; hole: Hole; ship: PShip } | { t: 'voile'; ship: PShip; p: THREE.Vector3 } | { t: 'mât'; ship: PShip; p: THREE.Vector3; mast: number } | { t: 'chute'; ship: PShip; p: THREE.Vector3 } | { t: 'pièce'; ship: PShip; p: THREE.Vector3; gun: Gun } | { t: 'explosion'; ship: PShip; p: THREE.Vector3 } | { t: 'choc'; p: THREE.Vector3; k: number } | { t: 'coule'; ship: PShip } | { t: 'rend'; ship: PShip } | { t: 'terre'; p: THREE.Vector3 } | { t: 'lance'; ship: PShip; p: THREE.Vector3 } | { t: 'grappin'; rope: Rope } | { t: 'corde'; rope: Rope; why: 'casse' | 'coupe' };
+export interface Ball { p: THREE.Vector3; v: THREE.Vector3; cal: number; ammo: Ammo; from: PShip; t: number; in: PShip | null; wet: number; skip: number; dead: boolean; done: Set<Mast>; /** déjà passé près des poudres */ pow?: boolean; /** mitraille passée par-dessus ce pavois */ thru?: PShip; id: number }
+export type PEvent = { t: 'canon'; p: THREE.Vector3; d: THREE.Vector3; cal: number; ship: PShip } | { t: 'gerbe'; p: THREE.Vector3; cal: number } | { t: 'bois'; p: THREE.Vector3; d: THREE.Vector3; k: number; ship: PShip } | { t: 'trou'; hole: Hole; ship: PShip } | { t: 'voile'; ship: PShip; p: THREE.Vector3 } | { t: 'mât'; ship: PShip; p: THREE.Vector3; mast: number } | { t: 'chute'; ship: PShip; p: THREE.Vector3 } | { t: 'pièce'; ship: PShip; p: THREE.Vector3; gun: Gun } | { t: 'homme'; ship: PShip; p: THREE.Vector3 } | { t: 'explosion'; ship: PShip; p: THREE.Vector3 } | { t: 'choc'; p: THREE.Vector3; k: number } | { t: 'coule'; ship: PShip } | { t: 'rend'; ship: PShip } | { t: 'terre'; p: THREE.Vector3 } | { t: 'lance'; ship: PShip; p: THREE.Vector3 } | { t: 'grappin'; rope: Rope } | { t: 'corde'; rope: Rope; why: 'casse' | 'coupe' };
 export interface Note { msg: string; lvl: 0 | 1 | 2; ship: PShip }
 export interface Sea { height(x: number, z: number, it?: number): number }
 const e = new THREE.Euler(0, 0, 0, 'YXZ'), A = new THREE.Vector3(), Bv = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -33,11 +34,11 @@ let ids = 1;
 export class PShip {
   id = ids++; pos = new THREE.Vector3(); quat = new THREE.Quaternion(); inv = new THREE.Quaternion(); heading: number; roll = 0; pitch = 0; wr = 0; wp = 0; vy = 0; u = 0; yaw = 0; /** voilure demandée : 0, 0,5 ou 1 */ sail = 1; set = 1; helm = 0; rudder = 0;
   /** part des dégâts d'eau et d'équipage réellement subie, et des poudres : ménage le joueur */ guard = 1; /** lenteur au rechargement */ lag = 1; private hurt = 0; /** attente avant le prochain lancer de harpons */ hookCd = 0; /** fatigue de la charpente, en boulets de 18 encaissés : l'équipage peine de plus en plus à garder le bateau à flot */ strain = 0; get worn() { return this.strain / (this.spec.L * 5); }
-  holes: Hole[] = []; guns: Gun[] = []; masts: Mast[]; /** eau embarquée, 0 à 1, par tranche et par bord */ water = new Float64Array(NS * 2); fire = new Float64Array(NS); wear = new Float64Array(NS * 2); steer = 1; crew: number; drag = 0; dragS = 0;
+  holes: Hole[] = []; guns: Gun[] = []; masts: Mast[]; /** eau embarquée, 0 à 1, par tranche et par bord */ water = new Float64Array(NS * 2); fire = new Float64Array(NS); wear = new Float64Array(NS * 2); steer = 1; crew: number; /** marins du pont : 0 debout, sinon instant de la chute (posts.ts) */ posts: number[]; drag = 0; dragS = 0;
   lost = false; gone = false; broken = false; struck = false; lostT = 0; repair = false; hits = 0; sunkBy: PShip | null = null; lastHit = -99; kick = 0; ai: AI | null = null; jobs = 0;
   private cols: { f: number; x: number; A: number; i: number }[] = []; private mass = 0; private hG = 0; /** moment au repos : le lest le compense */ private trim = 0; private jobT = 0; readonly H: number; readonly vol: number;
   constructor(public spec: PSpec, public side: number, public name: string, x: number, z: number, heading: number) {
-    this.pos.set(x, 0, z); this.heading = heading; this.crew = spec.crew; this.H = spec.T + spec.D; let sum = 0, bm = 0;
+    this.pos.set(x, 0, z); this.heading = heading; this.crew = spec.crew; this.posts = stations(spec).map(() => 0); this.H = spec.T + spec.D; let sum = 0, bm = 0;
     for (let i = 0; i < NS; i++) { const f = ((i + 0.5) / NS - 0.5) * spec.L * 0.94, w = hullX(spec, f, 0), a = (w * spec.L * 0.94) / NS; for (const s of [-1, 1]) { this.cols.push({ f, x: s * w * 0.56, A: a, i: i * 2 + (s > 0 ? 1 : 0) }); sum += a; bm += a * (w * 0.56) ** 2; this.trim += a * spec.T * f; } }
     this.mass = sum * spec.T; this.vol = sum * this.H; this.hG = bm / this.mass - 0.1 * spec.B;
     for (const b of spec.guns) for (let i = 0; i < b.n; i++) for (const s of [0, 1] as const) this.guns.push({ f: gunF(b, i), y: b.y + (sheer(spec, gunF(b, i)) - spec.D), s, cal: b.cal, cd: 0, ok: true, recoil: 0 });
@@ -178,14 +179,14 @@ interface Shot { g: Gun; s: PShip; t: number; aim: Aim; ammo: Ammo; err: number 
 export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
-  ships: PShip[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; private nb = 1; private tick = 0;
+  ships: PShip[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; private nb = 1; private tick = 0; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
   constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
   add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? [...CORSAIRS, ...ROYALS, ...SMALL].find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
   emit(e: PEvent) { this.events.push(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; this.tick++; /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); } this.watch(); this.collide(dt); stepRopes(this, dt);
+    this.time += dt; this.tick++; /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }
@@ -230,6 +231,11 @@ export class PWorld {
     const h = this.sea.height(b.p.x, b.p.z, 1); if (!b.in && b.p.y < h) { if (!b.wet) { this.emit({ t: 'gerbe', p: new THREE.Vector3(b.p.x, h, b.p.z), cal: b.cal }); const v = b.v.length(); if (b.ammo === 'boulet' && b.skip < 2 && -b.v.y / v < 0.13 && v > 60 && this.rng.chance(0.4)) { b.skip++; b.p.y = h + 0.05; b.v.y = Math.abs(b.v.y) * 0.55; b.v.multiplyScalar(0.72); return; } } b.wet += len; if (b.wet > 5) b.dead = true; }
     if (!this.land.empty && b.p.y < -this.land.depth(b.p.x, b.p.z) && b.p.y > -2) { this.emit({ t: 'terre', p: b.p.clone() }); b.dead = true; }
   }
+  /** Hommes du pont touchés autour d'un point du navire : ils tombent, et l'équipage perd leur part. */
+  private mow(b: Ball, s: PShip, x: number, y: number, f: number, r: number, max: number) {
+    const k = this.deck ? this.deck(s, x, y, f, r, max) : -1, n = k < 0 ? mow(this, s, x, y, f, r, max) : k; if (!n) return 0; s.lastHit = this.time; if (b.from.side !== s.side) s.sunkBy = b.from; else this.oops.push({ from: b.from, to: s });
+    s.kill(n * (s.spec.crew / s.posts.length) * MOW.cost * s.guard, this, true); this.note(s, n > 1 ? `${n} hommes fauchés` : 'un homme fauché', 0); return n;
+  }
   /** Vrai si le boulet s'arrête. */
   private strike(b: Ball, s: PShip, a: THREE.Vector3, len: number): boolean {
     const sp = s.spec, l0 = s.local(a, new THREE.Vector3()), l1 = s.local(b.p, new THREE.Vector3()), d = l1.clone().sub(l0), n = Math.max(1, Math.ceil(len / 0.4)), r = b.ammo === 'ramé' ? 0.75 : 0.1; const wp = (x: number, y: number, f: number) => s.world(x, y, f, new THREE.Vector3());
@@ -239,16 +245,18 @@ export class PWorld {
         const frail = h > m.h * 0.42 || b.ammo === 'ramé' || b.cal >= 12 || m.crack; if (frail) s.fell(k, h, Math.atan2(Math.sign(d.x || 1), 0) + this.rng.range(-0.5, 0.5), this); else { m.crack = true; this.note(s, `${m.name.toLowerCase()} fendu`, 0); } b.v.multiplyScalar(0.45); if (b.v.length() < 30) { b.dead = true; return true; } b.p.copy(wp(x, y, f)); return false; }
       // Voiles
       for (const m of s.masts) { const dm = pdeck(sp, m.f), h = y - dm; if (h < 0 || h > m.top) continue; for (const q of m.sails) { if (!q.ok || h > q.y || h < q.y - q.h) continue; let u: number; if (q.gaff) { u = (m.f - f) / q.w; if (u < 0 || u > 1 || Math.abs(x) > Math.abs(d.x / n) + 0.05) continue; } else { const br = s.brace(this.windTo), c = Math.cos(br), z = Math.sin(br), ff = f - m.f, across = x * c - ff * z, out = x * z + ff * c; const step = Math.abs((d.x * z - d.z * c) / n); if (Math.abs(out - 0.6) > step * 0.5 + 0.02 || Math.abs(across) > q.w / 2) continue; u = across / q.w + 0.5; } const big = b.ammo === 'ramé' ? 1.5 : b.ammo === 'mitraille' ? 0.14 : 0.42; if (q.holes.length < 10) q.holes.push({ u, v: (q.y - h) / q.h, r: big }); q.k = Math.max(0.2, q.k - big * 0.045); this.emit({ t: 'voile', ship: s, p: wp(x, y, f) }); break; } }
-      const hx = hullX(sp, f, y), inside = hx > 0 && Math.abs(x) < hx;
+      // Marins debout sur le pont
+      if (y > dk && y < dk + 2.4 && Math.abs(x) < sp.B * 0.6 && Math.abs(f) < sp.L / 2 && this.mow(b, s, x, y, f, MOW.r + (b.ammo === 'ramé' ? 0.4 : 0), 2)) { if (b.ammo === 'mitraille') { b.dead = true; return true; } b.v.multiplyScalar(0.94); }
+      const hx = hullX(sp, f, y), inside = hx > 0 && Math.abs(x) < hx; if (b.thru === s) { if (inside && y < dk) { b.dead = true; return true; } continue; }
       if (inside && b.in !== s) { // --- Le boulet atteint la coque
         s.hits++; s.lastHit = this.time; const dir = b.v.clone().normalize(), at = wp(x, y, f), bul = y > dk; if (b.from.side !== s.side) s.sunkBy = b.from; else this.oops.push({ from: b.from, to: s }); this.emit({ t: 'bois', p: at, d: dir, k: b.cal > 1 ? 0.5 + b.cal * 0.03 : 0.15, ship: s });
-        if (b.ammo === 'mitraille') { if (bul || (b.cal === 1 && this.rng.chance(0.2))) s.kill(1 + Math.floor(this.rng.next() * 2 + sp.crew * 0.006), this); b.dead = true; return true; }
+        if (b.ammo === 'mitraille') { if (bul && this.rng.chance(0.5)) { if (this.rng.chance(0.7)) s.kill(1 + Math.floor(this.rng.next() * 2 + sp.crew * 0.006), this); b.thru = s; b.v.multiplyScalar(0.8); continue; } if (bul || (b.cal === 1 && this.rng.chance(0.2))) s.kill(1 + Math.floor(this.rng.next() * 2 + sp.crew * 0.006), this); b.dead = true; return true; }
         const v = b.v.length(), need = bul ? 20 : (52 + sp.T * 7) * (b.ammo === 'ramé' ? 1.9 : 1) * (1 - 0.012 * (b.cal - 12)); if (v < need) { b.v.multiplyScalar(-0.12); b.v.y = 2; b.p.copy(at); b.done = new Set(s.masts); if (this.rng.chance(0.3)) this.note(s, 'un boulet rebondit sur la coque', 0); b.t = 8.5; b.in = null; return true; }
-        b.in = s; b.v.multiplyScalar(bul ? 0.88 : 0.6); s.hole(x, y, f, b.cal, this); if (!bul && y < 0.35) this.note(s, 'touché à la flottaison', 1); if (this.rng.chance(bul ? 0.75 : 0.55)) s.kill(1 + Math.floor(this.rng.next() * (1 + sp.crew * 0.012)), this);
+        b.in = s; b.v.multiplyScalar(bul ? 0.88 : 0.6); s.hole(x, y, f, b.cal, this); if (!bul && y < 0.35) this.note(s, 'touché à la flottaison', 1); if (!bul && this.rng.chance(0.55)) s.kill(1 + Math.floor(this.rng.next() * (1 + sp.crew * 0.012)), this);
       } else if (!inside && b.in === s) { b.in = null; if (y <= dk + RAIL && y > keelY(sp, f)) { s.hole(x, y, f, b.cal * 1.2, this); this.emit({ t: 'bois', p: wp(x, y, f), d: b.v.clone().normalize(), k: 0.6, ship: s }); b.v.multiplyScalar(0.7); } b.done = new Set(s.masts); continue; }
       if (b.in === s) { // --- Ce qu'il rencontre à l'intérieur
         if (f < -sp.L / 2 + 1.6 && Math.abs(x) < 1 && y < sp.D * 0.8 && s.steer > 0.1) { s.steer = 0; this.note(s, 'gouvernail brisé !', 1); }
-        for (const g of s.guns) if (g.ok && Math.abs(g.f - f) < 0.75 && Math.abs(g.y - y) < 0.75 && Math.abs((g.s ? 1 : -1) * (hullX(sp, g.f, g.y) - 0.7) - x) < 0.9) { g.ok = false; this.emit({ t: 'pièce', ship: s, p: wp(x, y, f), gun: g }); this.note(s, 'un canon détruit', 0); s.kill(2 + Math.floor(sp.crew * 0.01), this); if (this.rng.chance(0.12)) { const c = s.sec(f); if (!s.fire[c]) this.note(s, 'le feu prend à bord', 1); s.fire[c] = Math.max(s.fire[c], 0.25); } b.v.multiplyScalar(0.4); break; }
+        for (const g of s.guns) if (g.ok && Math.abs(g.f - f) < 0.75 && Math.abs(g.y - y) < 0.75 && Math.abs((g.s ? 1 : -1) * (hullX(sp, g.f, g.y) - 0.7) - x) < 0.9) { g.ok = false; this.emit({ t: 'pièce', ship: s, p: wp(x, y, f), gun: g }); this.note(s, 'un canon détruit', 0); if (g.y < sp.D || !this.mow(b, s, (g.s ? 1 : -1) * (hullX(sp, g.f, g.y) - 1.4), pdeck(sp, g.f) + 0.9, g.f - 0.4, 1.3, 2)) s.kill(2 + Math.floor(sp.crew * 0.01), this); if (this.rng.chance(0.12)) { const c = s.sec(f); if (!s.fire[c]) this.note(s, 'le feu prend à bord', 1); s.fire[c] = Math.max(s.fire[c], 0.25); } b.v.multiplyScalar(0.4); break; }
         if (!s.broken && !b.pow && Math.abs(f - s.magF) < sp.L * 0.045 && Math.abs(x) < sp.B * 0.2 && y < -0.1 && (b.pow = true) && this.rng.chance(POWDER * s.guard ** 2)) { b.dead = true; this.note(s, 'touché dans la soute aux poudres !', 2); s.explode(this); return true; } }
     }
     return false;
