@@ -6,6 +6,7 @@ import type { Game } from '../game/game';
 import { btn, h, keyName, txt } from '../ui/dom';
 import { app, fullscreen, pt, view } from '../ui/view';
 import { TAU, clamp, damp, wrapPi } from '../sim/core';
+import { ME, NAME, tone } from './camp';
 import type { Pirate } from './game';
 import type { PShip } from './sim';
 import { LINE_PC } from './war';
@@ -87,7 +88,7 @@ export class Desk {
     if (this.foot) return;
     const look = (a: () => number) => { eat(); if (first) { this.goal = a; p.pitch = 0.02; } };
     if (c === 'KeyQ') look(() => p.p.heading - Math.PI / 2); else if (c === 'KeyE') look(() => p.p.heading + Math.PI / 2); else if (c === 'KeyC') { eat(); if (first) { this.helm = !this.helm; if (!this.helm) p.lens.far = Math.max(p.lens.far, 1); } }
-    else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) { p.p.repair = !p.p.repair; p.hud.say(p.p.repair ? 'Équipage aux pompes : rechargement ralenti' : 'Équipage aux canons', 0); } }
+    else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) p.mend(); }
     else if (c === K.relais && p.war) { eat(); if (first) { const L = p.war.choices().slice(0, 4); if (L.length) p.hud.choose(L); else p.hud.say('Aucun autre navire à prendre', 0); } }
   }
   private foe(d: number) { const p = this.p, at = (s: PShip) => s.pos.distanceTo(p.p.pos), T = nextFoe(p.w.ships.filter(s => s.side === 1 && s.alive).sort((a, b) => at(a) - at(b)), p.lock?.alive ? p.lock : null, d); if (!T) return; p.pitch = 0.02; this.goal = () => Math.atan2(T.pos.x - p.p.pos.x, -(T.pos.z - p.p.pos.z)); p.hud.say(`${T.name}, ${Math.round(at(T))} m`, 0); }
@@ -143,7 +144,7 @@ export class Desk {
     x.strokeStyle = 'rgba(240,196,105,.16)'; x.lineWidth = D; for (let r = 200; r < R * 1.4; r += 200) { x.beginPath(); x.arc(N / 2, N / 2, r * k, 0, 7); x.stroke(); }
     /* champ de vision */ const hf = Math.atan(Math.tan((this.g.engine.cam.fov * Math.PI) / 360) * this.g.engine.cam.aspect); x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.moveTo(N / 2, N / 2); x.arc(N / 2, N / 2, 330 * k, p.yaw - hf - Math.PI / 2, p.yaw + hf - Math.PI / 2); x.fill();
     x.font = `600 ${Math.round(12.5 * z * D)}px ${getComputedStyle(app).fontFamily}`; x.textAlign = 'center'; const names: [number, number, number][] = []; const L = p.w.ships.filter(s => !s.lost).sort((a, b) => (b === p.p ? 1 : 0) - (a === p.p ? 1 : 0) || (b === p.lock ? 1 : 0) - (a === p.lock ? 1 : 0) || a.pos.distanceTo(o) - b.pos.distanceTo(o));
-    for (const s of L) { const a = X(s.pos.x), b = Y(s.pos.z); x.save(); x.translate(a, b); x.rotate(s.heading); const l = (5 + s.spec.L * 0.13) * D * z; x.fillStyle = s === p.p ? '#f0c469' : s.struck ? '#8d8a84' : s.side ? '#ff7a55' : '#74c7e6'; x.beginPath(); x.moveTo(0, -l); x.lineTo(l * 0.45, l * 0.8); x.lineTo(-l * 0.45, l * 0.8); x.fill(); if (s === p.lock) { x.strokeStyle = '#fff'; x.lineWidth = 2 * D; x.stroke(); } x.restore(); const ty = b + l + 13 * D * z, w = x.measureText(s.name).width / 2; /* les noms qui se chevaucheraient sont omis, le plus proche garde le sien */ if (names.some(n => Math.abs(n[1] - ty) < 14 * D * z && Math.abs(n[0] - a) < n[2] + w + 6)) continue; names.push([a, ty, w]); x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s.name, a + D, ty + D); x.fillStyle = s.side ? '#ffc0ab' : s === p.p ? '#f0c469' : '#c4e7f5'; x.fillText(s.name, a, ty); }
+    for (const s of L) { const a = X(s.pos.x), b = Y(s.pos.z); x.save(); x.translate(a, b); x.rotate(s.heading); const l = (5 + s.spec.L * 0.13) * D * z; x.fillStyle = tone(s, p.p); x.beginPath(); x.moveTo(0, -l); x.lineTo(l * 0.45, l * 0.8); x.lineTo(-l * 0.45, l * 0.8); x.fill(); if (s === p.lock) { x.strokeStyle = '#fff'; x.lineWidth = 2 * D; x.stroke(); } x.restore(); const ty = b + l + 13 * D * z, w = x.measureText(s.name).width / 2; /* les noms qui se chevaucheraient sont omis, le plus proche garde le sien */ if (names.some(n => Math.abs(n[1] - ty) < 14 * D * z && Math.abs(n[0] - a) < n[2] + w + 6)) continue; names.push([a, ty, w]); x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s.name, a + D, ty + D); x.fillStyle = s === p.p ? ME : NAME[s.side ? 1 : 0]; x.fillText(s.name, a, ty); }
   }
 }
 
