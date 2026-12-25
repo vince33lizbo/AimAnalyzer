@@ -8,3 +8,14 @@
 - Balistique : biais de visée supprimé, dispersion et portée d'engagement de l'IA recalées ; un ennemi sans munitions rompt le combat.
 - Guerre totale, paysage, image nette, changement de navire, 26 sons enregistrés ; page jouable mise à jour.
 - Branche `naval/pilotage` réunie : pilotage jouable au clavier, à la souris et au doigt, cockpits, sons de vol.
+- Graphismes réunis : textures CC0 Poly Haven, personnages, cabines, avions et arbres détaillés.
+- Équilibrage réuni : fin de guerre nette, ravitaillement, contournement des îles, difficultés étagées.
+- Fluidité, première réunion : réglage propre au téléphone, navires lointains et forêts allégés, veille radar étalée, mesure dans les réglages.
+- Pilotage arcade réuni : looping, tonneau, hélicoptère refait, tirs partant de la bouche, écran allégé.
+- Réunis : deuxième gain de fluidité (vol), flottes rapprochées et navires plus vifs.
+- Réunis : missiles lisibles, contre-missile déclenché par le joueur, silhouettes et lunette ; mode pirate avec destruction localisée.
+- Arme nucléaire : jauge de combat, choix de la cible, champignon, souffle, raz de marée, caméra de frappe et ralenti.
+- Arme nucléaire réunie ; bouton Contre-missile écarté du bouton Feu sur ordinateur et tablette.
+- Missiles du joueur : tir possible dès 600 m, soutes qui se regarnissent, raison d'un refus affichée sur Feu.
+- Réunis : guerre totale pirate, troisième gain de fluidité (mer moins découpée, bruit lu dans une texture). Corrigé : la liste « Changer de navire » choisissait seule au doigt.
+- Bateaux pirates environ trois fois plus résistants, naufrage progressif.

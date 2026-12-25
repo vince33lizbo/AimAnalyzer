@@ -1,10 +1,20 @@
 # Rapport de tests
 
 ## Réussi
-- 96 tests automatiques sur 96 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 153 tests automatiques sur 153 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
+- Après réunion des graphismes : 12 textures chargées, menu, porte-avions dans l'archipel, cockpits du chasseur et de l'hélicoptère dégagés. Aucune erreur (qualité Basse, rendu logiciel).
+- Après réunion de l'équilibrage : 4 guerres totales simulées en Officier, 2 gagnées et 2 perdues, toutes terminées (21 à 32 min) ; partie lancée à l'écran sans erreur. Mesures complètes dans EQUILIBRAGE.md.
+- Après le premier gain de fluidité : flotte, avion et cockpit au format iPhone, et partie sur ordinateur en qualité Haute, image correcte et sans erreur. Gain non mesuré sur un vrai téléphone.
+- Après réunion du pilotage arcade, au format iPhone : décollage, looping complet manche tiré, hélicoptère et son canon, écran allégé. Aucune erreur.
+- Après réunion du deuxième gain de fluidité et des flottes rapprochées : 4 guerres simulées terminées (12 à 19 min, 2 gagnées, 2 perdues). Au format iPhone, flottes, avion et hélicoptère affichés sans erreur ; ennemi le plus proche à 4,4 km après 30 s, encore petit à l'image depuis la caméra de départ.
+- Après réunion des missiles et du mode pirate, au format iPhone : alerte, contre-missile tiré, lunette ; menu et combat pirate, pause, sortie puis escarmouche. Aucune erreur (l'avertissement KHR_parallel_shader_compile vient du rendu logiciel). 4 guerres simulées : toutes finies.
+- Après réunion de l'arme nucléaire : désignation, frappe et nuage au format iPhone ; boutons Contre-missile et Feu sans recouvrement en iPhone paysage, 1100x800 et 1600x900. Aucune erreur.
+- Tir d'un missile antinavire au doigt (choix de l'arme, puis Feu) au format iPhone : le missile part, une cible est désignée d'office.
+- Guerre totale pirate au doigt, au format iPhone : ordres, changement de navire, pause, sortie. Après le troisième gain de fluidité : flotte, avion et nuage nucléaire affichés sans erreur.
+- Bateaux pirates plus résistants : 153 essais sur 153, guerre pirate lancée au format iPhone sans erreur.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
@@ -20,3 +30,16 @@ La visée radar avait un biais systématique (hauteur de la pièce et de la cibl
 - Vraie carte graphique : tout a été vu avec un rendu logiciel, donc fluidité réelle inconnue.
 - Firefox, Safari et téléphones physiques.
 - Écoute du son par un humain ; longues sessions.
+
+## Fluidité en vol (2026-12-25)
+Mesuré sans carte graphique, écran d'iPhone 16 Pro à l'horizontale, chasseur au-dessus d'une bataille de 64 navires (`TEL=1 Q=moyen node tools/perf.mjs /tmp/p vol`).
+- Appels de dessin par image : 85 → 41. Calcul de la mer : 54 passes → 10 en altitude, 30 au ras de l'eau, vagues identiques (écart inférieur à 0,2 %).
+- Matériaux préparés pendant la partie au lieu du chargement : 9 à la première image et 2 en plein combat → 1 et 0.
+- Lumière du ciel : refaite d'un bloc toutes les 48 images, maintenant répartie sur trois images.
+- Jamais mesuré sur un vrai téléphone.
+
+## Première mesure sur un vrai iPhone 16 Pro (2026-12-25, Vincent)
+Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la carte graphique est la limite, en proportion du nombre de pixels. Réponse, à confirmer par une nouvelle mesure :
+- Mer : 395 000 → 105 000 triangles dans la scène du banc (facettes de moins d'un pixel au loin), écume et petites rides lues seulement là où elles se voient, brume calculée une fois au lieu de deux.
+- Coques, îles, arbres, équipages : bruit lu dans une texture au lieu d'être recalculé (`GLSL_NOISE_T`). Même style, mais les taches ne tombent plus aux mêmes endroits.
+- Banc : détail du temps de la carte par élément en Moyenne. `MEASURE_V` périme les anciennes mesures.

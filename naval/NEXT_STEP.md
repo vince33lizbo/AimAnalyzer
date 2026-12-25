@@ -9,13 +9,43 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Au toucher, les boutons de vol agissent dès l'appui : un deuxième doigt ne produit pas de « clic » pendant que le premier tient le manche.
 - Depuis le cockpit, l'extérieur de l'appareil reste affiché : sa peau doit garder un matériau à simple face.
 - Assistance : manche lâché derrière le porte-avions, l'appareil tient l'axe et la pente ; la vitesse reste au joueur.
+- Pilotage « arcade » par défaut (`settings.fly`, l'ancien modèle reste sous « Réaliste ») : `Flight.arc()` tourne directement le repère de l'appareil. Figures : boutons Looping et Tonneau ; au clavier R, puis A et E (`Flight.stunt`).
+- Tirs : une traînée ne part jamais de derrière la bouche (`Tr.age` dans `fx.ts`) et suit la vitesse du tireur. Avions, hélicoptère et navires. Le canon de l'hélicoptère est sur une tourelle stabilisée (`lay()`).
+- Écran allégé par défaut (`settings.hud` : `simple` ou `complet`). Le haut et le centre restent libres pour les alertes de missile. Au toucher, on change d'arme en appuyant sur l'arme affichée.
+
+**Arme nucléaire** (branche `naval/nucleaire`)
+- Réservée au joueur. `src/sim/nuke.ts` : jauge, vol, souffle, dégâts, vague ; tous les réglages sont dans `NUKE`. `src/game/nuke.ts` : nombre par mode (`STOCK`), choix de la cible, caméra de frappe, ralenti. `src/render/nuke.ts` : nuage. `src/ui/nuke.ts` : bouton, panneau, cercles.
+- Bouton rond jaune ou touche K, puis « Autre cible » et « Lancer ». Le missile ne peut pas être intercepté : à revoir avec le système antimissile si l'ennemi en reçoit un jour.
+- Le nuage est un seul maillage, créé avec la scène et donc préparé au chargement : aucun programme graphique n'est compilé pendant le combat.
+- La vague (`ocean.pulse`) est commune au dessin et à la physique : elle soulève vraiment les navires.
+- Jamais vérifié : sons à l'écoute, vrai téléphone.
+
+**Missiles et tirs lointains** (branche `naval/missiles`)
+- Tir de missiles du joueur (Vincent : « je peux plus tirer de missile depuis les bateaux »). Causes : soutes des navires alliés vides en 2 min, donc rien à tirer après un changement de navire, et ennemis plus près que la portée minimale (2,5 à 4 km). En arcade, navire tenu par le joueur seulement : `CLOSE` 600 m, un missile rendu toutes les `RESTOCK` 18 s (`world.ts`), au moins une demi-dotation à la prise de commandement (`takeCommand`). `Game.why()` donne la raison affichée sur le bouton Feu. Choix de l'arme dès l'appui (Safari n'envoie pas de clic si un autre doigt est posé). Une cible coulée ou perdue est remplacée au tir. Tests : `tests/launch.test.ts`.
+- `src/game/defense.ts` : menaces qui visent le joueur, contre-missiles (`World.counter`, touche W en AZERTY), leurres, bilan. Zones de tir : `REACH`, `GREEN`, `LATE` (secondes avant l'impact).
+- `src/game/shots.ts` : suivi du missile et choix du point d'impact, lunette verrouillée (`GameCam.lock`), comptes rendus. `src/ui/combat.ts` : alerte, flèches, silhouettes, boutons, et missiles en approche pendant le vol (`CombatHud.air`).
+- `World.hands` : vrai quand le joueur tient son navire. Ses SAM automatiques et les leurres de l'escorte lui laissent alors les missiles qui le visent (`ESCORT`) ; canons rapprochés et leurres de dernière seconde restent automatiques. Les bancs sans écran n'y passent pas (`hands` faux).
+- `FleetAI.duel` (`src/sim/ai.ts`) : depuis le rapprochement des flottes, les salves ne visaient plus que les gros navires et le joueur n'avait rien à abattre. En arcade, 2 ou 3 missiles subsoniques partent donc vers lui toutes les 30 à 44 s, hors stock de l'ennemi, seulement s'il tient son navire (`World.hands`), donc jamais dans `tools/bilan.mjs`.
+- Mesure après réunion (guerre totale, haute mer, destroyer, 4 min au plus, graines 2, 4 et 9) : 8 missiles encaissés sans rien faire, 2 en se défendant (joueur automatique imparfait). La survie, elle, dépend surtout des canons et varie beaucoup d'une partie à l'autre : dans 2 parties sur 3 le destroyer automatique, qui ne manœuvre pas, coule même en se défendant.
+
+**Mode pirate** (branche `naval/pirate`, tout dans `src/pirate/`)
+- `sim.ts` : monde à part (`PWorld`, pas fixe de 1/60 s) ; `World` ne sert que de décor, sans navire. `specs.ts` : cotre, brick, frégate, galion. `game.ts` : combats, caméra, visée. `wood.ts` et `model.ts` : bois, voiles, mâts coupés à la hauteur touchée. `view.ts` : fumées, éclats, sillages.
+- Destruction : un boulet suit sa course à travers le bateau et n'abîme que ce qu'il touche. Mât brisé à la hauteur du coup ; trou qui n'embarque de l'eau que s'il passe sous la surface ; 6 tranches × 2 bords qui se remplissent, d'où la gîte ; canon, gouvernail, soute aux poudres. Cette destruction ne concerne pas les navires modernes : à demander à Vincent avant de l'étendre.
+- Guerre totale pirate : `war.ts` (`Armada`). 8 navires par camp, `LINE` = 6 en ligne au plus, le reste monte en réserve ; ordres (attaque, suivre, cible), relève à la perte du navire. Difficulté de ce mode : `g0` en bas du fichier.
+- Vrais navires : `fleet.ts`. Noms, tailles et nombre de canons repris de Wikipédia et de Johnson (1724) ; calibres des pirates, mâtures et tailles du Ranger, du Royal Fortune, du Fancy, du William, du Revenge et des sloops de Rhett sont estimés. Maquettes et pavillons dessinés par le code, aucun modèle récupéré. Les quatre bateaux génériques de `specs.ts` ne servent plus qu'aux tests.
+- Au-delà de 280 m, coque et mâts passent à une version légère (`build(…, true)`).
+- Difficulté : `SKILL`, `LAG`, `GUARD` (`game.ts`) ; voies d'eau : `LEAK` (`sim.ts`). Tests : `tests/pirate.test.ts`.
+- Pas encore fait : abordage, sauvegarde, commandes pirate modifiables dans les réglages.
 
 **Ensuite**
-- Page jouable : à jour le 2026-12-25 avec `dist/sons` (guerre totale, paysage, changement de navire, pilotage des aéronefs).
+- Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
+- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).
-- Mesure de fluidité intégrée, textures CC0, personnages et cabines plus détaillés.
+- Fluidité, prioritaire : saccades signalées sur iPhone 16 Pro. Relever « Mesurer la fluidité » (Réglages) sur ce téléphone.
 
-**Travaux en parallèle**, un sujet par branche : `naval/pilotage`, `naval/graphismes`, `naval/fluidite`, `naval/equilibrage`. Elles sont réunies dans `claude/eloquent-cerf-ojvhh2`, puis la page est mise à jour. Ne rien envoyer sur `main` : chaque envoi y publie une version d'Aim Analyzer.
+- Tout matériau standard qui n'apparaît qu'en cours de combat doit avoir un exemplaire dans `WorldView.samples()`, sinon sa première apparition fige l'image.
+
+**Travaux en parallèle**, un sujet par branche : `naval/pilotage`, `naval/graphismes`, `naval/fluidite`, `naval/equilibrage`, `naval/missiles`, `naval/nucleaire`, `naval/pirate`. Elles sont réunies dans `claude/eloquent-cerf-ojvhh2`, puis la page est mise à jour. Ne rien envoyer sur `main` : chaque envoi y publie une version d'Aim Analyzer.
 
 **Essais** : `npm test`. Pilotage essayé dans Chromium, au doigt (paysage et téléphone tenu droit), à la souris et au clavier.
 Jamais vérifié : fluidité sur une vraie carte graphique ou un vrai téléphone, écoute des sons.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLSL_FOG, GLSL_NOISE, GLSL_PANO, U, pick } from './glsl';
+import { GLSL_FOG, GLSL_NOISE_T, GLSL_PANO, U, pick } from './glsl';
 import { GLSL_TEX } from './tex';
 /** Dégâts visibles : positions locales + rayon (noircissement, perforations, métal incandescent). */
 export const MAXDMG = 28;
@@ -9,10 +9,10 @@ export const steelUniforms = (): SteelU => ({ uDmg: { value: Array.from({ length
 export function steelMaterial(u: SteelU = steelUniforms(), opt: THREE.MeshStandardMaterialParameters = {}, instanced = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: 1, ...opt });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u, pick('uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uRain', 'uFlash', 'uTex'), { uD0: { get value() { return U.uDisp.value[0]; } } });
+    Object.assign(s.uniforms, u, pick('uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uRain', 'uFlash', 'uTex'), { uD0: { get value() { return U.uDisp.value[0]; } } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nin vec3 aM;out vec3 vM;out vec3 vL;out vec3 vLN;out vec3 vWp;uniform mat4 uInv;`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nwq=modelMatrix*wq;vWp=wq.xyz;vL=${instanced ? 'position' : '(uInv*wq).xyz'};vLN=${instanced ? 'normal' : 'mat3(uInv)*(mat3(modelMatrix)*normal)'};`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM;in vec3 vL;in vec3 vLN;in vec3 vWp;uniform mat4 uInv;uniform vec4 uDmg[${MAXDMG}];uniform int uDmgN;uniform vec3 uTint,uCutS;uniform vec4 uCut;uniform float uTime,uClip,uWet,uLamp,uBreak,uBurn,uRain,uFlash;uniform sampler2D uD0;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gRough,gMetal,gKind,gChar,gGlow,gUnd;vec3 gBump;vec2 gNx,gDx,gDy;\nvec2 face(vec3 v){vec3 a=abs(vLN);return a.y>.55?v.xz:a.x>a.z?v.zy:v.xy;}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM;in vec3 vL;in vec3 vLN;in vec3 vWp;uniform mat4 uInv;uniform vec4 uDmg[${MAXDMG}];uniform int uDmgN;uniform vec3 uTint,uCutS;uniform vec4 uCut;uniform float uTime,uClip,uWet,uLamp,uBreak,uBurn,uRain,uFlash;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gRough,gMetal,gKind,gChar,gGlow,gUnd;vec3 gBump;vec2 gNx,gDx,gDy;\nvec2 face(vec3 v){vec3 a=abs(vLN);return a.y>.55?v.xz:a.x>a.z?v.zy:v.xy;}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  if(uClip>.5&&vWp.y<-.4)discard;
  if(uCut.w>.5){vec3 q=abs(vL-uCut.xyz)/uCutS;if(max(q.x,max(q.y,q.z))<1.)discard;}
