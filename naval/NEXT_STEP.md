@@ -88,3 +88,9 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Où régler : mer (`oceanmesh.ts`, bloc « Style peint »), nuages et ciel (`sky.ts`, `uStyle`), couleurs finales et nuit (`post.ts`, passe `comp`), îles (`terrainmesh.ts`), palmiers et buissons (`render/palms.ts`), bois et toile (`PAINT_WOOD`, `PAINT_CLOTH` dans `wood.ts`, repris par `crowd.ts`), marins du téléphone, figures de proue, lanternes, volutes (`pirate/looks.ts`), pirates à pied (`parts()` dans `men.ts`).
 - Téléphone : marins à gros traits et sans ombre, arbres lointains réduits. Format iPhone, Moyenne, départ de la guerre totale : 772 000 triangles et 230 ordres de dessin (767 000 et 221 sans le style). Coût des shaders égal en rendu logiciel. Jamais mesuré sur un vrai iPhone.
 - Corrigé au passage : cadres de sabords des pièces de pont qui traversaient le pont ; blancs rendus comme du métal ; bords du fond marin visibles par temps de brume (style pirate seulement).
+
+## Deux camps reconnaissables (2026-12-25)
+- Règle : pirates sombres (noir, rouge, os), marine du roi claire (blanc, bleu, or). Un navire pris par l'autre camp en prend les couleurs. Plus de couleur propre à un navire : seul le dessin des voiles varie (`sails.ts`).
+- Coque, pavois, lisse, espars et lanternes : `LIV` dans `model.ts`. Bas de voile en lambeaux chez les pirates : `TATTER` dans `wood.ts`. Pavillon de poupe qui reste sans mâts : `ENSIGN`. Le dessin groupé (`crowd.ts`) suit les mêmes règles.
+- Repères : `camp.ts` (couleurs de l'affichage et des cartes, fanion au-dessus des alliés en un seul ordre de dessin). Rouge = nous, bleu = eux, partout ; doublé dans `pirate.css` (`--ami`, `--roi`).
+- Contrôlé en image, format iPhone : jour, nuit, tempête, tous mâts tombés, vision deutéranope simulée.

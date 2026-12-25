@@ -1,21 +1,24 @@
-// Mode pirate : motifs des voiles. Toile sombre à dessins rouges ou os : pirates. Toile claire à croix, bandes ou lys : marines des rois.
+// Mode pirate : motifs des voiles. Toile noire ou rouge, en lambeaux : pirates. Toile blanche à croix, bandes ou lys bleus : marines des rois.
 // Deux textures par dessin, partagées entre tous les bateaux qui le portent : le motif seul, et le motif avec l'emblème.
 import * as THREE from 'three';
 import type { PSpec } from './specs';
 type Pat = 'bas' | 'raies' | 'bandes' | 'chevrons' | 'quartiers' | 'diagonale' | 'croix' | 'galons' | 'lys' | 'soleils';
 type Emb = 'crane' | 'coeur' | 'sabres' | 'sablier' | 'deux' | 'os' | 'foulard' | 'croix' | 'lys' | 'soleil' | 'ancre' | 'couronne';
 export interface Design { /** toile */ tint: [number, number, number]; pat: Pat; col: string; emb: Emb; ink: string }
-const DARK: Design['tint'] = [0.05, 0.043, 0.045], WINE: Design['tint'] = [0.23, 0.02, 0.022], LIGHT: Design['tint'] = [0.72, 0.66, 0.54], BONE = '#efe6d0', RED = '#c3161c', BLUE = '#1f3f94', GOLD = '#d9a227';
-const D: Record<string, Design> = {
-  pirate: { tint: DARK, pat: 'bas', col: RED, emb: 'crane', ink: BONE }, roi: { tint: LIGHT, pat: 'galons', col: BLUE, emb: 'couronne', ink: BLUE },
-  // pirates : chacun son dessin, inspiré du pavillon que la tradition lui prête
-  qar: { tint: DARK, pat: 'bas', col: '#8e1016', emb: 'coeur', ink: BONE }, william: { tint: DARK, pat: 'diagonale', col: RED, emb: 'sabres', ink: BONE }, revenge: { tint: DARK, pat: 'chevrons', col: '#7d7a72', emb: 'os', ink: BONE }, ranger: { tint: DARK, pat: 'raies', col: GOLD, emb: 'sablier', ink: BONE },
-  whydah: { tint: DARK, pat: 'raies', col: '#8d8777', emb: 'crane', ink: '#ffffff' }, adventure: { tint: WINE, pat: 'bandes', col: '#120d0d', emb: 'sabres', ink: BONE }, fortune: { tint: DARK, pat: 'quartiers', col: GOLD, emb: 'deux', ink: BONE }, fancy: { tint: WINE, pat: 'bas', col: '#0f0b0b', emb: 'foulard', ink: BONE },
-  // marines des rois
-  angleterre: { tint: LIGHT, pat: 'croix', col: RED, emb: 'couronne', ink: BLUE }, france: { tint: LIGHT, pat: 'lys', col: BLUE, emb: 'lys', ink: GOLD }, swallow: { tint: LIGHT, pat: 'raies', col: RED, emb: 'croix', ink: RED }, pearl: { tint: LIGHT, pat: 'bandes', col: BLUE, emb: 'croix', ink: RED }, rose: { tint: LIGHT, pat: 'chevrons', col: RED, emb: 'couronne', ink: RED }, lyme: { tint: LIGHT, pat: 'diagonale', col: BLUE, emb: 'ancre', ink: BLUE }, henry: { tint: LIGHT, pat: 'galons', col: RED, emb: 'ancre', ink: RED },
-  soleil: { tint: [0.8, 0.68, 0.36], pat: 'soleils', col: BLUE, emb: 'soleil', ink: BLUE },
+const DARK: Design['tint'] = [0.042, 0.017, 0.018], WINE: Design['tint'] = [0.34, 0.016, 0.018], LIGHT: Design['tint'] = [0.86, 0.85, 0.8], BONE = '#efe6d0', RED = '#d8151b', BLACK = '#140c0c', BLUE = '#1c4fc4', GOLD = '#e0a81f';
+// Règle des camps : noir, rouge et os chez les pirates ; blanc, bleu et un peu d'or chez les rois. Le dessin change d'un navire à l'autre, jamais les couleurs.
+const CREWS: Record<string, Design> = {
+  pirate: { tint: DARK, pat: 'bas', col: RED, emb: 'crane', ink: BONE },
+  // chacun son dessin, inspiré du pavillon que la tradition lui prête
+  qar: { tint: DARK, pat: 'bas', col: RED, emb: 'coeur', ink: BONE }, william: { tint: DARK, pat: 'diagonale', col: RED, emb: 'sabres', ink: BONE }, revenge: { tint: DARK, pat: 'chevrons', col: RED, emb: 'os', ink: BONE }, ranger: { tint: DARK, pat: 'raies', col: RED, emb: 'sablier', ink: BONE },
+  whydah: { tint: WINE, pat: 'raies', col: BLACK, emb: 'crane', ink: '#ffffff' }, adventure: { tint: WINE, pat: 'bandes', col: BLACK, emb: 'sabres', ink: BONE }, fortune: { tint: DARK, pat: 'quartiers', col: RED, emb: 'deux', ink: BONE }, fancy: { tint: WINE, pat: 'bas', col: BLACK, emb: 'foulard', ink: BONE },
+}, NAVY: Record<string, Design> = {
+  roi: { tint: LIGHT, pat: 'galons', col: BLUE, emb: 'couronne', ink: BLUE },
+  angleterre: { tint: LIGHT, pat: 'croix', col: BLUE, emb: 'couronne', ink: GOLD }, france: { tint: LIGHT, pat: 'lys', col: BLUE, emb: 'lys', ink: GOLD }, swallow: { tint: LIGHT, pat: 'raies', col: BLUE, emb: 'croix', ink: BLUE }, pearl: { tint: LIGHT, pat: 'bandes', col: BLUE, emb: 'croix', ink: BLUE }, rose: { tint: LIGHT, pat: 'chevrons', col: BLUE, emb: 'couronne', ink: GOLD }, lyme: { tint: LIGHT, pat: 'diagonale', col: BLUE, emb: 'ancre', ink: BLUE }, henry: { tint: LIGHT, pat: 'bas', col: BLUE, emb: 'ancre', ink: BLUE },
+  soleil: { tint: LIGHT, pat: 'soleils', col: BLUE, emb: 'soleil', ink: GOLD },
 };
-export const design = (s: PSpec, side: number): Design => D[s.id] ?? D[side ? s.flag ?? 'roi' : 'pirate'];
+/** Un navire pris par l'autre camp en prend les couleurs. */
+export const design = (s: PSpec, side: number): Design => (side ? NAVY[s.id] ?? NAVY[s.flag ?? 'roi'] ?? NAVY.roi : CREWS[s.id] ?? CREWS.pirate);
 const W = 256, H = 192, TAU = Math.PI * 2;
 function skull(x: CanvasRenderingContext2D, cx: number, cy: number, r: number, ink: string, jaw = true) { x.save(); x.translate(cx, cy); x.fillStyle = ink; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); if (jaw) x.fillRect(-r * 0.55, r * 0.5, r * 1.1, r * 0.85); x.globalCompositeOperation = 'destination-out'; for (const q of [-1, 1]) { x.beginPath(); x.ellipse(q * r * 0.4, r * 0.12, r * 0.27, r * 0.3, 0, 0, TAU); x.fill(); x.fillRect(q * r * 0.2 - r * 0.04, r * 0.95, r * 0.08, r * 0.42); } x.beginPath(); x.moveTo(0, r * 0.38); x.lineTo(-r * 0.14, r * 0.66); x.lineTo(r * 0.14, r * 0.66); x.fill(); x.restore(); }
 const line = (x: CanvasRenderingContext2D, w: number, ink: string, ...p: number[]) => { x.strokeStyle = ink; x.lineWidth = w; x.lineCap = 'round'; x.beginPath(); x.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.stroke(); };
@@ -35,9 +38,9 @@ function emblem(x: CanvasRenderingContext2D, e: Emb, ink: string) {
   else { x.fillStyle = ink; x.fillRect(cx - 60, cy + 30, 120, 22); x.beginPath(); x.moveTo(cx - 60, cy + 24); x.lineTo(cx - 72, cy - 38); x.lineTo(cx - 32, cy - 4); x.lineTo(cx, cy - 54); x.lineTo(cx + 32, cy - 4); x.lineTo(cx + 72, cy - 38); x.lineTo(cx + 60, cy + 24); x.fill(); for (const [X, Y] of [[-72, -44], [0, -60], [72, -44]]) { x.beginPath(); x.arc(cx + X, cy + Y, 10, 0, TAU); x.fill(); } }
 }
 function pattern(x: CanvasRenderingContext2D, p: Pat, col: string, clear: boolean) {
-  x.fillStyle = col; const c = W / 2; if (p === 'bas') x.fillRect(0, H * 0.78, W, H * 0.22); else if (p === 'raies') for (let i = 0; i < 7; i += 2) { if (clear && i > 1 && i < 6) continue; x.fillRect((i * W) / 7, 0, W / 7, H); } else if (p === 'bandes') { for (const i of clear ? [0, 4] : [0, 2, 4]) x.fillRect(0, (i * H) / 5, W, H / 5); } else if (p === 'galons') for (const q of [0.05, 0.83]) x.fillRect(W * q, 0, W * 0.12, H);
+  x.fillStyle = col; const c = W / 2; if (p === 'bas') x.fillRect(0, H * 0.68, W, H * 0.32); else if (p === 'raies') for (let i = 0; i < 7; i += 2) { if (clear && i > 1 && i < 6) continue; x.fillRect((i * W) / 7, 0, W / 7, H); } else if (p === 'bandes') { for (const i of clear ? [0, 4] : [0, 2, 4]) x.fillRect(0, (i * H) / 5, W, H / 5); } else if (p === 'galons') for (const q of [0, 0.8]) x.fillRect(W * q, 0, W * 0.2, H);
   else if (p === 'chevrons') { for (const o of clear ? [H * 0.98] : [H * 0.5, H * 0.98]) line(x, 24, col, -10, o - 50, c, o + 6, W + 10, o - 50); } else if (p === 'quartiers') { x.fillRect(0, 0, clear ? c * 0.4 : c, H / 2); x.fillRect(clear ? c * 1.6 : c, H / 2, c, H / 2); } else if (p === 'diagonale') { line(x, clear ? 22 : 42, col, -20, clear ? H * 0.5 : H + 10, clear ? W * 0.32 : W + 20, clear ? -14 : -10); if (clear) line(x, 22, col, W * 0.68, H + 14, W + 20, H * 0.5); }
-  else if (p === 'croix') { if (!clear) { x.fillRect(c - 17, 0, 34, H); x.fillRect(0, H * 0.4, W, 34); } else for (const q of [0, W - 26]) x.fillRect(q, 0, 26, H); } else if (p === 'lys') { for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const X = 34 + i * 62, Y = 34 + j * 62; if (clear && Math.abs(X - c) < 78) continue; lys(x, X, Y, 24, col); } } else { x.fillRect(0, 0, W, 16); x.fillRect(0, H - 16, W, 16); if (!clear) for (const X of [52, c, W - 52]) { x.beginPath(); x.arc(X, H / 2, 20, 0, TAU); x.fill(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; line(x, 5, col, X + Math.cos(a) * 24, H / 2 + Math.sin(a) * 24, X + Math.cos(a) * 34, H / 2 + Math.sin(a) * 34); } } }
+  else if (p === 'croix') { if (!clear) { x.fillRect(c - 17, 0, 34, H); x.fillRect(0, H * 0.4, W, 34); } else for (const q of [0, W - 26]) x.fillRect(q, 0, 26, H); } else if (p === 'lys') { for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { const X = 34 + i * 62, Y = 34 + j * 62; if (clear && Math.abs(X - c) < 78) continue; lys(x, X, Y, 24, col); } } else { x.fillRect(0, 0, W, 30); x.fillRect(0, H - 34, W, 34); if (!clear) for (const X of [52, c, W - 52]) { x.beginPath(); x.arc(X, H / 2, 20, 0, TAU); x.fill(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; line(x, 5, col, X + Math.cos(a) * 24, H / 2 + Math.sin(a) * 24, X + Math.cos(a) * 34, H / 2 + Math.sin(a) * 34); } } }
 }
 const cache = new Map<Design, THREE.Texture[]>();
 /** Texture du motif ; `main` ajoute l'emblème (grande voile de chaque mât principal). */
