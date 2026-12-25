@@ -6,3 +6,4 @@
 - Équilibrage : première salve retardée, salves de torpilles limitées, frappes à terre par les alliés, position d'un sous-marin trahie par son tir, abordages alliés non mortels et mieux évités.
 - Robustesse : une panne audio n'arrête plus le jeu.
 - Balistique : biais de visée supprimé, dispersion et portée d'engagement de l'IA recalées ; un ennemi sans munitions rompt le combat.
+- Guerre totale, paysage, image nette, changement de navire, 26 sons enregistrés ; page jouable mise à jour.
