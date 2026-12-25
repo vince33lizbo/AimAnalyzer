@@ -40,6 +40,8 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Repli : `AI.away` sous 56 % d'état, au plus un navire sur cinq par camp et deux fois par navire. Les amis visent en priorité ses poursuivants. Carte : cercle vert à l'abri, rouge pointillé sinon, flèche verte pour se dégager, navire en creux = il se replie.
 - Taille contre taille : `PShip.batter` cumule les boulets reçus coup sur coup (calibre / 18, oubli en 4 s) ; au-delà de `SMASH` × (L / 12)⁴ le bateau est disloqué. Une grosse bordée pulvérise une chaloupe, un grand navire n'y arrive jamais. En échange, les petits passent derrière les grands, l'ordinateur les vise moins bien et l'enfilade par la poupe fait plus mal.
 - Galiotes à bombes (La Cruelle, HMS Granado) : `PSpec.mortars`, réglages `MORTAR`, tir en cloche `lob`, explosion `boom` avec éclats, y compris sur les amis. Pas de tir à moins de 75 m.
+- Que des géants : `PConfig.giants`, listes `GIANTS` et `GIANTS_ROYAL` (fleet.ts), `LINE_G` et `KING` (war.ts). Même code et mêmes règles que la guerre mêlée ; choix « Flottes » en haut du menu. Mesure : `G=1 node tools/perf-pirate.mjs`.
+- Chavirage : dans `crash`, `TIP` (élan × angle × racine du rapport de masse) ; `capsize` retourne le bateau, qui flotte coque en l’air puis coule comme une carcasse. L’ordinateur : les gros visent les petits devant eux, les petits s’écartent plus tôt.
 - Harpons : `rope.ts` (portée, treuil, rupture en haut du fichier) ; `w.hook`, `w.linked`, `w.cut`. Touches G et X, bouton « Harpon » au doigt. Les ennemis proches lancent aussi.
 - Solidité : `LEAK`, `HURT`, `BURST`, `POWDER`, `SINK` en haut de `sim.ts`, et la fatigue de la charpente (`worn`), qui garantit la fin d'un duel. Repères : duel 2 à 4 min, guerre totale 10 à 17 min.
 - Au-delà de 280 m, coque et mâts passent à une version légère (`build(…, true)`).
@@ -64,6 +66,18 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Mitraille : désigner le navire suffit, la visée se cale au ras du pont ; 9 balles par pièce, bordée étalée sur toute la cible (`PWorld.sweep`). Une bordée de 20 pièces couche 9 à 12 hommes et retire environ un quart de l'équipage. Retour au joueur : `w.reaped`, compteur sous la croix (`PHud.reap`), barre d'équipage, cri (`cry`, jamais écouté). Le navire visé garde sa maquette complète deux fois plus loin (`PView.focus`), sinon ses marins n'étaient pas dessinés au-delà de 125 m sur téléphone.
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
+
+**Vent et tempête du mode pirate** (branche `naval/meteo`)
+- Règles sans affichage : `src/pirate/weather.ts`. `drive` (vitesse selon l'allure, table `POLAR`, jamais sous 55 %), `tack` (louvoyer : ordinateur et repli), `gage` (avantage du vent), `Weather` (sautes de vent annoncées, cycle des tempêtes). Réglages : `POLAR`, `GAGE`, `GALE`, `PACE`.
+- Guerre totale : une tempête vient toujours, d'abord entre 140 et 220 s, puis revient. Temps « Tempête » : on commence dedans. Petits combats : le vent tourne, mais le temps choisi reste.
+- Avantage du vent : jusqu'à 18 % de dispersion et 8 % de rechargement en moins, pour les deux camps. Tempête : dispersion + 55 %, l'ordinateur ouvre le feu 32 % plus près.
+- Image : `src/pirate/storm.ts`, réglages dans `PEAK`. La mer passe du calme à la tempête par mélange de deux spectres prêts au chargement (`OceanSim.blend`, `OceanFFT.blend`) : même mer pour l'image et la physique, rien à reconstruire en jeu.
+- `Engine.drift` : chemin du vent cumulé. Sans lui, un vent qui tourne ferait bondir nuages, risées et pluie (vent × temps). Nul ailleurs : le mode moderne garde son calcul.
+- Téléphone : 40 % des gouttes, 14 traits de vent au lieu de 30, peu d'embruns, vent de l'image limité à 11,8 m/s pour éviter le motif d'écume coûteux de la mer.
+- Dans la tempête, `PShip.step` retient le roulis d'un bateau peu inondé : sans cela, les chaloupes chaviraient seules.
+- Lisibilité par grosse mer (demande de Vincent) : au-delà de 4,9 m de vagues (`heavySea`, retour sous 4,3 m, donc jamais de clignotement), toute la mâture du joueur s'efface (`PModel.bare`, fondu `uSee`), même sans viser. L'image seule change ; le croquis d'avaries montre toujours les mâts. L'œil monte de 5 m (`LIFT`), ne roule plus avec le bateau, et les repères des trois ennemis les plus proches descendent juste au-dessus de leurs mâts.
+- Pourquoi `PEAK.swell` 5,6 m et `len` 170 m : part du temps où une vague cache la coque visée à 200 m. Houle 7,4 m / 140 m et ancienne caméra : 38 %. 6 m / 180 m : 20 %, et 4 à 7 % avec l'œil monté de 4 à 6 m et stable. Les mâts ennemis ne sont jamais cachés.
+- Cadran : `PHud.wind`. Tests : `tests/meteo.test.ts`. Jamais vérifié : fluidité de la tempête sur un vrai téléphone, sons à l'écoute, difficulté ressentie.
 
 **Modes affichés**
 - Vincent ne veut à l'écran que la guerre totale pirate (premier choix), la guerre totale moderne et la campagne. Les autres modes sont retirés des menus, pas du code : `SHOWN` (`src/game/session.ts`) et `SMALL_FIGHTS` (`src/pirate/menu.ts`) les font revenir. Une sauvegarde d'un mode retiré est gardée mais n'est pas proposée (`Game.saved`).
