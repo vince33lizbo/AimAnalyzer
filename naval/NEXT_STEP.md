@@ -59,6 +59,12 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
 
+**Butin et améliorations** (branche `naval/butin`, à part : ne pas réunir avant l'accord de Vincent)
+- `src/pirate/butin.ts` : tout, réglages en haut (`COST`, `LOOT`, `STEP`). `Butin.step` observe les navires à chaque image (fatigue, équipage, voilure, `sunkBy`) et répartit les dégâts ; la simulation n'est pas modifiée. Bourse dans `profile.butin`, enregistrée à chaque gain ; l'or est gardé en cas de défaite.
+- Coulé 1 fois la valeur, rendu 1,5, pris à l'abordage 2. Coup de main : moitié ; navire laissé à la flotte : un dixième.
+- Une amélioration est une fiche de navire retouchée (`tuned`) plus `guard`. Seul le bateau choisi au départ en profite. Aucun nouveau mode.
+- Banc : `node tools/butin.mjs seed=1-4 niveau=0,5`. Avec l'équilibre de `naval/pirate` (98681a6), 10 batailles de chaque : 4 victoires sans, 5 avec tout au maximum ; environ 650 or par bataille, 17 700 or pour tout acheter. Prix provisoires, à régler quand les combats seront stables.
+
 **Modes affichés**
 - Vincent ne veut à l'écran que la guerre totale pirate (premier choix), la guerre totale moderne et la campagne. Les autres modes sont retirés des menus, pas du code : `SHOWN` (`src/game/session.ts`) et `SMALL_FIGHTS` (`src/pirate/menu.ts`) les font revenir. Une sauvegarde d'un mode retiré est gardée mais n'est pas proposée (`Game.saved`).
 
