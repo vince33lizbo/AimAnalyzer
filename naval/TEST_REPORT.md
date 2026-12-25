@@ -47,7 +47,7 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 
 ## Fluidité du mode pirate en grand nombre (2026-12-25)
 
-- Mêlée de 48 navires (24 par camp), format iPhone 16 Pro en Moyenne, sans carte graphique, même script avant et après (`node tools/perf-pirate.mjs`, `ZOOM=1` pour la longue-vue) : 1 182 ordres de dessin par image à la longue-vue avant, 190 après ; 1,07 million de triangles avant, 0,46 après. À l'œil nu, 266 ordres et 0,67 million après.
+- Mêlée de 48 navires (24 par camp), format iPhone 16 Pro en Moyenne, sans carte graphique, même script avant et après (`node tools/perf-pirate.mjs`, `ZOOM=1` pour la longue-vue) : à l'œil nu, 1 182 ordres de dessin par image avant, 266 après, et 1,07 million de triangles avant, 0,67 après ; à la longue-vue, 609 ordres avant, 190 après, et 0,63 million de triangles avant, 0,46 après.
 - `src/pirate/crowd.ts` : les voiliers éloignés d'un même modèle partagent deux ordres de dessin. Mâts brisés, voiles perdues, trous, feu et pavillon amené restent visibles. Le reflet utilise toujours cette version. `PView.reach` règle la distance et le nombre de maquettes complètes (téléphone : 125 m et 5 ; ordinateur : 240 m et 16).
 - Images comparées à 110 m et en mêlée : mêmes couleurs, mêmes silhouettes. Les trous lointains sont peints et non percés.
 - 153 essais réussis, construction correcte. Rien n'a été mesuré sur un vrai téléphone.
