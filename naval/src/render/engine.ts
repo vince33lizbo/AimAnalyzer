@@ -4,6 +4,7 @@ import { Sky, type SkyParams } from './sky';
 import { OceanMesh, WakeMaps } from './oceanmesh';
 import { Post } from './post';
 import { U } from './glsl';
+import { loadTextures } from './tex';
 import type { SeaState } from '../sim/ocean';
 import { clamp, damp, lerp, smooth } from '../sim/core';
 
@@ -19,14 +20,14 @@ export const QUALITY: Record<Quality, QSet> = {
 /** Paliers d'allègement : d'abord un peu de définition, puis l'occlusion, puis les reflets. La définition ne descend jamais jusqu'au flou. */
 export const LADDER = [{ k: 1, ssao: true, refl: true }, { k: 0.9, ssao: true, refl: true }, { k: 0.8, ssao: false, refl: true }, { k: 0.72, ssao: false, refl: false }, { k: 0.63, ssao: false, refl: false }, { k: 0.55, ssao: false, refl: false }];
 export class Engine {
-  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1, 1, 120000); fft: OceanFFT; sky: Sky; ocean: OceanMesh; wakes: WakeMaps; post: Post; q: QSet;
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1, 1, 120000); fft: OceanFFT; sky: Sky; ocean: OceanMesh; wakes: WakeMaps; post: Post; q: QSet; textures: Promise<void>;
   sun = new THREE.DirectionalLight(0xffffff, 1); /** centre et rayon de la zone couverte par les ombres */ shadowAt = new THREE.Vector3(); shadowR = 140; refRT: THREE.WebGLRenderTarget | null = null; private vcam = new THREE.PerspectiveCamera(); private nTex: THREE.Texture | null = null;
   /** objets masqués pendant le rendu du reflet */ noReflect: THREE.Object3D[] = []; exposureBias = 1.2; autoExp = 0.2; time = 0; hs = 1; /** réglage du joueur */ scale = 1; /** allègement automatique : 0 = plein, voir LADDER */ level = 0; inW = 2; inH = 2;
   constructor(public canvas: HTMLCanvasElement, quality: Quality, sea: SeaState, override: Partial<QSet> = {}) {
     this.q = { ...QUALITY[quality], ...override }; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const fl = r.extensions.has('EXT_color_buffer_float'); r.extensions.has('EXT_color_buffer_half_float'); r.extensions.has('OES_texture_float_linear'); const an = Math.min(this.q.aniso, r.capabilities.getMaxAnisotropy());
-    this.fft = new OceanFFT(sea, an, fl); this.setMss(sea); this.fft.update(r, 0); this.sky = new Sky(r, this.q.panoW, this.q.panoH, this.q.tiles, this.q.steps); this.ocean = new OceanMesh(r, this.q.seg, this.q.leaf, an); this.wakes = new WakeMaps(this.q.wake); this.post = new Post(this.q.msaa); this.post.ssao = this.q.ssao;
+    /* textures en arrière-plan : le jeu démarre sans les attendre */ this.textures = loadTextures(quality === 'bas' ? 256 : 512, Math.min(an, 8)); this.fft = new OceanFFT(sea, an, fl); this.setMss(sea); this.fft.update(r, 0); this.sky = new Sky(r, this.q.panoW, this.q.panoH, this.q.tiles, this.q.steps); this.ocean = new OceanMesh(r, this.q.seg, this.q.leaf, an); this.wakes = new WakeMaps(this.q.wake); this.post = new Post(this.q.msaa); this.post.ssao = this.q.ssao;
     const l = this.sun; l.castShadow = true; l.shadow.mapSize.setScalar(this.q.shadow); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.12; l.shadow.radius = 1.5; this.scene.add(l, l.target, this.sky.dome, this.ocean.mesh); this.noReflect.push(this.ocean.mesh, this.sky.dome); this.resize();
   }
   setMss(s: SeaState) { U.uMss.value = 0.004 + 0.0042 * s.wind; U.uWindV.value.set(Math.sin(s.windDir) * s.wind, -Math.cos(s.windDir) * s.wind); }

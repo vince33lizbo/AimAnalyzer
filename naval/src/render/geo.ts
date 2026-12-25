@@ -2,11 +2,11 @@ import * as THREE from 'three';
 export type V3 = [number, number, number];
 export interface M { c: V3; r: number; m: number; k: number }
 const mt = (c: V3, r = 0.6, m = 0.0, k = 0): M => ({ c, r, m, k });
-/** k : 0 peinture vieillie, 1 pont antidérapant, 2 vitrage, 3 métal nu, 4 feu, 5 coque, 6 pont bois, 7 radôme, 8 uni */
+/** k : 0 peinture vieillie, 1 pont antidérapant, 2 vitrage, 3 métal nu, 4 feu, 5 coque, 6 pont bois, 7 radôme, 8 uni, 9 sous-marin, 10 béton et maçonnerie, 11 cellule d'aéronef */
 export const MAT = {
   paint: mt([0.33, 0.36, 0.385], 0.55, 0.12), paintD: mt([0.22, 0.245, 0.265], 0.6, 0.12), paintL: mt([0.42, 0.45, 0.47], 0.5, 0.1), hull: mt([0.33, 0.36, 0.385], 0.5, 0.15, 5), deck: mt([0.105, 0.115, 0.125], 0.88, 0.0, 1), fdeck: mt([0.062, 0.066, 0.072], 0.92, 0, 1),
   glass: mt([0.012, 0.018, 0.024], 0.06, 0.2, 2), metal: mt([0.42, 0.42, 0.42], 0.32, 0.95, 3), gun: mt([0.13, 0.14, 0.15], 0.38, 0.75, 3), black: mt([0.018, 0.018, 0.02], 0.75, 0, 8), wood: mt([0.33, 0.235, 0.14], 0.8, 0, 6), white: mt([0.72, 0.73, 0.72], 0.4, 0, 7), radome: mt([0.6, 0.62, 0.62], 0.42, 0, 7),
-  mark: mt([0.68, 0.68, 0.66], 0.75, 0, 8), yellow: mt([0.62, 0.42, 0.03], 0.7, 0, 8), red: mt([0.5, 0.03, 0.025], 0.55, 0, 8), orange: mt([0.75, 0.18, 0.02], 0.6, 0, 8), rubber: mt([0.03, 0.032, 0.035], 0.85, 0, 8), lampW: mt([1, 0.92, 0.75], 0.5, 0, 4), lampR: mt([1, 0.05, 0.03], 0.5, 0, 4), lampG: mt([0.05, 1, 0.25], 0.5, 0, 4), sub: mt([0.028, 0.031, 0.034], 0.62, 0.0, 9), air: mt([0.3, 0.325, 0.345], 0.5, 0.15, 7), airD: mt([0.17, 0.185, 0.2], 0.55, 0.15, 7), array: mt([0.27, 0.285, 0.27], 0.45, 0.1, 7), concrete: mt([0.36, 0.35, 0.33], 0.9, 0, 0), brass: mt([0.6, 0.42, 0.15], 0.35, 0.9, 3),
+  mark: mt([0.68, 0.68, 0.66], 0.75, 0, 8), yellow: mt([0.62, 0.42, 0.03], 0.7, 0, 8), red: mt([0.5, 0.03, 0.025], 0.55, 0, 8), orange: mt([0.75, 0.18, 0.02], 0.6, 0, 8), rubber: mt([0.03, 0.032, 0.035], 0.85, 0, 8), lampW: mt([1, 0.92, 0.75], 0.5, 0, 4), lampR: mt([1, 0.05, 0.03], 0.5, 0, 4), lampG: mt([0.05, 1, 0.25], 0.5, 0, 4), sub: mt([0.028, 0.031, 0.034], 0.62, 0.0, 9), air: mt([0.3, 0.325, 0.345], 0.5, 0.15, 11), airD: mt([0.17, 0.185, 0.2], 0.55, 0.15, 11), array: mt([0.27, 0.285, 0.27], 0.45, 0.1, 7), concrete: mt([0.36, 0.35, 0.33], 0.9, 0, 10), brass: mt([0.6, 0.42, 0.15], 0.35, 0.9, 3),
 };
 export const tint = (m: M, f: number): M => ({ ...m, c: [m.c[0] * f, m.c[1] * f, m.c[2] * f] });
 export const colr = (r: number, g: number, b: number, rough = 0.65, k = 0): M => mt([r, g, b], rough, 0, k);
