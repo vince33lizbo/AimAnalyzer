@@ -14,8 +14,8 @@ import { Armada } from './war';
 import { PView } from './view';
 import { PHud } from './hud';
 export type Fight = 'guerre' | 'duel' | 'embuscade' | 'bataille' | 'vagues';
-export const FIGHTS: Record<Fight, { name: string; desc: string }> = { guerre: { name: 'Guerre totale', desc: 'Huit navires pirates contre toute une flotte royale. Donnez les ordres, et prenez un autre navire si le vôtre coule.' }, duel: { name: 'Duel', desc: 'Un contre un, à armes égales.' }, embuscade: { name: 'Embuscade', desc: 'Seul contre deux navires du roi.' }, bataille: { name: 'Bataille rangée', desc: 'Trois pirates contre quatre navires du roi.' }, vagues: { name: 'Vagues', desc: 'Ils reviennent, toujours plus gros. Réparations entre deux vagues.' } };
-export interface PConfig { ship: string; fight: Fight; diff: number; hour: number; weather: WeatherId; isles: boolean; seed: number }
+export const FIGHTS: Record<Fight, { name: string; desc: string }> = { guerre: { name: 'Guerre totale', desc: 'Les grands navires de l’histoire au milieu d’une nuée de petits bateaux. Donnez les ordres, et prenez un autre navire si le vôtre coule.' }, duel: { name: 'Duel', desc: 'Un contre un, à armes égales.' }, embuscade: { name: 'Embuscade', desc: 'Seul contre deux navires du roi.' }, bataille: { name: 'Bataille rangée', desc: 'Trois pirates contre quatre navires du roi.' }, vagues: { name: 'Vagues', desc: 'Ils reviennent, toujours plus gros. Réparations entre deux vagues.' } };
+export interface PConfig { ship: string; fight: Fight; diff: number; hour: number; weather: WeatherId; isles: boolean; seed: number; /** navires en ligne par camp, guerre totale seulement */ line?: number }
 /** Par difficulté : dispersion des tirs du roi, lenteur à recharger, part des dégâts subie par le joueur. */
 const SKILL = [2.6, 1.7, 1.05], LAG = [1.7, 1.3, 1], GUARD = [0.35, 0.5, 0.8]; const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 export class Pirate {
