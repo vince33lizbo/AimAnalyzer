@@ -43,11 +43,11 @@ function hullMat(uMast: Mast3, uHoles: { value: THREE.Texture }) {
   };
   m.customProgramCacheKey = () => 'foule-bois'; return m;
 }
-function clothMat(uMast: Mast3, uTint: { value: THREE.Color }, uMap: { value: THREE.Texture | null }, uFlagMap: { value: THREE.Texture | null }) {
+function clothMat(uMast: Mast3, uTint: { value: THREE.Color }, uMap: { value: THREE.Texture | null }, uMap2: { value: THREE.Texture | null }, uFlagMap: { value: THREE.Texture | null }) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, pick(...ENV), { uD0: sea, uMast, uTint, uMap, uFlagMap });
-    // aX : mât, genre (0 carrée, 1 aurique, 2 foc, 3 pavillon), numéro de voile, 1 = basse voile + 2 = dessin
+    Object.assign(s.uniforms, pick(...ENV), { uD0: sea, uMast, uTint, uMap, uMap2, uFlagMap });
+    // aX : mât, genre (0 carrée, 1 aurique, 2 foc, 3 pavillon), numéro de voile, basse voile (1) + 2 × dessin (0 aucun, 1 ou 2)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nin vec3 aB,aO;in vec4 aX;in vec2 aS;out vec3 vWp;out vec2 vS;flat out vec4 vI;uniform float uTime;${VARY}`)
       .replace('#include <beginnormal_vertex>', `float G=aX.y,seed=iA.w*3.+aX.z*1.7+iC.z,lee=iA.w,low=mod(aX.w,2.);bool flag=G>2.5;
  float st=G<.5?clamp(iA.y*(low>.5&&iB.w<0.?.6:1.)*1.02,.03,1.):G<1.5?.25+.75*iA.y:1.,be=(G<.5?iA.z:iA.z*lee)*(.35+.65*iC.y);
@@ -57,13 +57,13 @@ function clothMat(uMast: Mast3, uTint: { value: THREE.Color }, uMap: { value: TH
  vec3 objectNormal=turn(normalize(normal+vec3(0.,.25*amp*cos(3.14159*uv.y)/aS.y*3.,0.)+normalize(cross(vec3(0.,1.,0.),T)+vec3(1e-4))*(flag?1.6:3.14159)*amp*cos((flag?9.:3.14159)*uv.x-(flag?uTime*7.-seed:0.))/aS.x),an);`)
       .replace('#include <begin_vertex>', `vec3 M=uMast[int(aX.x+.5)];float top=topOf(aX.x);vec3 q=position+T*amp*bx*by;if(!flag)q.y=mix(position.y*.09+sin(uv.x*24.)*.12,q.y,st);
  vec3 transformed=(G<.5?turn(q+aO,an):turn(q,an)+aO)+vec3(0.,M.y,M.z);bool ok=flag?top>=M.x-.1:G>1.5?top>M.x*.8&&iA.y>.2:mod(floor(iC.x/exp2(aX.z)+.001),2.)>.5;if(!ok)transformed=vec3(0.,M.y,M.z);
- vS=uv;vI=vec4(G,step(1.5,aX.w),G>1.5?1.:iC.y,sign(iC.w));`)
+ vS=uv;vI=vec4(G,floor(aX.w*.5),G>1.5?1.:iC.y,sign(iC.w));`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;flat in vec4 vI;uniform vec3 uTint;uniform float uTime,uClip,uWet,uFlash;uniform sampler2D uD0,uMap,uFlagMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
+    s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;flat in vec4 vI;uniform vec3 uTint;uniform float uTime,uClip,uWet,uFlash;uniform sampler2D uD0,uMap,uMap2,uFlagMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;vec2 dx=dFdx(vS),dy=dFdy(vS);dx.y*=-1.;dy.y*=-1.;vec2 t2=vec2(vS.x,1.-vS.y);vec3 base;
  if(vI.x>2.5){vec4 t=textureGrad(uFlagMap,t2,dx,dy);base=vI.w<0.?vec3(.88,.86,.8):t.rgb*t.rgb;}
  else{if(vI.z<.75){float f=vS.y+(vn2(vec2(vS.x*7.,vI.z*31.))-.5)*.5;if(f>.62+vI.z*.6)discard;}
-  base=uTint*(.78+.4*vn3(vec3(vS*4.,vWp.y*.05)));if(vI.y>.5){vec4 t=textureGrad(uMap,t2,dx,dy);base=mix(base,t.rgb*t.rgb,t.a*.92);}
+  base=uTint*(.78+.4*vn3(vec3(vS*4.,vWp.y*.05)));if(vI.y>.5){vec4 t=vI.y<1.5?textureGrad(uMap,t2,dx,dy):textureGrad(uMap2,t2,dx,dy);base=mix(base,t.rgb*t.rgb,t.a*.92);}
   float hz=(1.-vI.z)*.55;if(hz>.03&&vn2(vS*vec2(9.,7.)+vI.z*3.)>1.-hz*.6)discard;}
  gUnd=textureLod(uD0,vWp.xz/1024.,0.).y-vWp.y;base*=1.-.35*max(uWet,step(0.,gUnd));diffuseColor.rgb=base;`)
       .replace('#include <emissivemap_fragment>', '{vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz);totalEmissiveRadiance+=base*uSunCol*max(dot(-Nw,uSunDir),0.)*.11*(uSunDir.y>0.?1.:0.)+base*uFlash*1.5;}')
@@ -80,9 +80,9 @@ class Batch {
   constructor(s: PShip, m: PModel, holes: THREE.Texture, root: THREE.Object3D) {
     const sp = s.spec, parts = m.parts(), uMast: Mast3 = { value: [0, 1, 2].map(i => { const q = s.masts[i]; return q ? new THREE.Vector3(q.h, pdeck(sp, q.f), -q.f) : new THREE.Vector3(); }) };
     const wood = [fill(parts.hull.clone(), 'aX', [-1, 0])]; parts.poles.forEach((g, i) => wood.push(fill(g.clone(), 'aX', [i, 0]))); parts.yards.forEach((g, i) => { if (g.getAttribute('position')?.count) wood.push(fill(g.clone(), 'aX', [i, 1])); });
-    const toile = parts.sails.map(q => fill(fill(fill(thin(q.g), 'aO', q.at.toArray()), 'aX', [q.mast, q.kind, q.bit, (q.low ? 1 : 0) + (q.map ? 2 : 0)]), 'aS', [q.w, q.h]));
+    /* au plus deux dessins par navire : le motif, et le motif avec l'emblème */ const maps = [...new Set(parts.sails.flatMap(q => q.map ?? []))].slice(0, 2); const toile = parts.sails.map(q => fill(fill(fill(thin(q.g), 'aO', q.at.toArray()), 'aX', [q.mast, q.kind, q.bit, (q.low ? 1 : 0) + 2 * (maps.indexOf(q.map!) + 1)]), 'aS', [q.w, q.h]));
     const mk = (L: THREE.BufferGeometry[], mat: THREE.Material) => { const g = mergeGeometries(L, false)!; L.forEach(x => x.dispose()); const I = ['iA', 'iB', 'iC'].map(k => { const a = this.A.find(x => x.name === k) ?? Object.assign(new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4).setUsage(THREE.DynamicDrawUsage), { name: k }); g.setAttribute(k, a); return a; }); this.A = I; const o = new THREE.InstancedMesh(g, mat, CAP); o.frustumCulled = false; o.count = 0; o.onBeforeRender = (_r, _s, cam) => { o.count = cam.layers.isEnabled(DETAIL) ? this.far : this.n; }; root.add(o); return o; };
-    this.hull = mk(wood, hullMat(uMast, { value: holes })); const map = parts.sails.find(q => q.map)?.map ?? null, flag = parts.sails.find(q => q.kind === 3)?.flag ?? null; this.cloth = mk(toile, clothMat(uMast, { value: parts.tint }, { value: map ?? flag }, { value: flag })); this.cloth.instanceMatrix = this.hull.instanceMatrix;
+    this.hull = mk(wood, hullMat(uMast, { value: holes })); const flag = parts.sails.find(q => q.kind === 3)?.flag ?? null; this.cloth = mk(toile, clothMat(uMast, { value: parts.tint }, { value: maps[0] ?? flag }, { value: maps[1] ?? maps[0] ?? flag }, { value: flag })); this.cloth.instanceMatrix = this.hull.instanceMatrix;
   }
   put(s: PShip, mx: THREE.Matrix4, brace: number, belly: number, windTo: number, row: number) {
     const i = this.n; if (i >= CAP) return; this.n++; this.hull.setMatrixAt(i, mx); const [A, B, C] = this.A, M = s.masts, top = (k: number) => (M[k] ? M[k].top : 0); let bits = 0, k = 0, n = 0, b = 0;
