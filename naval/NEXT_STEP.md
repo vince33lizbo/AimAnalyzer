@@ -76,6 +76,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Pourquoi `PEAK.swell` 5,6 m et `len` 170 m : part du temps où une vague cache la coque visée à 200 m. Houle 7,4 m / 140 m et ancienne caméra : 38 %. 6 m / 180 m : 20 %, et 4 à 7 % avec l'œil monté de 4 à 6 m et stable. Les mâts ennemis ne sont jamais cachés.
 - Cadran : `PHud.wind`. Tests : `tests/meteo.test.ts`. Jamais vérifié : fluidité de la tempête sur un vrai téléphone, sons à l'écoute, difficulté ressentie.
 
+**Modes affichés**
+- Vincent ne veut à l'écran que la guerre totale pirate (premier choix), la guerre totale moderne et la campagne. Les autres modes sont retirés des menus, pas du code : `SHOWN` (`src/game/session.ts`) et `SMALL_FIGHTS` (`src/pirate/menu.ts`) les font revenir. Une sauvegarde d'un mode retiré est gardée mais n'est pas proposée (`Game.saved`).
+
 **Ensuite**
 - Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).
