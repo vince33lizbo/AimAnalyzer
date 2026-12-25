@@ -10,6 +10,12 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Depuis le cockpit, l'extérieur de l'appareil reste affiché : sa peau doit garder un matériau à simple face.
 - Assistance : manche lâché derrière le porte-avions, l'appareil tient l'axe et la pente ; la vitesse reste au joueur.
 
+**Missiles et tirs lointains** (branche `naval/missiles`)
+- `src/game/defense.ts` : menaces qui visent le joueur, contre-missiles (`World.counter`, touche W en AZERTY), leurres, bilan. Zones de tir : `REACH`, `GREEN`, `LATE` (secondes avant l'impact).
+- `src/game/shots.ts` : suivi du missile et choix du point d'impact, lunette verrouillée (`GameCam.lock`), comptes rendus. `src/ui/combat.ts` : alerte, flèches, silhouettes, boutons, et missiles en approche pendant le vol (`CombatHud.air`).
+- `World.hands` : vrai quand le joueur tient son navire. Ses SAM automatiques et les leurres de l'escorte lui laissent alors les missiles qui le visent (`ESCORT`) ; canons rapprochés et leurres de dernière seconde restent automatiques. Les bancs sans écran n'y passent pas (`hands` faux).
+- Mesure (guerre totale, haute mer, destroyer, 4 min, graines 4 et 9) : sans rien faire il reste 78 % et 12 % de coque ; en se défendant, 86 % et 95 %.
+
 **Ensuite**
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).

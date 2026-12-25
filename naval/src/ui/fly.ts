@@ -1,4 +1,5 @@
 // Écran de vol : viseur tracé dans la direction réelle (horizon, vecteur vitesse, but futur, point d'impact), menaces, couloir d'appontage, armes et gaz.
+import type { CombatHud } from './combat';
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { viewName } from '../game/flycam';
@@ -33,6 +34,7 @@ export class FlyHud {
     const down = a.dead || a.gone; E.farm.style.visibility = E.fthr.style.visibility = E.fnav.style.visibility = down ? 'hidden' : 'visible'; (E.auto as HTMLButtonElement).disabled = a.state === 'pont'; this.edge = E.fthr.offsetLeft + ((this.el.parentElement as HTMLElement)?.offsetLeft ?? 0);
   }
   /** Tracé du viseur, à chaque image. */
+  /** dessin des missiles en approche, partagé avec la passerelle */ combat: CombatHud | null = null;
   draw(c: C, W: number, H: number, T: Txt, L0: Lab, prj: Prj, now: number) {
     const g = this.g, P = g.pilot, a = P.a!, f = P.c!, w = g.w, cam = g.engine.cam, cx = W / 2, cy = H / 2, sm = H < 560 || W < 900, u = sm ? 0.8 : 1; if (this.lastId !== a.id) { this.lastId = a.id; this.born = now; g.profile.fly = (g.profile.fly ?? 0) + 1; saveProfile(g.profile); } this.frame++;
     if (a.dead || a.gone) { T(f.result === 'perdu' || a.gone ? 'Appareil perdu' : 'Appareil touché à mort', cx, H * 0.3, COL.en, 'center', 24); return; }
@@ -55,7 +57,7 @@ export class FlyHud {
     const col = G, y0 = cy + 4, box = (x: number, big: string, unit: string, sub: string, al: CanvasTextAlign) => { T(big, x, y0, col, al, 21); T(unit, x, y0 + 15, 'rgba(168,255,184,.8)', al, 11); if (sub) T(sub, x, y0 + 30, 'rgba(168,255,184,.8)', al, 11); }; const vs = a.vel.y; box(cx - R, nf(f.kmh), 'km/h', f.heli ? '' : `${f.n.toFixed(1).replace('.', ',')} g`, 'right'); box(cx + R, nf(Math.max(0, a.pos.y)), 'mètres', Math.abs(vs) > 1.5 ? `${vs > 0 ? '▲' : '▼'} ${nf(Math.abs(vs))} m/s` : '', 'left'); const hp = Math.max(0, Math.round(a.hp)); if (hp < 100) T(`Cellule ${hp} %`, cx - R, y0 - 27, hp > 60 ? col : hp > 35 ? COL.amb : COL.en, 'right', 12); if (f.fuel < 0.5) T(`Carburant ${Math.round(f.fuel * 100)} %`, cx + R, y0 - 27, f.fuel > 0.2 ? COL.amb : COL.en, 'left', 12);
     if (!deck) this.deckGuide(c, W, H, T, prj, ln);
     // Menaces
-    const Z = f.threats(w), blink = Math.sin(now * 11) > -0.35; if (Z.length) { I.copy(cam.matrixWorldInverse); Z.slice(0, 4).forEach((m, i) => { const d = m.pos.distanceTo(a.pos); D3.copy(m.pos).sub(cam.position).transformDirection(I); const an = Math.atan2(D3.x, D3.y), r = Math.min(W, H) * 0.29; c.save(); c.translate(cx + Math.sin(an) * r, cy - Math.cos(an) * r); c.rotate(an); c.fillStyle = COL.en; c.globalAlpha = blink || i ? 1 : 0.4; c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 7); c.lineTo(-8, 7); c.fill(); c.restore(); c.globalAlpha = 1; T(fmtR(d), cx + Math.sin(an) * (r + 24), cy - Math.cos(an) * (r + 24) + 4, COL.en, 'center', 12); }); if (blink) T(`MISSILE${Z.length > 1 ? ` ×${Z.length}` : ''}`, cx, cy - H * 0.27, COL.en, 'center', 19); const d0 = Z[0].pos.distanceTo(a.pos); T(d0 < 2600 ? (f.flares ? 'Leurres, et virez serré !' : 'Virez serré !') : 'Descendez au ras de l’eau, préparez l’évasive', cx, cy - H * 0.27 + 18, '#ffd9d0', 'center', 12); }
+    const Z = f.threats(w), blink = Math.sin(now * 11) > -0.35; if (Z.length) this.combat?.air(c, W, H, T, now, Z, a.pos, Z[0].pos.distanceTo(a.pos) < 2600 ? (f.flares ? 'Leurres, et virez serré !' : 'Virez serré !') : 'Missile sur vous');
     else if (f.pull && blink) T('REMONTEZ', cx, cy - H * 0.27, COL.en, 'center', 20); else if (f.stall && !f.heli && !deck && blink) T('DÉCROCHAGE : poussez les gaz', cx, cy - H * 0.27, COL.en, 'center', 17); else if (w.time - f.noteT < 4) T(f.note, cx, cy - H * 0.27, COL.amb, 'center', 15); else if (f.auto) T(view.touch ? 'Pilote automatique. Touchez le manche pour reprendre la main.' : 'Pilote automatique. Cliquez pour reprendre la main.', cx, cy - H * 0.27, COL.txt, 'center', 13); else if (deck) T(f.heli ? 'Décollage' : 'Paré au catapultage', cx, cy - H * 0.27, COL.txt, 'center', 16);
     // Marque d'impact
     const ht = w.time - P.hitT; if (ht < 1.6) { c.globalAlpha = sat(2 - ht * 1.25); ln('#fff', 2, () => { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(cx + x * 9, cy + y * 9); c.lineTo(cx + x * 17, cy + y * 17); } }); T(P.hitWhat, cx, cy + 44, '#fff', 'center', 15); c.globalAlpha = 1; }
