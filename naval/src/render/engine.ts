@@ -1,0 +1,52 @@
+import * as THREE from 'three';
+import { OceanFFT } from './fftgpu';
+import { Sky, type SkyParams } from './sky';
+import { OceanMesh, WakeMaps } from './oceanmesh';
+import { Post } from './post';
+import { U } from './glsl';
+import type { SeaState } from '../sim/ocean';
+import { clamp, damp, lerp, smooth } from '../sim/core';
+
+export type Quality = 'bas' | 'moyen' | 'haut' | 'ultra';
+export interface QSet { dpr: number; seg: number; leaf: number; msaa: number; panoW: number; panoH: number; steps: number; tiles: number; shadow: number; refl: number; wake: number; ssao: boolean; parts: number; lod: number; aniso: number }
+export const QUALITY: Record<Quality, QSet> = {
+  bas: { dpr: 0.8, seg: 32, leaf: 64, msaa: 0, panoW: 1024, panoH: 256, steps: 28, tiles: 48, shadow: 1024, refl: 0, wake: 512, ssao: false, parts: 2500, lod: 0.5, aniso: 2 },
+  moyen: { dpr: 1, seg: 32, leaf: 32, msaa: 2, panoW: 1536, panoH: 384, steps: 40, tiles: 48, shadow: 2048, refl: 0.35, wake: 1024, ssao: true, parts: 5000, lod: 0.8, aniso: 4 },
+  haut: { dpr: 1.5, seg: 48, leaf: 32, msaa: 4, panoW: 2048, panoH: 512, steps: 56, tiles: 64, shadow: 3072, refl: 0.5, wake: 1024, ssao: true, parts: 8000, lod: 1.2, aniso: 8 },
+  ultra: { dpr: 2, seg: 64, leaf: 32, msaa: 4, panoW: 3072, panoH: 768, steps: 72, tiles: 80, shadow: 4096, refl: 0.75, wake: 2048, ssao: true, parts: 14000, lod: 2, aniso: 16 },
+};
+export class Engine {
+  r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1, 1, 120000); fft: OceanFFT; sky: Sky; ocean: OceanMesh; wakes: WakeMaps; post: Post; q: QSet;
+  sun = new THREE.DirectionalLight(0xffffff, 1); /** centre et rayon de la zone couverte par les ombres */ shadowAt = new THREE.Vector3(); shadowR = 140; refRT: THREE.WebGLRenderTarget | null = null; private vcam = new THREE.PerspectiveCamera(); private nTex: THREE.Texture | null = null;
+  /** objets masqués pendant le rendu du reflet */ noReflect: THREE.Object3D[] = []; exposureBias = 1; autoExp = 0.2; time = 0; hs = 1;
+  constructor(public canvas: HTMLCanvasElement, quality: Quality, sea: SeaState, override: Partial<QSet> = {}) {
+    this.q = { ...QUALITY[quality], ...override }; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
+    r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    const fl = r.extensions.has('EXT_color_buffer_float'); r.extensions.has('EXT_color_buffer_half_float'); r.extensions.has('OES_texture_float_linear'); const an = Math.min(this.q.aniso, r.capabilities.getMaxAnisotropy());
+    this.fft = new OceanFFT(sea, an, fl); this.setMss(sea); this.fft.update(r, 0); this.sky = new Sky(r, this.q.panoW, this.q.panoH, this.q.tiles, this.q.steps); this.ocean = new OceanMesh(r, this.q.seg, this.q.leaf, an); this.wakes = new WakeMaps(this.q.wake); this.post = new Post(this.q.msaa); this.post.ssao = this.q.ssao;
+    const l = this.sun; l.castShadow = true; l.shadow.mapSize.setScalar(this.q.shadow); l.shadow.bias = -0.0004; l.shadow.normalBias = 0.12; l.shadow.radius = 1.5; this.scene.add(l, l.target, this.sky.dome, this.ocean.mesh); this.noReflect.push(this.ocean.mesh, this.sky.dome); this.resize();
+  }
+  setMss(s: SeaState) { U.uMss.value = 0.004 + 0.0042 * s.wind; U.uWindV.value.set(Math.sin(s.windDir) * s.wind, -Math.cos(s.windDir) * s.wind); }
+  setSea(s: SeaState) { this.setMss(s); this.fft.setSea(s); }
+  /** Nouvelle ambiance immédiate (ciel, soleil, exposition). */
+  reset(hour: number, p: SkyParams, t: number) { this.sky.params = { ...p }; this.applyWeather(p, hour); this.sky.rebuildNow(t); this.expose(0, true); }
+  applyWeather(p: SkyParams, hour: number) { Object.assign(this.sky.params, p); this.sky.setTime(hour); U.uFog.value = 3 / p.vis; }
+  private expose(dt: number, snap = false) {
+    const a = U.uAmb.value, s = U.uSunCol.value, lum = (a.r * 0.3 + a.g * 0.59 + a.b * 0.11) * 0.9 + (s.r * 0.3 + s.g * 0.59 + s.b * 0.11) * 0.16 * (0.25 + U.uSunDir.value.y); const under = U.uUnder.value > 0.5 ? 3.2 : 1;
+    const target = clamp(0.62 / Math.pow(Math.max(lum, 0.0015), 0.66), 0.02, 5.5) * under; this.autoExp = snap ? target : damp(this.autoExp, target, 1.2, dt); this.post.exposure = this.autoExp * this.exposureBias;
+  }
+  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, d = Math.min(this.q.dpr, Math.max(devicePixelRatio, this.q.dpr < 1 ? this.q.dpr : 1)); this.r.setPixelRatio(1); const W = Math.max(2, Math.floor(w * d)), H = Math.max(2, Math.floor(h * d)); this.r.setSize(W, H, false); this.post.resize(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.refRT?.dispose(); this.refRT = this.q.refl > 0 ? new THREE.WebGLRenderTarget(Math.floor(W * this.q.refl), Math.floor(H * this.q.refl), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }) : null; }
+  render(time: number, dt: number, wakeCenter: THREE.Vector3, wakeNear: number) {
+    const r = this.r, cam = this.cam; r.info.reset(); this.time = time; U.uTime.value = time; cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    this.fft.update(r, time); this.sky.update(time, dt, cam); this.scene.environment = this.sky.env; this.expose(dt);
+    const l = this.sun, sd = U.uSunDir.value, sc = U.uSunCol.value, m = Math.max(sc.r, sc.g, sc.b, 1e-4); l.color.setRGB(sc.r / m, sc.g / m, sc.b / m); l.intensity = m; const R = this.shadowR, sh = l.shadow.camera as THREE.OrthographicCamera;
+    if (sh.right !== R) { sh.left = sh.bottom = -R; sh.right = sh.top = R; sh.near = 1; sh.far = R * 6; sh.updateProjectionMatrix(); } l.target.position.copy(this.shadowAt); l.position.copy(this.shadowAt).addScaledVector(sd, R * 3); l.target.updateMatrixWorld(); l.updateMatrixWorld();
+    this.wakes.render(r, wakeCenter.x, wakeCenter.z, wakeNear, Math.max(6000, wakeNear * 3), this.ocean.mat);
+    const ou = this.ocean.mat.uniforms, refl = !!this.refRT && cam.position.y > 1.5 && cam.position.y < 1500; ou.uRefOn.value = refl ? 1 : 0;
+    if (refl) { const v = this.vcam, P = cam.position, d = cam.getWorldDirection(new THREE.Vector3()), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); v.position.set(P.x, -P.y, P.z); v.up.set(u.x, -u.y, u.z); v.lookAt(P.x + d.x, -(P.y + d.y), P.z + d.z); v.projectionMatrix.copy(cam.projectionMatrix); v.projectionMatrixInverse.copy(cam.projectionMatrixInverse); v.updateMatrixWorld();
+      ou.uRefM.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); const vis = this.noReflect.map(o => o.visible); this.noReflect.forEach(o => (o.visible = false)); r.setClearColor(0, 0); r.setRenderTarget(this.refRT); r.clear(); ou.uRef.value = null; U.uClip.value = 1; r.render(this.scene, v); U.uClip.value = 0; this.noReflect.forEach((o, i) => (o.visible = vis[i])); ou.uRef.value = this.refRT!.texture; r.shadowMap.autoUpdate = false; }
+    this.sky.syncDome(cam); this.ocean.update(cam, this.hs); r.setClearColor(0, 1); r.setRenderTarget(this.post.hdr); r.clear();
+    const st = l.shadow.map?.depthTexture; ou.uShOn.value = st ? 1 : 0; if (st) { ou.uShT.value = st; ou.uShM.value.copy(l.shadow.matrix); }
+    r.render(this.scene, cam); r.shadowMap.autoUpdate = true; this.post.shafts = 1; this.post.render(r, cam, this.sky.sun, smooth(-0.03, 0.03, this.sky.sun.y) * lerp(1, 0.1, this.sky.params.cover) * (U.uUnder.value > 0.5 ? 0 : 1));
+  }
+}
