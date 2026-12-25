@@ -101,8 +101,9 @@ interface Slot { row: number; n: number; plugs: number }
 const mx = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 export class Crowd {
   private lots = new Map<string, Batch>(); private data = new Float32Array(HOLES * ROWS * 4); private tex = new THREE.DataTexture(this.data, HOLES, ROWS, THREE.RGBAFormat, THREE.FloatType); private slots = new Map<number, Slot>(); private free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i); private sway = new Map<number, { b: number; y: number }>(); drawn = 0;
-  constructor(private root: THREE.Object3D) { this.tex.needsUpdate = true; }
+  constructor(public root: THREE.Object3D) { this.tex.needsUpdate = true; }
   private key(s: PShip) { return s.spec.id + '/' + s.side; }
+  meshes() { return [...this.lots.values()].flatMap(b => [b.hull, b.cloth]); }
   has(s: PShip) { return this.lots.has(this.key(s)); }
   /** Ouvre le groupe d'un modèle à partir d'une maquette déjà construite. */
   open(s: PShip, m: PModel) { if (!this.has(s)) this.lots.set(this.key(s), new Batch(s, m, this.tex, this.root)); }
