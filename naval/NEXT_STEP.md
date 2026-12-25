@@ -72,3 +72,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 Jamais vérifié : fluidité sur une vraie carte graphique ou un vrai téléphone, écoute des sons.
 
 Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools/play.mjs dossier étapes.mjs`.
+
+## Style peint du mode pirate (2026-12-25)
+- Une bascule : `paint(true)` à la mise en place, `paint(false)` dans `stop()` (`src/pirate/style.ts`). Elle règle `U.uStyle` et `U.uWater`. Le mode moderne reste à `uStyle = 0` ; image comparée au pixel près avant et après une partie pirate.
+- Où régler : mer (`oceanmesh.ts`, bloc « Style peint »), nuages et ciel (`sky.ts`, `uStyle`), couleurs finales et nuit (`post.ts`, passe `comp`), îles (`terrainmesh.ts`), palmiers et buissons (`render/palms.ts`), bois et toile (`PAINT_WOOD`, `PAINT_CLOTH` dans `wood.ts`, repris par `crowd.ts`), marins du téléphone, figures de proue, lanternes, volutes (`pirate/looks.ts`), pirates à pied (`parts()` dans `men.ts`).
+- Téléphone : marins à gros traits et sans ombre, arbres lointains réduits. Format iPhone, Moyenne, départ de la guerre totale : 772 000 triangles et 230 ordres de dessin (767 000 et 221 sans le style). Coût des shaders égal en rendu logiciel. Jamais mesuré sur un vrai iPhone.
+- Corrigé au passage : cadres de sabords des pièces de pont qui traversaient le pont ; blancs rendus comme du métal ; bords du fond marin visibles par temps de brume (style pirate seulement).
