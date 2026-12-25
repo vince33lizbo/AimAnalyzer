@@ -12,3 +12,7 @@ test('duel au canon : le cuirassé domine un destroyer sans missiles', () => { c
 test('sous-marin contre convoi', () => { const r = battle(['sna'], ['transport', 'transport', 'patrouilleur'], 13000, 900); expect(r.ev['torp-launch']).toBeGreaterThan(0); expect(r.w.stats.lost[1]).toBeGreaterThan(0); });
 test('chasse ASM : la frégate détecte et attaque le sous-marin', () => { const r = battle(['fregate', 'destroyer'], ['ssk'], 9000, 900); expect((r.ev['torp-launch'] ?? 0) + (r.ev.drop ?? 0) + (r.ev.launch ?? 0)).toBeGreaterThan(0); });
 test('porte-avions : raid aérien et récupération', () => { const r = battle(['porteavions', 'destroyer'], ['croiseur', 'fregate'], 38000, 800); expect(r.ev['air-launch']).toBeGreaterThan(3); void dist2d; });
+test('abordage entre alliés : avaries, mais aucun des deux ne coule sur le coup', () => {
+  const w = new World({ sea: { ...sea, wind: 3, swell: 0.3 }, vis: 30000, seed: 3, skill: 0.6 }); w.oceanEvery = 15; const a = w.addShip('destroyer', 0, 'A', '1', 0, 0, 0), b = w.addShip('croiseur', 0, 'B', '2', -500, -500, Math.PI / 2); for (const s of [a, b]) { s.u = 8; s.throttle = 0.5; s.autoHeading = s.heading; }
+  let ram = 0; for (let t = 0; t < 120; t += DT) { w.step(DT); ram += w.events.filter(e => e.t === 'ram').length; w.events.length = 0; } expect(ram).toBeGreaterThan(0); expect(a.alive && b.alive).toBe(true); expect(Math.min(a.integrity, b.integrity)).toBeLessThan(1);
+});

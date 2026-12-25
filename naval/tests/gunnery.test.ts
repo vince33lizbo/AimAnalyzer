@@ -1,3 +1,8 @@
 import { expect, test } from 'vitest';
 import { World } from '../src/sim/world';
 test.each([1/15,1/30])('groupement des tirs centré sur une cible fixe dt=%f', DT => { for (const R of [5000, 9000, 14000]) { const w = new World({ sea: { wind: 1, windDir: 0, swell: 0, swellDir: 0, swellLen: 100 }, vis: 30000 }); w.oceanEvery = 60; const a = w.addShip('destroyer', 0, 'A', '1', 0, 0, 0), b = w.addShip('transport', 1, 'B', '1', 0, -R, Math.PI / 2); a.targetId = b.id; let n = 0, hits = 0, sx = 0, sz = 0; for (let t = 0; t < 170; t += DT) { w.step(DT); for (const e of w.events) { if (e.t === 'splash') { n++; sx += e.pos.x; sz += e.pos.z + R; } if (e.t === 'hit') hits++; } w.events.length = 0; w.torps.length = 0; } console.log(`dt ${DT.toFixed(3)} R ${R} coups au but ${hits}, à l’eau ${n}, écart moyen x ${(sx / n).toFixed(0)} z ${(sz / n).toFixed(0)}`); if (R < 6000) expect(hits).toBeGreaterThan(8); } });
+
+test.each([['patrouilleur', 4000, 1 / 30], ['corvette', 5000, 1 / 30], ['corvette', 5000, 1 / 8], ['fregate', 8000, 1 / 30]] as [string, number, number][])('tir léger centré sur une cible mobile : %s à %i m (dt=%f)', (id, R, DT) => {
+  const w = new World({ sea: { wind: 1, windDir: 0, swell: 0, swellDir: 0, swellLen: 100 }, vis: 30000 }); w.oceanEvery = 60; const a = w.addShip(id, 0, 'A', '1', 0, 0, 0), b = w.addShip('transport', 1, 'B', '1', 0, -R, Math.PI / 2); for (const s of [a, b]) { s.u = 5; s.throttle = 0.4; } b.hp = 1e6; a.targetId = b.id;
+  let n = 0, hits = 0; for (let t = 0; t < 60; t += DT) { w.step(DT); for (const e of w.events) { if (e.t === 'splash') n++; if (e.t === 'hit') hits++; } w.events.length = 0; } console.log(id, R, 'coups au but', hits, 'à l’eau', n); expect(hits / (hits + n)).toBeGreaterThan(0.08);
+});
