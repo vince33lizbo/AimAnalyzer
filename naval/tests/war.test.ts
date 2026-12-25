@@ -29,11 +29,15 @@ describe('Guerre totale', () => {
   });
   it('aucune bataille ne s’éternise : à forces proches, la plus faible finit par rompre', () => {
     const S = new Session(cfg(), loadProfile()), w = S.w; for (const F of S.war!.front) F.reserve = 0;
-    w.ships.find(s => s.side === 1 && s.spec.id === 'croiseur')!.hp = 0; run(S, 10); expect(S.result).toBeNull(); w.time = 2400; run(S, 10); expect(S.result?.win).toBe(true);
+    w.ships.find(s => s.side === 1 && s.spec.id === 'croiseur')!.hp = 0; run(S, 10); expect(S.result).toBeNull(); w.time = 1500; run(S, 10); expect(S.result?.win).toBe(true);
   });
   it('un navire à court de munitions va se réarmer auprès du ravitailleur, puis revient', () => {
     const S = new Session(cfg(), loadProfile()), w = S.w; for (const s of w.ships) if (s.side === 1) for (const W of s.weapons) W.ammo = 0;
     const T = w.ships.find(s => s.side === 0 && s.spec.id === 'soutien')!, D = w.ships.find(s => s.side === 0 && s.spec.id === 'fregate')!; D.pos.set(T.pos.x + 2500, 0, T.pos.z);
-    for (const W of D.weapons) W.ammo = 0; run(S, 5); expect(D.brain!.state).toBe('ravitaillement'); run(S, 420); expect(D.brain!.refit).toBe(false); expect(D.weapons.find(W => W.w.kind === 'gun')!.ammo).toBeGreaterThan(200);
+    for (const W of D.weapons) W.ammo = 0; run(S, 5); expect(D.brain!.state).toBe('ravitaillement'); for (let i = 0; i < 4200 && D.brain!.refit; i++) { S.step(0.1); w.events.length = 0; } expect(D.alive).toBe(true); expect(D.brain!.refit).toBe(false); expect(D.weapons.find(W => W.w.kind === 'gun')!.ammo).toBeGreaterThan(200);
+  }, 60000);
+  it('les avant-gardes se voient dès le départ et sont au contact en moins de deux minutes', () => {
+    const S = new Session(cfg({ force: 'flotte' }), loadProfile()), w = S.w, gap = () => { const F = w.ships.filter(s => s.alive && !s.isSub); return Math.min(...F.filter(s => !s.side).flatMap(a => F.filter(s => s.side).map(b => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z)))); };
+    expect(gap()).toBeLessThan(6500); expect(gap()).toBeGreaterThan(3000); let near = 1e9; for (let i = 0; i < 12 && near > 4000; i++) { run(S, 10); near = gap(); } expect(near).toBeLessThan(4000);
   }, 60000);
 });
