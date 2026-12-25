@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Rng, TAU, bearing, clamp, dist2d, lerp } from '../sim/core';
 import type { SeaState } from '../sim/ocean';
 import { type Ship, newId } from '../sim/ship';
-import { SHIPS } from '../sim/specs';
+import { SHIPS, type AirType } from '../sim/specs';
 import { World } from '../sim/world';
 import type { Formation, OrderKind } from '../sim/ai';
 import { spent } from '../sim/ai';
@@ -16,7 +16,7 @@ export interface Wx { name: string; wind: number; swell: number; cover: number; 
 export const WEATHER: Record<WeatherId, Wx> = { clair: { name: 'Clair', wind: 5, swell: 0.5, cover: 0.24, storm: 0, vis: 52000, rain: 0, cirrus: 0.5 }, nuageux: { name: 'Nuageux', wind: 8.5, swell: 0.9, cover: 0.46, storm: 0, vis: 38000, rain: 0, cirrus: 0.4 }, couvert: { name: 'Couvert', wind: 12, swell: 1.6, cover: 0.8, storm: 0.25, vis: 24000, rain: 0.05, cirrus: 0.2 }, brume: { name: 'Brume', wind: 3, swell: 0.5, cover: 0.6, storm: 0, vis: 4200, rain: 0, cirrus: 0.2 }, pluie: { name: 'Pluie', wind: 13, swell: 1.9, cover: 0.9, storm: 0.45, vis: 12000, rain: 0.6, cirrus: 0 }, tempete: { name: 'Tempête', wind: 21, swell: 3.6, cover: 0.97, storm: 1, vis: 9000, rain: 1, cirrus: 0 } };
 export type Difficulty = 0 | 1 | 2 | 3; export const DIFF = [{ name: 'Matelot', skill: 0.3, acc: 0.65, dc: 1.7, pacc: 1.25 }, { name: 'Officier', skill: 0.55, acc: 0.85, dc: 1.3, pacc: 1.1 }, { name: 'Commandant', skill: 0.8, acc: 1, dc: 1, pacc: 1 }, { name: 'Amiral', skill: 1, acc: 1.2, dc: 0.85, pacc: 1 }];
 export type Mode = 'guerre' | 'campagne' | 'escarmouche' | 'bataille' | 'survie' | 'commandement' | 'simulation';
-export interface Config { mode: Mode; mission?: string; map: MapId; hour: number; weather: WeatherId; dynamic?: boolean; seed: number; diff: Difficulty; ship: string; allies: string[]; enemies: string[]; force?: Force }
+export interface Config { /** guerre totale : départ aux commandes d'un aéronef */ wing?: AirType; mode: Mode; mission?: string; map: MapId; hour: number; weather: WeatherId; dynamic?: boolean; seed: number; diff: Difficulty; ship: string; allies: string[]; enemies: string[]; force?: Force }
 export interface ShipDef { id: string; name?: string; x: number; z: number; h: number; side: number; grp: number; order?: OrderKind; dive?: number; u?: number; key?: string }
 export interface Objective { id: string; text: string; state: 'actif' | 'ok' | 'ko'; opt?: boolean; x?: number; z?: number; r?: number; keys?: string[]; hidden?: boolean }
 export interface Mission { id: string; name: string; place: string; brief: string; map: MapId; hour: number; weather: WeatherId; ships: string[]; reward: number; setup(S: Session): void; tick(S: Session): void }
