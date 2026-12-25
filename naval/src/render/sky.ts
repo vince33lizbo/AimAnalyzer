@@ -136,9 +136,10 @@ void main(){vec3 d=normalize(vD);vec3 wg=uWater*(uAmb*1.25+uSunCol*max(uSunDir.y
     this.quad.material = this.mixM; this.r.setRenderTarget(this.blend); this.quad.render(this.r); U.uPano.value = this.blend.texture;
   }
   env: THREE.Texture | null = null;
-  private finish() {
-    this.quad.material = this.envM; this.r.setRenderTarget(this.envRT); this.quad.render(this.r); this.envRT.texture.mapping = THREE.EquirectangularReflectionMapping;
-    this.pmTarget = this.pmrem.fromEquirectangular(this.envRT.texture, this.pmTarget as any); this.env = this.pmTarget.texture;
+  private finish() { this.envStep(); this.pmStep(); this.probeStep(); }
+  private envStep() { this.quad.material = this.envM; this.r.setRenderTarget(this.envRT); this.quad.render(this.r); this.envRT.texture.mapping = THREE.EquirectangularReflectionMapping; }
+  private pmStep() { this.pmTarget = this.pmrem.fromEquirectangular(this.envRT.texture, this.pmTarget as any); this.env = this.pmTarget.texture; }
+  private probeStep() {
     this.quad.material = this.probeM; this.r.setRenderTarget(this.probe); this.quad.render(this.r);
     if (!this.reading) { this.reading = true; const b = new Uint16Array(8 * 4 * 4); const done = () => { this.reading = false; const h = THREE.DataUtils.fromHalfFloat, a = [0, 0, 0], z = [0, 0, 0]; for (let i = 0; i < 8; i++) for (let k = 0; k < 3; k++) { z[k] += h(b[i * 4 + k]) / 8; a[k] += h(b[(16 + i) * 4 + k]) / 8; } U.uAmb.value.setRGB(a[0], a[1], a[2]); U.uHor.value.setRGB(z[0], z[1], z[2]); };
       if (!this.first) { this.first = true; this.r.readRenderTargetPixels(this.probe, 0, 0, 8, 4, b); done(); } else this.r.readRenderTargetPixelsAsync(this.probe, 0, 0, 8, 4, b).then(done, () => { this.reading = false; }); }
@@ -147,8 +148,10 @@ void main(){vec3 d=normalize(vD);vec3 wg=uWater*(uAmb*1.25+uSunCol*max(uSunDir.y
   update(t: number, dt: number, cam: THREE.Camera) {
     const old = this.r.getRenderTarget(); if (this.tile === 0) this.syncParams(t);
     this.renderTiles(this.build, this.tile / this.tiles, (this.tile + 1) / this.tiles); this.fade = Math.min(1, this.fade + 1 / this.tiles);
-    if (++this.tile >= this.tiles) { const f = this.from; this.from = this.to; this.to = this.build; this.build = f; this.fade = 0; this.tile = 0; this.compose(); this.finish(); } else if (this.tile % 3 === 0 || this.tiles < 8) this.compose();
+    if (++this.tile >= this.tiles) { const f = this.from; this.from = this.to; this.to = this.build; this.build = f; this.fade = 0; this.tile = 0; this.compose(); } else if (this.tile % 3 === 0 || this.tiles < 8) this.compose();
     else { const du = (this.dome.material as THREE.ShaderMaterial).uniforms; du.uK.value = smooth(0, 1, this.fade); }
+    // Lumière ambiante : trois étapes à trois images différentes, car tout refaire d'un coup donnait un à-coup régulier.
+    if (this.tiles < 16) { if (this.tile === 0) this.finish(); } else if (this.tile === 5) this.envStep(); else if (this.tile === 10) this.pmStep(); else if (this.tile === 15) this.probeStep();
     this.r.setRenderTarget(old); void dt; void cam;
   }
   syncDome(cam: THREE.Camera) { const m = (this.dome.material as THREE.ShaderMaterial).uniforms.uIP.value as THREE.Matrix4; m.copy(cam.projectionMatrixInverse).premultiply(new THREE.Matrix4().extractRotation(cam.matrixWorld)); }
