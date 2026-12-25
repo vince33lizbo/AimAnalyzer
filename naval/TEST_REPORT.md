@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 166 tests automatiques sur 166 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 171 tests automatiques sur 171 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -18,6 +18,7 @@
 - Nuée de petits bateaux pirates : 153 essais sur 153, bataille affichée au format iPhone sans erreur. En Moyenne, au départ : 288 → 632 ordres de dessin et 0,61 → 0,91 million de triangles par image ; simulation 0,09 → 0,20 ms par pas. À alléger.
 - Grande bataille pirate réunie (ordinateur, voiles à motifs, mêlée allégée, vue dégagée, collisions, harpons, abordage) : 166 essais sur 166. Au format iPhone, Moyenne, au départ, 48 navires : 632 → 212 ordres de dessin et 0,91 → 0,77 million de triangles ; visée de côté sans voile devant.
 - Même bataille sur ordinateur : souris capturée, et repli quand la page l'interdit ; harpon lancé puis coupé, quitter et reprendre la barre, saut à bord, pont vidé, reddition. La fin de la prise (changement de camp) n'est couverte que par les essais automatiques. Aucune erreur.
+- Style peint et marins fauchés réunis : 171 essais sur 171. Format iPhone, Moyenne, départ de la guerre totale : environ 220 ordres de dessin et 0,77 million de triangles. En 70 s de bataille simulée, 128 marins touchés par des tirs ; ils tombent à leur poste, vus au format iPhone. Vue à la roue et abordage sur ordinateur, flotte, avion et nuage du mode moderne : aucune erreur.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 

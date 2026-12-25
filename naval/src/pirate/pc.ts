@@ -1,7 +1,7 @@
 // Mode pirate sur ordinateur : souris capturée, clavier complet, grande carte, état des flottes, plein écran.
 // Rien d'ici ne s'active quand le pointeur principal est un doigt : le téléphone garde ses commandes.
 import './pc.css';
-import { type InstancedMesh, Matrix4, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { Game } from '../game/game';
 import { btn, h, keyName, txt } from '../ui/dom';
 import { app, fullscreen, pt, view } from '../ui/view';
@@ -23,7 +23,7 @@ export const edgeTurn = (u: number) => { const k = u < EDGE ? (u - EDGE) / EDGE 
 export const notch = (v: number, d: number, lo: number, hi: number) => clamp(v * Math.exp(clamp(d, -240, 240) * 0.0014), lo, hi);
 /** Ennemi suivant : le plus proche d'abord, puis de proche en proche, en boucle. */
 export function nextFoe<T extends { id: number }>(sorted: T[], cur: T | null, dir: number): T | null { if (!sorted.length) return null; const i = cur ? sorted.findIndex(s => s.id === cur.id) : -1; return i < 0 ? sorted[dir > 0 ? 0 : sorted.length - 1] : sorted[(i + dir + sorted.length) % sorted.length]; }
-const V = new Vector3(), HIDE = new Matrix4().makeScale(0, 0, 0);
+const V = new Vector3();
 /** Touche marquée M : elle n'est pas à la même place en AZERTY. */
 const mapKey = () => (keyName('Semicolon') === 'M' ? 'Semicolon' : 'KeyM');
 const condition = (s: PShip): [string, string] => {
@@ -114,10 +114,7 @@ export class Desk {
   /** Réglages de caméra d'origine, ceux du téléphone. */
   private plain() { Object.assign(this.p.lens, { base: 55, fov: 20, far: 1, shadow: 0, helm: 0 }); this.p.onView = null; }
   /** Le capitaine, c'est vous : l'homme de barre et les marins trop près de l'œil ne sont pas dessinés. */
-  private clear() {
-    const p = this.p, m = p.view.models.get(p.p.id) as unknown as { men?: InstancedMesh; b?: { spots: number[][] } } | undefined; if (!m?.men || !m.b || p.lens.helm < 0.5 || !m.men.visible) return; const e = p.p.local(this.g.engine.cam.position, V); let n = 0;
-    m.b.spots.slice(0, m.men.count).forEach((s, i) => { if (i === 0 || Math.hypot(s[0] - e.x, s[2] - e.z) < 2) { m.men!.setMatrixAt(i, HIDE); n++; } }); if (n) m.men.instanceMatrix.needsUpdate = true;
-  }
+  private clear() { const p = this.p; if (p.lens.helm >= 0.5) p.view.models.get(p.p.id)?.part(p.p.local(this.g.engine.cam.position, V)); }
   // ------- Écran épuré : chaque élément n'apparaît que lorsqu'il sert -------
   private seen = new Map<string, { v: string; t: number }>();
   /** Vrai pendant `hold` secondes après un changement de `v`. */
