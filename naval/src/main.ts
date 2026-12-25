@@ -27,7 +27,7 @@ const flyKey = (c: string, down: boolean, shift: boolean) => {
   const K = g.profile.settings.keys, P = g.pilot, on = (...k: string[]) => k.some(x => held.has(x)); P.keys.clear();
   if (on(K.gauche, 'ArrowLeft')) P.keys.add('g'); if (on(K.droite, 'ArrowRight')) P.keys.add('d'); if (on('ArrowUp')) P.keys.add('h'); if (on('ArrowDown')) P.keys.add('b'); if (on(K.plus)) P.keys.add('plus'); if (on(K.moins)) P.keys.add('moins');
   if (c === K.feu) { P.fire(down); return; } if (!down) return;
-  if (c === K.leurres) P.flare(); else if (c === K.cible || c === 'Tab') P.next(shift ? -1 : 1); else if (c === K.camera) P.view(); else if (c === K.viseur) P.view(P.cam.view === 'cockpit' ? 'poursuite' : 'cockpit'); else if (c === K.helice) P.auto(); else if (c === K.ping) P.dip(); else if (c === K.pilote) P.leave(); else if (c === K.hud) hud.hideAll = !hud.hideAll; else if (c === K.carte) { map.toggle(); P.neutral(); }
+  if (c === K.leurres) P.flare(); else if (c === K.cible || c === 'Tab') P.next(shift ? -1 : 1); else if (c === K.camera) P.view(); else if (c === K.viseur) P.view(P.cam.view === 'cockpit' ? 'poursuite' : 'cockpit'); else if (c === K.helice) P.auto(); else if (c === K.radar) P.stunt('looping'); else if (c === K.monter) P.stunt('tonneau', -1); else if (c === K.plonger) P.stunt('tonneau', 1); else if (c === K.ping) P.dip(); else if (c === K.pilote) P.leave(); else if (c === K.hud) hud.hideAll = !hud.hideAll; else if (c === K.carte) { map.toggle(); P.neutral(); }
   else if (c === K.autotir) { const L = P.c?.list ?? []; if (L.length) P.select(L[(L.indexOf(P.c!.arm) + 1) % L.length]); } else if (/^Digit[1-6]$/.test(c)) { const k = P.c?.list[+c[5] - 1]; if (k) P.select(k); }
 };
 // ------- Aéronef : souris et doigts -------
