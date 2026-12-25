@@ -20,12 +20,13 @@ export const LOOT = {
   /** prime de victoire, et facteur général, par difficulté */ win: 250, diff: [0.8, 1, 1.3],
 };
 /** Effet d'un niveau. */
-const STEP = { reload: 0.04, hull: 0.04, men: 0.04, pump: 0.08 };
+const STEP = { reload: 0.04, hull: 0.04, men: 0.04, pump: 0.08 }; /** niveau d'équipage qui donne une équipe de charpentiers en plus */ const CARPENTERS = 3;
 const pc = (k: number) => `${Math.round(k * 100)} %`;
-export const UPS: Record<UpId, { name: string; what: string; say: (n: number) => string }> = {
-  canons: { name: 'Canons', what: 'rechargement plus rapide', say: n => `Rechargement ${pc(n * STEP.reload)} plus court` },
-  coque: { name: 'Coque renforcée', what: 'moins de dégâts', say: n => `Dégâts subis réduits de ${pc(n * STEP.hull)}` },
-  equipage: { name: 'Équipage', what: 'plus de marins, pompes plus fortes', say: n => `${pc(n * STEP.men)} de marins en plus, pompes ${pc(n * STEP.pump)} plus fortes${n >= 3 ? ', une équipe de charpentiers en plus' : ''}` },
+/** `say` : effet du niveau `n`. */
+export const UPS: Record<UpId, { name: string; say: (n: number) => string }> = {
+  canons: { name: 'Canons', say: n => `rechargement −${pc(n * STEP.reload)}` },
+  coque: { name: 'Coque renforcée', say: n => `dégâts subis −${pc(n * STEP.hull)}` },
+  equipage: { name: 'Équipage', say: n => `marins +${pc(n * STEP.men)}, pompes +${pc(n * STEP.pump)}${n === CARPENTERS ? ', une équipe de charpentiers' : ''}` },
 };
 const IDS = Object.keys(UPS) as UpId[];
 
@@ -36,7 +37,7 @@ export function buy(b: Purse, id: UpId) { const c = price(b, id); if (c === null
 /** Valeur d'un navire, arrondie à 5 pièces. */
 export const worth = (s: PSpec) => Math.round((LOOT.base + LOOT.gun * 2 * s.guns.reduce((a, b) => a + b.n, 0) + LOOT.tier * (s.tier ?? 0) ** 2) / 5) * 5;
 /** Fiche du navire une fois amélioré. Même identifiant : maquettes et ponts en cache restent valables. */
-export const tuned = (s: PSpec, up: Purse['up']): PSpec => ({ ...s, reload: s.reload * (1 - STEP.reload * up.canons), crew: Math.round(s.crew * (1 + STEP.men * up.equipage)), pump: s.pump * (1 + STEP.pump * up.equipage), teams: s.teams + (up.equipage >= 3 ? 1 : 0) });
+export const tuned = (s: PSpec, up: Purse['up']): PSpec => ({ ...s, reload: s.reload * (1 - STEP.reload * up.canons), crew: Math.round(s.crew * (1 + STEP.men * up.equipage)), pump: s.pump * (1 + STEP.pump * up.equipage), teams: s.teams + (up.equipage >= CARPENTERS ? 1 : 0) });
 
 interface Watch { strain: number; crew: number; rig: number; mine: number; all: number; /** déjà payé, en part de la valeur */ paid: number; alive: boolean }
 export type Kind = 'coulé' | 'rendu' | 'pris';
@@ -79,6 +80,6 @@ export class Butin {
 export function shipyard(b: Purse, save: () => void, redraw: () => void): HTMLElement {
   return h('div.butin.fld', {}, h('div.caisse', {}, h('span.lab', {}, 'Améliorations'), h('b', { 'aria-label': `${b.or} pièces d’or` }, `${b.or} or`)), ...IDS.map(id => {
     const u = UPS[id], n = b.up[id], c = price(b, id), ok = c !== null && b.or >= c;
-    return h('div.up', {}, h('div', {}, h('b', {}, u.name), h('span.pips', { role: 'img', 'aria-label': `niveau ${n} sur ${COST.length}` }, ...COST.map((_, i) => h('i' + (i < n ? '.on' : '')))), h('small', {}, n ? u.say(n) : u.what[0].toUpperCase() + u.what.slice(1))), c === null ? h('em', {}, 'Au maximum') : btn(`${c} or`, () => { if (buy(b, id)) { save(); redraw(); } }, { disabled: !ok, className: ok ? 'ok' : '', 'aria-label': `${u.name}, niveau ${n + 1}, ${c} pièces d’or` }));
+    return h('div.up', {}, h('div', {}, h('b', {}, u.name), h('span.pips', { role: 'img', 'aria-label': `niveau ${n} sur ${COST.length}` }, ...COST.map((_, i) => h('i' + (i < n ? '.on' : '')))), h('small', {}, n ? `Maintenant : ${u.say(n)}` : null, n && c !== null ? h('br') : null, c !== null ? `Ensuite : ${u.say(n + 1)}` : null)), c === null ? h('em', {}, 'Au maximum') : btn(`${c} or`, () => { if (buy(b, id)) { save(); redraw(); } }, { disabled: !ok, className: ok ? 'ok' : '', 'aria-label': `${u.name}, niveau ${n + 1}, ${c} pièces d’or` }));
   }), h('small.dim', {}, 'Elles équipent le bateau que vous choisissez au départ. Si vous le perdez, le suivant est un bateau ordinaire. Un navire qui se rend rapporte plus qu’un navire coulé.'));
 }
