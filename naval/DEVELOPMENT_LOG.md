@@ -19,3 +19,4 @@
 - Missiles du joueur : tir possible dès 600 m, soutes qui se regarnissent, raison d'un refus affichée sur Feu.
 - Réunis : guerre totale pirate, troisième gain de fluidité (mer moins découpée, bruit lu dans une texture). Corrigé : la liste « Changer de navire » choisissait seule au doigt.
 - Bateaux pirates environ trois fois plus résistants, naufrage progressif.
+- Guerre totale pirate : grands navires et nuée de petits bateaux mêlés, autres combats rangés sous « Petits combats ».
