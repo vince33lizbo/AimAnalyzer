@@ -27,7 +27,7 @@ export class Armada {
   /** Alliés à commander, le plus utile d'abord : en état, bien armé, proche. */
   choices() { const p = this.g.p, val = (s: PShip) => s.gunsOk * (1 - s.flood) * (0.4 + 0.6 * s.rig) * (0.4 + (0.6 * s.crew) / s.spec.crew) - s.pos.distanceTo(p.pos) * 0.02; return this.up(0).filter(s => s !== p).sort((a, b) => val(b) - val(a)); }
   take(s: PShip) { const old = this.g.p; if (!s.alive || s === old) return; old.helm = 0; old.repair = false; if (old.alive) this.crew(old); this.pick = 0; this.g.board(s); this.g.hud.choose(null); this.g.hud.say(`Vous commandez : ${s.name}`, 1); }
-  set(o: Order) { this.order = o; if (o === 'cible') { this.focus = this.g.lock ?? this.up(1).sort((a, b) => a.pos.distanceTo(this.g.p.pos) - b.pos.distanceTo(this.g.p.pos))[0] ?? null; } this.g.hud.say(o === 'cible' && this.focus ? `Toute la flotte sur : ${this.focus.name}` : ORDERS[o].say, 1); }
+  set(o: Order) { const no = this.g.foot?.flag.mute(); if (no) { this.g.hud.say(no, 0); return; } this.order = o; if (o === 'cible') { this.focus = this.g.lock ?? this.up(1).sort((a, b) => a.pos.distanceTo(this.g.p.pos) - b.pos.distanceTo(this.g.p.pos))[0] ?? null; } this.g.hud.say(o === 'cible' && this.focus ? `Toute la flotte sur : ${this.focus.name}` : ORDERS[o].say, 1); }
   /** Rend 1 ou -1 quand la bataille est gagnée ou perdue. */
   step(dt: number): number {
     const g = this.g, w = g.w, hud = g.hud; if (this.order === 'cible' && !this.focus?.alive) this.order = 'attaque';

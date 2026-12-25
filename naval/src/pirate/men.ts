@@ -20,7 +20,7 @@ function parts(): Record<Part, THREE.BufferGeometry> {
     // torse : origine aux hanches
     torse: g(o => { o.tube([0, -0.06, 0], [0, 0.2, 0], 0.18, 0.19, 9, w); o.tube([0, 0.2, 0], [0, 0.5, 0], 0.19, 0.25, 9, w); o.tube([0, 0.5, 0], [0, 0.61, 0], 0.25, 0.1, 9, w); o.tube([0, 0.02, 0], [0, 0.11, 0], 0.205, 0.205, 9, belt); o.box(0, 0.065, 0.2, 0.1, 0.09, 0.04, brass); o.tube([-0.2, 0.52, -0.1], [0.17, 0.08, -0.19], 0.035, 0.035, 5, belt); o.tube([-0.2, 0.52, 0.1], [0.17, 0.08, 0.19], 0.035, 0.035, 5, belt); }),
     // basques du manteau : officiers et chef
-    manteau: g(o => { const n = 9, a0 = 0.55, a1 = Math.PI * 2 - 0.55; for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, P = (t: number, r: number, y: number): V3 => [Math.sin(t) * r, y, -Math.cos(t) * r]; o.quad(P(a, 0.215, 0.16), P(b, 0.215, 0.16), P(b, 0.36, -0.5), P(a, 0.36, -0.5), w, [0, 0, 0]); } for (const q of [-1, 1]) { o.box(q * 0.27, 0.53, 0, 0.17, 0.05, 0.2, brass); for (let i = 0; i < 4; i++) o.sphere(q * 0.075, 0.17 + i * 0.09, 0.215 + i * 0.008, 0.02, brass, 6); } }),
+    manteau: g(o => { const n = 9, a0 = 0.95, a1 = Math.PI * 2 - 0.95; for (let i = 0; i < n; i++) { const a = a0 + ((a1 - a0) * i) / n, b = a0 + ((a1 - a0) * (i + 1)) / n, P = (t: number, r: number, y: number): V3 => [Math.sin(t) * r, y, -Math.cos(t) * r]; o.quad(P(a, 0.215, 0.16), P(b, 0.215, 0.16), P(b, 0.29, -0.42), P(a, 0.29, -0.42), w, [0, 0, 0]); } for (const q of [-1, 1]) { o.box(q * 0.27, 0.53, 0, 0.17, 0.05, 0.2, brass); for (let i = 0; i < 4; i++) o.sphere(q * 0.075, 0.17 + i * 0.09, 0.215 + i * 0.008, 0.02, brass, 6); } }),
     // tête : origine au cou
     tete: g(o => { o.tube([0, -0.06, 0], [0, 0.08, 0], 0.075, 0.08, 7, w); o.sphere(0, 0.19, 0, 0.145, w, 12, false, 1.12); o.box(0, 0.175, 0.15, 0.045, 0.06, 0.05, w); for (const q of [-1, 1]) o.sphere(q * 0.055, 0.21, 0.128, 0.018, colr(0.02, 0.015, 0.012, 0.4, 3), 6); }),
     // foulard noué, avec barbe
@@ -41,7 +41,7 @@ type C3 = [number, number, number];
 const SKIN: C3[] = [[0.62, 0.37, 0.24], [0.5, 0.28, 0.17], [0.32, 0.17, 0.095], [0.16, 0.08, 0.045], [0.68, 0.43, 0.3]], SHIRT: C3[] = [[0.66, 0.6, 0.48], [0.45, 0.07, 0.04], [0.2, 0.24, 0.3], [0.55, 0.4, 0.16], [0.13, 0.1, 0.085], [0.7, 0.66, 0.58]], TROU: C3[] = [[0.13, 0.09, 0.06], [0.09, 0.11, 0.17], [0.4, 0.33, 0.22], [0.2, 0.05, 0.04]], RAG: C3[] = [[0.55, 0.035, 0.025], [0.62, 0.36, 0.05], [0.08, 0.08, 0.09], [0.09, 0.25, 0.2]];
 /** Couleurs d'un homme. Pirates bariolés ; marins du roi en bleu et blanc, pour les distinguer d'un coup d'œil. */
 function dress(m: Man): Record<'skin' | 'cloth' | 'sleeve' | 'trousers' | 'hat', C3> {
-  const n = Math.floor(m.seed * 9973), skin = SKIN[n % SKIN.length]; if (m.role === 'chef') return { skin: SKIN[0], cloth: [0.46, 0.025, 0.02], sleeve: [0.46, 0.025, 0.02], trousers: [0.05, 0.045, 0.05], hat: [0.035, 0.03, 0.03] };
+  const n = Math.floor(m.seed * 9973), skin = SKIN[n % SKIN.length]; if (m.role === 'chef') return { skin: SKIN[0], cloth: [0.3, 0.015, 0.015], sleeve: [0.3, 0.015, 0.015], trousers: [0.05, 0.045, 0.05], hat: [0.035, 0.03, 0.03] };
   if (m.side) return m.role === 'officier' ? { skin, cloth: [0.03, 0.07, 0.3], sleeve: [0.03, 0.07, 0.3], trousers: [0.68, 0.64, 0.55], hat: [0.03, 0.035, 0.07] } : { skin, cloth: [0.05, 0.12, 0.38], sleeve: [0.7, 0.67, 0.6], trousers: [0.66, 0.62, 0.53], hat: [0.04, 0.09, 0.3] };
   if (m.role === 'officier') return { skin, cloth: [0.1, 0.055, 0.03], sleeve: [0.1, 0.055, 0.03], trousers: TROU[n % 3], hat: [0.05, 0.035, 0.025] }; const s = SHIRT[n % SHIRT.length]; return { skin, cloth: s, sleeve: s, trousers: TROU[(n >> 3) % TROU.length], hat: RAG[(n >> 5) % RAG.length] };
 }
@@ -54,8 +54,9 @@ export class MenView {
   mesh = {} as Record<Part, THREE.InstancedMesh>; private n = {} as Record<Part, number>; /** arme en main du joueur */ pistol = false;
   constructor(public crews: Crews, root: THREE.Object3D) { const G = parts(); for (const k of Object.keys(G) as Part[]) { const m = new THREE.InstancedMesh(G[k], woodMaterial(undefined, true), MAX * PER[k]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * PER[k] * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.layers.set(DETAIL); this.mesh[k] = m; root.add(m); } }
   private put(k: Part, M: THREE.Matrix4, c?: C3) { const m = this.mesh[k], i = this.n[k]++; m.setMatrixAt(i, M); if (c) col.setRGB(Math.sqrt(c[0]), Math.sqrt(c[1]), Math.sqrt(c[2])); else col.setRGB(1, 1, 1); m.setColorAt(i, col); }
-  update(t: number, cam: THREE.Vector3) {
-    for (const k of Object.keys(this.mesh) as Part[]) this.n[k] = 0; let c = 0; for (const m of this.crews.men) { if (c >= MAX) break; if (m.ship.broken || (m.down && m.down > 4.9)) continue; if (m.ship.pos.distanceTo(cam) > 260) continue; c++; this.pose(m, t); }
+  /** `near` : la caméra est sur le pont ; un ami collé à l'objectif ne masque pas la vue. */
+  update(t: number, cam: THREE.Vector3, near = false) {
+    for (const k of Object.keys(this.mesh) as Part[]) this.n[k] = 0; let c = 0; for (const m of this.crews.men) { if (c >= MAX) break; if (m.ship.broken || (m.down && m.down > 4.9)) continue; if (m.ship.pos.distanceTo(cam) > 260) continue; if (near && !m.me && m.side === 0 && !m.leap && this.crews.at(m, P, 1.4).distanceTo(cam) < 1.9) continue; c++; this.pose(m, t); }
     for (const k of Object.keys(this.mesh) as Part[]) { const m = this.mesh[k]; m.count = this.n[k]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
   private pose(m: Man, t: number) {
