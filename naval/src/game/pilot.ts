@@ -1,7 +1,7 @@
 // Le joueur aux commandes d'un aéronef : choix de l'appareil, décollage, reprise en main, commandes, retour à bord.
 import type { Game } from './game';
 import type { Aircraft } from '../sim/air';
-import { type Arm, Flight, LOADS, type Load } from '../sim/flight';
+import { type Arm, Flight, LOADS, type Load, type Trick } from '../sim/flight';
 import { AIR, type AirType } from '../sim/specs';
 import type { Ship } from '../sim/ship';
 import type { SimEvent } from '../sim/world';
@@ -50,7 +50,7 @@ export class Pilot {
   // ------- Chaque image -------
   /** Avant la simulation : transmet les commandes. */
   input(dt: number) {
-    const a = this.a, c = this.c; if (!a || !c) return; c.assist = this.g.profile.settings.flyAssist; const K = this.keys, r = 4.2 * dt, heli = c.heli, direct = this.g.profile.settings.stick === 'direct'; this.kx = approach(this.kx, (K.has('d') ? 1 : 0) - (K.has('g') ? 1 : 0), r); this.ky = approach(this.ky, (K.has('h') ? 1 : 0) - (K.has('b') ? 1 : 0), r); const s = this.stick, inv = heli || direct ? 1 : -1;
+    const a = this.a, c = this.c; if (!a || !c) return; c.assist = this.g.profile.settings.flyAssist; c.arcade = this.g.profile.settings.fly !== 'realiste'; const K = this.keys, r = 4.2 * dt, heli = c.heli, direct = this.g.profile.settings.stick === 'direct'; this.kx = approach(this.kx, (K.has('d') ? 1 : 0) - (K.has('g') ? 1 : 0), r); this.ky = approach(this.ky, (K.has('h') ? 1 : 0) - (K.has('b') ? 1 : 0), r); const s = this.stick, inv = heli || direct ? 1 : -1;
     const x = clamp(s.x + this.kx, -1, 1), y = clamp(s.y * (s.sight ? 1 : inv) + this.ky * inv, -1, 1), tch = Math.abs(x) > 0.12 || Math.abs(y) > 0.12, v = (K.has('plus') ? 1 : 0) - (K.has('moins') ? 1 : 0); if (c.auto && a.state !== 'pont' && (tch || v)) { c.auto = false; c.sync(); this.g.say('Vous reprenez les commandes'); }
     c.x = x; c.y = y; if (heli) c.climb = v; else if (v) c.thr = clamp(c.thr + v * 0.75 * dt, 0, 1);
   }
@@ -59,6 +59,8 @@ export class Pilot {
   select(k: Arm) { const c = this.c; if (!c || c.arm === k) return; c.trigger = false; c.select(k, this.g.w); this.g.audio.ui('clic'); }
   next(d = 1) { const c = this.c; if (!c) return; if (!c.cycle(this.g.w, d)) this.g.say('Aucune cible pour cette arme', true); else this.g.audio.ui('ok'); }
   auto(b?: boolean) { const c = this.c, a = this.a; if (!c || !a || a.state === 'pont') return; b ??= !c.auto; c.auto = b; c.trigger = false; if (b) { this.neutral(); this.g.say('Pilote automatique : retour et appontage'); a.state = 'vol'; } else { c.sync(); this.g.say('Vous reprenez les commandes'); } }
+  /** Looping ou tonneau ; `dir` : côté du tonneau (0 : celui du manche). */
+  stunt(k: Trick, dir = 0) { const a = this.a, c = this.c, g = this.g; if (!a || !c || g.paused) return; if (c.auto) this.auto(false); const e = c.stunt(k, dir || (c.x < -0.1 ? -1 : 1), g.w); if (e) { if (e !== 'figure en cours') g.say(`Figure impossible : ${e}`, true); } else g.audio.ui('clic'); }
   dip() { const c = this.c, a = this.a; if (!c || a?.type !== 'helico') return; if (!c.dip && (a.speed > 5 || a.pos.y > 45)) { this.g.say('Sonar : stationnaire sous 45 mètres', true); return; } c.dip = !c.dip; this.g.say(c.dip ? 'Sonar à l’eau' : 'Sonar remonté'); }
   view(v?: FlyView) { const c = this.cam, i = VIEWS.indexOf(c.view); c.set(v ?? VIEWS[(i + 1) % VIEWS.length]); }
   /** Après la simulation : suites du vol. */

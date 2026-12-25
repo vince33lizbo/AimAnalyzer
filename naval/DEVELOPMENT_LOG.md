@@ -11,3 +11,4 @@
 - Graphismes réunis : textures CC0 Poly Haven, personnages, cabines, avions et arbres détaillés.
 - Équilibrage réuni : fin de guerre nette, ravitaillement, contournement des îles, difficultés étagées.
 - Fluidité, première réunion : réglage propre au téléphone, navires lointains et forêts allégés, veille radar étalée, mesure dans les réglages.
+- Pilotage arcade réuni : looping, tonneau, hélicoptère refait, tirs partant de la bouche, écran allégé.

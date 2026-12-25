@@ -115,3 +115,19 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 #bilan{left:50%;top:96px;transform:translateX(-50%);width:min(360px,80cqw);padding:12px 14px;z-index:4}#bilan h3{font-size:19px}#bilan p{margin:4px 0}#bilan .seg{margin-top:8px}
 @container (max-width:1260px) or (max-height:640px){#farm{width:170px}#fthr{right:190px}.slide{height:130px}#hud.fly #rad{top:48px}}
 @container (max-height:480px){#hud.fly #rad2{left:8px;top:74px;transform:none;width:184px;max-width:none;text-align:left;font-size:11px;padding:4px 8px}#hud.fly #log{top:148px;bottom:auto}#hud.fly #log div:nth-last-child(n+3){display:none}#hud.fly #rad{top:42px;right:8px;display:block}#farm{right:8px;bottom:8px;width:148px;padding:4px}#hud #farm .w{margin-top:2px;padding:5px 7px;grid-template-columns:10px 1fr auto}#hud #farm .seg button{padding:8px 3px}#hud #ffire{padding:14px;margin-top:3px}#fthr{right:164px;bottom:8px;width:52px;padding:4px}.slide{height:118px}#hud #fthr button{padding:15px 0}#fnav{bottom:8px;padding:3px;gap:3px;left:calc(50% - 20px)}#hud #fnav button{padding:7px 6px}#hang{padding:8px 12px}#hang h3{font-size:17px}#hud #hang .pl{padding:7px 9px}#bilan{top:50px;padding:8px 12px}}
+/* Figures */
+#facro{right:240px;bottom:248px;width:92px;padding:5px;display:flex;flex-direction:column;gap:5px}#facro button{padding:11px 0}
+@container (max-width:1260px) or (max-height:640px){#facro{right:190px;bottom:208px;width:84px}}
+@container (max-height:480px){#facro{right:164px;bottom:174px;width:70px;padding:3px;gap:3px}#hud #facro button{padding:10px 0}}
+/* Affichage allégé */
+#hud.lite.fly :is(#obj,#log,#rad2){display:none}
+#hud.lite.fly #fnav{left:12px;top:12px;bottom:auto;transform:none}
+#hud.lite.fly #facro{bottom:248px}
+#hud.lite #con .st:last-child{display:none}
+#hud.lite #dmg:not(.bad) canvas,#hud.lite #dmg:not(.bad) .row:last-child{display:none}
+#hud.lite #arm .w .s{display:none}
+#hud.lite #top>:is(#spdb,#shipb,#camb),#hud.lite #top>[title="Accélérer le temps"],#hud.lite #top>[title="Prendre un autre bâtiment"],#hud.lite #top>[title="Caméra"]{display:none}
+#hud.lite.more #top>button:not([hidden]){display:block}#hud.lite:not(.fly) #top>[title="Plus"]{display:block}
+#hud.lite:not(.more) #arm .seg{display:none}
+@container (max-width:1260px) or (max-height:640px){#hud.lite.fly #facro{bottom:208px}}
+@container (max-height:480px){#hud.lite.fly #fnav{left:8px;top:6px}#hud.lite.fly #facro{right:8px;bottom:148px;width:148px;flex-direction:row}#hud.lite.fly #facro button{flex:1}}
