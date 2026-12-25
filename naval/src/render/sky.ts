@@ -36,7 +36,7 @@ export function sunTransmittance(mu: number, mie = 5e-6): THREE.Color {
 export class Sky {
   pano: THREE.WebGLRenderTarget[]; blend: THREE.WebGLRenderTarget; envRT: THREE.WebGLRenderTarget; private probe: THREE.WebGLRenderTarget;
   private quad = new FullScreenQuad(); private mat: THREE.ShaderMaterial; private mixM: THREE.ShaderMaterial; private envM: THREE.ShaderMaterial; private probeM: THREE.ShaderMaterial;
-  dome: THREE.Mesh; private from = 0; private to = 1; private build = 2; private tile = 0; private fade = 1; private noise: THREE.WebGL3DRenderTarget;
+  /** voir Engine.drift */ drift: THREE.Vector2 | null = null; dome: THREE.Mesh; private from = 0; private to = 1; private build = 2; private tile = 0; private fade = 1; private noise: THREE.WebGL3DRenderTarget;
   pmrem: THREE.PMREMGenerator; private pmTarget: THREE.WebGLRenderTarget | null = null; private reading = false;
   sun = new THREE.Vector3(); moon = new THREE.Vector3(); sunIsMoon = false; hour = 10; params: SkyParams = { cover: 0.4, storm: 0, vis: 40000, cirrus: 0.4 }; avgLum = 1; elev = 0;
   /** `tiles` : nombre d'images sur lesquelles étaler le calcul des nuages. */
@@ -127,7 +127,7 @@ void main(){vec3 d=normalize(vD);vec3 wg=uWater*(uAmb*1.25+uSunCol*max(uSunDir.y
   }
   private syncParams(t: number) {
     const u = this.mat.uniforms, p = this.params; u.uCover.value = p.cover; u.uStorm.value = p.storm; u.uVis.value = p.vis; u.uCirrus.value = p.cirrus; u.uMie.value = lerp(4e-6, 2.4e-5, sat(12000 / p.vis));
-    u.uOff.value.set(-U.uWindV.value.x * 1.3 * t * 6, -U.uWindV.value.y * 1.3 * t * 6);
+    if (this.drift) u.uOff.value.copy(this.drift).multiplyScalar(-7.8); else u.uOff.value.set(-U.uWindV.value.x * 1.3 * t * 6, -U.uWindV.value.y * 1.3 * t * 6);
   }
   /** Calcul complet immédiat (chargement, changement brutal de scène). */
   rebuildNow(t: number) { this.syncParams(t); this.renderTiles(this.to, 0, 1); this.renderTiles(this.from, 0, 1); this.fade = 1; this.tile = 0; this.compose(); this.finish(); this.compose(); this.finish(); }

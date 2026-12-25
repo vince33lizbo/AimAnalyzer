@@ -42,6 +42,10 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uA,p,0),b=texelFetc
  f=max(f,clamp((uBias-J)*uGain,0.,1.));o0=vec4(a.x,a.y,a.z,f);o1=b;}`, { uA: { value: null }, uB: { value: null }, uPrev: { value: null }, uCh: { value: CHOP }, uDt: { value: 0 }, uBias: { value: 0.4 }, uGain: { value: 1.5 }, uDecay: { value: 0.4 } });
   }
   setSea(s: SeaState) { this.queue = [0, 1, 2].map(c => ({ c, s: { ...s } })); }
+  private seas: { a: Float32Array; b: Float32Array }[] = []; private winds = [8, 8];
+  /** Seconde mer (tempête) et passage de l'une à l'autre, une échelle de vagues à la fois : voir OceanSim.blend. `foam` : vent qui règle l'écume de la seconde. */
+  prepare(from: SeaState, to: SeaState, foam = to.wind) { /* une mer encore en attente effacerait celle-ci */ this.queue.length = 0; this.winds = [from.wind, foam]; this.seas = CASCADES.map((_, c) => ({ a: buildH0(c, from), b: buildH0(c, to) })); }
+  blend(c: number, k: number) { const S = this.seas[c]; if (!S) return; const h = this.h0[c].image.data as unknown as Float32Array, { a, b } = S; for (let i = 0; i < h.length; i++) h[i] = a[i] + (b[i] - a[i]) * k; this.h0[c].needsUpdate = true; this.sig[c] = slopeSigma(c, h); this.wind = this.winds[0] + (this.winds[1] - this.winds[0]) * k; }
   /** `one` : ne refait qu'une des trois échelles de vagues par image, à tour de rôle (vue de haut, où leur mouvement tient en quelques pixels). */
   update(r: THREE.WebGLRenderer, t: number, one = false) {
     const job = this.queue.shift(); // une cascade reconstruite par image : pas d'à-coup

@@ -17,7 +17,7 @@ export const LOOT = {
   /** valeur d'un navire : base, par canon, et par force au carré */ base: 10, gun: 2.5, tier: 15,
   /** ce que rapporte sa perte : coulé, pavillon baissé, pris à l'abordage */ coulé: 1, rendu: 1.5, pris: 2,
   /** part des dégâts qui fait du navire la prise du joueur ; en dessous, il touche `aid` ; sans y avoir touché, `fleet` */ mine: 0.4, aid: 0.5, fleet: 0.1,
-  /** prime de victoire, et facteur général, par difficulté */ win: 250, diff: [0.8, 1, 1.3],
+  /** prime de victoire, et facteur général, par difficulté */ win: 250, diff: [0.8, 1, 1.3], /** flottes de géants : chaque navire vaut très cher, la bataille ne doit pas rapporter plus */ giants: 0.35,
 };
 /** Effet d'un niveau. */
 const STEP = { reload: 0.04, hull: 0.04, men: 0.04, pump: 0.08 }; /** niveau d'équipage qui donne une équipe de charpentiers en plus */ const CARPENTERS = 3;
@@ -47,7 +47,7 @@ export interface Gain { ship: PShip; kind: Kind; or: number; /** prise du joueur
 export class Butin {
   won = { prises: 0, aides: 0, flotte: 0, victoire: 0 }; /** navires pris ou coulés par le joueur */ count = 0; onGain: ((g: Gain) => void) | null = null;
   private seen = new Map<PShip, Watch>(); private own: PShip | null = null; private closed = false; private k: number;
-  constructor(public purse: Purse, diff: number, private save: () => void = () => {}) { this.k = LOOT.diff[diff] ?? 1; }
+  constructor(public purse: Purse, diff: number, private save: () => void = () => {}, private giants = false) { this.k = LOOT.diff[diff] ?? 1; }
   get sum() { return this.won.prises + this.won.aides + this.won.flotte + this.won.victoire; }
   /** Le joueur prend la barre de `s`. Les améliorations équipent le navire choisi au départ, et lui seul. */
   fit(s: PShip) {
@@ -64,7 +64,7 @@ export class Butin {
       if (q.alive) { const rig = s.rig, d = Math.max(0, s.strain - q.strain) / (s.spec.L * 4.4) + Math.max(0, q.crew - s.crew) / s.spec.crew + 0.4 * Math.max(0, q.rig - rig); q.strain = s.strain; q.crew = s.crew; q.rig = rig; if (d > 0) { q.all += d; if (s.sunkBy === me) q.mine += d; } }
       const kind: Kind | null = s.side === 0 ? 'pris' : s.struck ? 'rendu' : s.lost ? 'coulé' : null; if (!kind || (!q.alive && kind !== 'pris')) continue;
       q.alive = false; const part = q.all > 0 ? q.mine / q.all : 0, how = part >= LOOT.mine ? 'prise' : part > 0.02 ? 'aide' : 'flotte', rate = LOOT[kind] - q.paid; q.paid = kind === 'pris' ? LOOT.pris : LOOT[kind]; if (rate <= 0) continue;
-      const or = this.pay(worth(s.spec) * rate * (how === 'prise' ? 1 : LOOT[how === 'aide' ? 'aid' : 'fleet']), how === 'prise' ? 'prises' : how === 'aide' ? 'aides' : 'flotte'); if (how === 'prise' && rate === LOOT[kind]) this.count++; paid = true; this.onGain?.({ ship: s, kind, or, how });
+      const or = this.pay(worth(s.spec) * (this.giants ? LOOT.giants : 1) * rate * (how === 'prise' ? 1 : LOOT[how === 'aide' ? 'aid' : 'fleet']), how === 'prise' ? 'prises' : how === 'aide' ? 'aides' : 'flotte'); if (how === 'prise' && rate === LOOT[kind]) this.count++; paid = true; this.onGain?.({ ship: s, kind, or, how });
     }
     if (paid) this.save();
   }
