@@ -7,7 +7,7 @@ import { World } from '../sim/world';
 import { Terrain } from '../sim/terrain';
 import { Rng, TAU, clamp, damp, smooth, wrapPi } from '../sim/core';
 import { U } from '../render/glsl';
-import { AI, AMMO, type Aim, type Ammo, PShip, PWorld, pick } from './sim';
+import { AI, AMMO, type Aim, type Ammo, MORTAR, PShip, PWorld, pick } from './sim';
 import { pdeck } from './specs';
 import { CORSAIRS, ROYALS } from './fleet';
 import { REACH, gap } from './rope';
@@ -48,10 +48,10 @@ export class Pirate {
   /** Bord vers lequel on regarde : 1 tribord, 0 bâbord. */ get beam(): 0 | 1 { return Math.sin(this.yaw - this.p.heading) >= 0 ? 1 : 0; }
   fire() {
     if (this.foot?.on) { this.foot.strike(); return; }
-    const p = this.p, w = this.w; if (this.paused || !p.alive) return; const q = this.beam, n = w.broadside(p, q, { ...this.aim }, this.ammo, this.zoom ? 0.75 : 1); if (n) return; const bord = q ? 'tribord' : 'bâbord'; if (!p.guns.some(g => g.ok && g.s === q)) this.hud.say(`Plus un canon à ${bord}`, 2); else if (!p.ready(q)) this.hud.say(`On recharge à ${bord}`, 0); else this.hud.say('Hors de l’axe des canons : virez pour présenter le flanc', 0);
+    const p = this.p, w = this.w; if (this.paused || !p.alive) return; const q = this.beam, n = w.broadside(p, q, { ...this.aim }, this.ammo, this.zoom ? 0.75 : 1); if (n) return; const bord = q ? 'tribord' : 'bâbord'; if (!p.guns.some(g => g.ok && (g.s === q || g.m))) this.hud.say(`Plus un canon à ${bord}`, 2); else if (!p.ready(q)) this.hud.say(`On recharge à ${bord}`, 0); else if (p.mortars && this.aim.ship && this.aim.ship.pos.distanceTo(p.pos) < MORTAR.min) this.hud.say(`Trop près pour les mortiers : reculez à ${MORTAR.min} m`, 0); else if (p.mortars && this.aim.ship && this.aim.ship.pos.distanceTo(p.pos) > MORTAR.max) this.hud.say(`Trop loin : les mortiers portent à ${MORTAR.max} m`, 0); else this.hud.say('Hors de l’axe des canons : virez pour présenter le flanc', 0);
   }
   /** Pièces du bord regardé : prêtes et portant sur le point visé. */
-  battery() { const p = this.p, q = this.beam; this.w.where(this.aim, v1); let ok = 0, all = 0, bear = 0, cd = 0; for (const g of p.guns) if (g.s === q && g.ok) { all++; const b = this.w.bears(p, g, v1); if (b) bear++; if (g.cd <= 0) { if (b) ok++; } else cd = Math.max(cd, g.cd); } return { q, ok, all, bear, cd: cd / p.spec.reload }; }
+  battery() { const p = this.p, q = this.beam; this.w.where(this.aim, v1); let ok = 0, all = 0, bear = 0, cd = 0; for (const g of p.guns) if ((g.s === q || g.m) && g.ok) { all++; const b = this.w.bears(p, g, v1); if (b) bear++; if (g.cd <= 0) { if (b) ok++; } else cd = Math.max(cd, g.cd); } return { q, ok, all, bear, cd: cd / p.spec.reload }; }
   sails(d: number) { const L = [0, 0.5, 1], i = L.indexOf(this.p.sail); this.p.sail = L[clamp(i + d, 0, 2)]; this.g.audio.ui('clic'); }
   look(dx: number, dy: number) { const S = this.g.profile.settings, k = 0.0036 * S.sens * (this.fov / 55); if (this.foot?.on) { this.foot.look(dx, dy, 0.0036 * S.sens, S.invertY); return; } this.yaw = (this.yaw + dx * k + TAU) % TAU; this.pitch = clamp(this.pitch - dy * k * (S.invertY ? -1 : 1), -0.42, 0.45); this.touchT = 0.25; }
   private key(e: KeyboardEvent, down: boolean) {
