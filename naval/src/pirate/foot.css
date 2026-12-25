@@ -4,5 +4,5 @@
 #pir .vie{position:absolute;left:calc(var(--sl) + 24px);bottom:calc(var(--sb) + 22px);width:250px;display:flex;flex-direction:column;gap:5px;text-shadow:0 1px 3px #000}#pir .vie b{font-size:16px}#pir .vie span{font-size:14px}
 #pir .jauge{height:12px;background:rgba(14,9,6,.7);border:1px solid rgba(240,196,105,.45);border-radius:2px}#pir .jauge i{display:block;height:100%;background:#4fae5a;transition:width .15s}#pir .vie.bas .jauge i{background:#d8452c}
 #pir .act{position:absolute;left:50%;bottom:calc(var(--sb) + 64px);transform:translateX(-50%);padding:8px 18px;background:rgba(14,9,6,.68);border:1px solid var(--or);border-radius:4px;font-size:18px;font-weight:600;white-space:pre}#pir .act[hidden],#pir .bord[hidden]{display:none}
-#pir .bord{position:absolute;left:50%;top:calc(var(--st) + 60px);transform:translateX(-50%);padding:4px 14px;background:rgba(14,9,6,.6);border-radius:3px;font-size:16px;white-space:nowrap}
+#pir .bord{position:absolute;left:50%;top:calc(var(--st) + 88px);transform:translateX(-50%);padding:4px 14px;background:rgba(14,9,6,.6);border-radius:3px;font-size:16px;white-space:nowrap}
 #pir .noir{position:absolute;inset:0;background:#050302;opacity:0;transition:opacity 1.2s .5s}
