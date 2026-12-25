@@ -43,13 +43,13 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 a=texelFetch(uA,p,0),b=texelFetc
   }
   setSea(s: SeaState) { this.queue = [0, 1, 2].map(c => ({ c, s: { ...s } })); }
   /** `one` : ne refait qu'une des trois échelles de vagues par image, à tour de rôle (vue de haut, où leur mouvement tient en quelques pixels). */
-  update(r: THREE.WebGLRenderer, t: number, one = false) {
+  update(r: THREE.WebGLRenderer, t: number, one = false, /** seulement ces échelles */ set?: number[]) {
     const job = this.queue.shift(); // une cascade reconstruite par image : pas d'à-coup
     if (job) { buildH0(job.c, job.s, this.h0[job.c].image.data as unknown as Float32Array); this.h0[job.c].needsUpdate = true; this.sig[job.c] = slopeSigma(job.c, this.h0[job.c].image.data as unknown as Float32Array); this.wind = job.s.wind; }
     const old = r.getRenderTarget(), only = one ? (this.turn = (this.turn + 1) % 3) : -1;
     const pass = (m: THREE.ShaderMaterial, rt: THREE.WebGLRenderTarget) => { this.quad.material = m; r.setRenderTarget(rt); this.quad.render(r); };
     CASCADES.forEach((c, i) => {
-      if (only >= 0 && i !== only) return; const dt = Math.min(Math.max(t - this.last[i], 0), 0.5); this.last[i] = t; this.flip[i] ^= 1;
+      if (only >= 0 ? i !== only : set && !set.includes(i)) return; const dt = Math.min(Math.max(t - this.last[i], 0), 0.5); this.last[i] = t; this.flip[i] ^= 1;
       const iu = this.init.uniforms; iu.uH0.value = this.h0[i]; iu.uL.value = c.L; iu.uT.value = t; iu.uM.value = c.N;
       let a = 0; pass(this.init, this.ping[0]);
       for (const v of [false, true]) for (let ns = 1; ns < N; ns *= 4) {

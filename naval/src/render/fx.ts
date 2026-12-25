@@ -22,19 +22,19 @@ export class Particles {
  float n=fbm3(vec3(p.x*7.,p.y*2.2-3.,id*5.));float w=mix(.5,.34,p.y*.5+.5)*(.75+.5*n);float s=smoothstep(w,w*.3,abs(p.x+(n-.47)*.3))*smoothstep(-1.,-.86,p.y)*smoothstep(1.,-.15,p.y+(n-.5)*1.1);return clamp(s*(.5+n),0.,1.);}
 void main(){vec2 g=vUv*4.;vec2 c=floor(g);vec2 p=(fract(g)*2.-1.)*1.03;float id=c.x+c.y*4.+1.;float d=den(p,id,c.y);float e=.05;vec2 n=vec2(den(p-vec2(e,0),id,c.y)-den(p+vec2(e,0),id,c.y),den(p-vec2(0,e),id,c.y)-den(p+vec2(0,e),id,c.y))*2.2+p*.55;o=vec4(d,clamp(n*.5+.5,0.,1.),fbm3(vec3(p*6.,id)));}`, {})); r.setRenderTarget(this.atlas); q.render(r); r.setRenderTarget(null);
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...pick('uSunDir', 'uSunCol', 'uAmb', 'uPano', 'uFog', 'uUnder', 'uWater', 'uTime'), uT: { value: this.atlas.texture } },
-      vertexShader: `in vec4 iA,iB,iC;out vec2 vU,vP;out vec4 vC;out vec3 vW,vR,vUp;out float vK,vH;void main(){float s=iA.w;vec3 cr=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),cu=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vec2 p=position.xy;float a=iB.x;vec3 w;vK=iB.z;
+      vertexShader: `in vec4 iA,iB,iC;out vec2 vU,vP;out vec4 vC;out vec3 vW,vR,vUp;out vec4 vF;out float vK,vH;${GLSL_PANO}${GLSL_FOG}void main(){float s=iA.w;vec3 cr=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),cu=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);vec2 p=position.xy;float a=iB.x;vec3 w;vK=iB.z;
  if(vK>3.5){vec3 r=normalize(vec3(cr.x,0.,cr.z));w=iA.xyz+r*p.x*s*.62+vec3(0,1,0)*(p.y+1.)*s;vR=r;vUp=vec3(0,1,0);}
  else if(vK>2.5){vec3 d=vec3(iC.xyz);float l=length(d);vec3 v=normalize(cameraPosition-iA.xyz);vec3 u=d/max(l,.01);vec3 r=normalize(cross(u,v));w=iA.xyz+r*p.x*s+u*p.y*(s+l*.028);vR=r;vUp=u;}
  else{float c=cos(a),q=sin(a);vR=cr*c+cu*q;vUp=cu*c-cr*q;w=iA.xyz+(vR*p.x+vUp*p.y)*s;}
- vP=p;float cell=floor(iB.w);vec2 cc=vec2(mod(cell,4.),floor(cell/4.));vU=(cc+(p*.485+.5))/4.;vH=fract(iB.w)*20.;vC=vec4(iC.rgb,iB.y);vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-      fragmentShader: `precision highp float;in vec2 vU,vP;in vec4 vC;in vec3 vW,vR,vUp;in float vK,vH;layout(location=0) out vec4 o;uniform sampler2D uT;uniform vec4 q;${GLSL_PANO}${GLSL_FOG}
+ vP=p;float cell=floor(iB.w);vec2 cc=vec2(mod(cell,4.),floor(cell/4.));vU=(cc+(p*.485+.5))/4.;vH=fract(iB.w)*20.;vC=vec4(iC.rgb,iB.y);vW=w;vF=uUnder>.5||vK>1.5&&vK<3.5?vec4(0.):veil(w,cameraPosition); /* brume calculée aux quatre coins de la bouffée, pas à chaque pixel */ gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+      fragmentShader: `precision highp float;in vec2 vU,vP;in vec4 vC;in vec3 vW,vR,vUp;in vec4 vF;in float vK,vH;layout(location=0) out vec4 o;uniform sampler2D uT;uniform vec4 q;${GLSL_PANO}${GLSL_FOG}
 vec3 bb(float t){return vec3(1.,.36*t+.02,.09*t*t)*t*t*9.;}
 void main(){if(vK>1.5&&vK<2.5){float r=length(vP);float g=exp(-r*r*5.)*(1.-smoothstep(.7,1.,r));o=vec4(vC.rgb*g*vC.a,0.);return;}
  if(vK>2.5&&vK<3.5){float g=(1.-abs(vP.x))*(1.-abs(vP.y));o=vec4(vec3(9.,4.6,1.4)*vC.a*g*g*2.,0.);return;}
  vec4 t=texture(uT,vU);float a=t.r*vC.a;if(a<.004)discard;vec3 V=normalize(cameraPosition-vW);vec2 n2=t.gb*2.-1.;vec3 N=normalize(vR*n2.x+vUp*n2.y+V*(.75));
  float nl=dot(N,uSunDir),wr=clamp((nl+.45)/1.45,0.,1.);float back=pow(max(dot(-V,uSunDir),0.),5.)*(1.-t.r)*1.3;vec3 L=uSunCol*(wr*.30+back*.22)+uAmb*(.62+.38*N.y);vec3 c=vC.rgb*L;
  if(vK<.5&&vH>.01){float h=clamp(vH*(t.a*.9+.35)-(1.-t.r)*.25,0.,1.6);c=mix(c,vC.rgb*L*.25,min(vH,1.))+bb(h);}
- a*=smoothstep(-.4,1.4,vW.y+ (uUnder>.5?99.:0.));vec3 f0=fogAt(c,vW,cameraPosition);o=vec4(f0*a,a);}` }); (this.mat.uniforms as any).q = { value: new THREE.Vector4() };
+ a*=smoothstep(-.4,1.4,vW.y+ (uUnder>.5?99.:0.));vec3 f0=uUnder>.5?fogAt(c,vW,cameraPosition):c*vF.a+vF.rgb;o=vec4(f0*a,a);}` }); (this.mat.uniforms as any).q = { value: new THREE.Vector4() };
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
   }
   /** Point de vue du moment : plans gauche, droit et avant (x, y, z, décalage), position, pixels par radian. */
