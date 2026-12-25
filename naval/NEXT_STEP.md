@@ -20,9 +20,22 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - La vague (`ocean.pulse`) est commune au dessin et à la physique : elle soulève vraiment les navires.
 - Jamais vérifié : sons à l'écoute, vrai téléphone.
 
+**Missiles et tirs lointains** (branche `naval/missiles`)
+- `src/game/defense.ts` : menaces qui visent le joueur, contre-missiles (`World.counter`, touche W en AZERTY), leurres, bilan. Zones de tir : `REACH`, `GREEN`, `LATE` (secondes avant l'impact).
+- `src/game/shots.ts` : suivi du missile et choix du point d'impact, lunette verrouillée (`GameCam.lock`), comptes rendus. `src/ui/combat.ts` : alerte, flèches, silhouettes, boutons, et missiles en approche pendant le vol (`CombatHud.air`).
+- `World.hands` : vrai quand le joueur tient son navire. Ses SAM automatiques et les leurres de l'escorte lui laissent alors les missiles qui le visent (`ESCORT`) ; canons rapprochés et leurres de dernière seconde restent automatiques. Les bancs sans écran n'y passent pas (`hands` faux).
+- `FleetAI.duel` (`src/sim/ai.ts`) : depuis le rapprochement des flottes, les salves ne visaient plus que les gros navires et le joueur n'avait rien à abattre. En arcade, 2 ou 3 missiles subsoniques partent donc vers lui toutes les 30 à 44 s, hors stock de l'ennemi, seulement s'il tient son navire (`World.hands`), donc jamais dans `tools/bilan.mjs`.
+- Mesure après réunion (guerre totale, haute mer, destroyer, 4 min au plus, graines 2, 4 et 9) : 8 missiles encaissés sans rien faire, 2 en se défendant (joueur automatique imparfait). La survie, elle, dépend surtout des canons et varie beaucoup d'une partie à l'autre : dans 2 parties sur 3 le destroyer automatique, qui ne manœuvre pas, coule même en se défendant.
+
+**Mode pirate** (branche `naval/pirate`, tout dans `src/pirate/`)
+- `sim.ts` : monde à part (`PWorld`, pas fixe de 1/60 s) ; `World` ne sert que de décor, sans navire. `specs.ts` : cotre, brick, frégate, galion. `game.ts` : combats, caméra, visée. `wood.ts` et `model.ts` : bois, voiles, mâts coupés à la hauteur touchée. `view.ts` : fumées, éclats, sillages.
+- Destruction : un boulet suit sa course à travers le bateau et n'abîme que ce qu'il touche. Mât brisé à la hauteur du coup ; trou qui n'embarque de l'eau que s'il passe sous la surface ; 6 tranches × 2 bords qui se remplissent, d'où la gîte ; canon, gouvernail, soute aux poudres. Cette destruction ne concerne pas les navires modernes : à demander à Vincent avant de l'étendre.
+- Difficulté : `SKILL`, `LAG`, `GUARD` (`game.ts`) ; voies d'eau : `LEAK` (`sim.ts`). Tests : `tests/pirate.test.ts`.
+- Pas encore fait : abordage, sauvegarde, commandes pirate modifiables dans les réglages.
+
 **Ensuite**
-- Demandes de Vincent du 2026-12-25, à répartir entre les branches : jeu plus arcade que réaliste, provenance des missiles lisible, vrai système antimissile, tir de loin plaisant (l'ennemi reste petit à l'image), bombe nucléaire. Fait : flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
-- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité).
+- Demandes de Vincent du 2026-12-25, à répartir entre les branches : bombe nucléaire. Fait : provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
+- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).
 - Fluidité, prioritaire : saccades signalées sur iPhone 16 Pro. Relever « Mesurer la fluidité » (Réglages) sur ce téléphone.
 

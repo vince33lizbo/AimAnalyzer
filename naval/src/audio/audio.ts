@@ -60,6 +60,10 @@ export class GameAudio {
     else if (k === 'eclair') { const g = bus(0.9); this.burst(g, t, this.noise, 'highpass', 5000, 900, 0.5, 0.001, 0.3); this.tone(g, t, 'sine', 2600, 60, 0.35, 0.002, 1.1); }
     else if (k === 'boum') { const g = bus(1.5, 0.9); this.play(g, t, 'boum1', 2, 0.34); this.play(g, t + 0.05, 'boum3', 1.8, 0.3); this.play(g, t + 0.5, 'tonnerre', 1.8, 0.42); this.play(g, t + 3.2, 'tonnerre', 1.1, 0.34); this.burst(g, t, this.noise, 'lowpass', 7000, 160, 1.3, 0.004, 1.1); this.burst(g, t, this.brown, 'lowpass', 1100, 40, 3, 0.02, 10); this.burst(g, t + 1, this.pink, 'lowpass', 700, 90, 0.8, 1.2, 8); this.tone(g, t, 'sine', 62, 17, 2, 0.006, 4.5); }
   }
+  /** Mode pirate : canon à poudre noire (coup sourd, longue traîne). */
+  cannon(p: THREE.Vector3, cal: number) { if (!this.ctx || !this.lim('cn', 0.035)) return; const s = 0.55 + cal / 34, a = this.at(p, 55 + 45 * s, 0.75); if (!a) return; const { o, t } = a; this.play(o, t, rnd() < 0.5 ? 'coup1' : 'boum1', 1.1, clamp(0.72 / Math.sqrt(s), 0.45, 1)); this.burst(o, t, this.noise, 'lowpass', 5200, 220, 0.8, 0.002, 0.14 + 0.1 * s); this.burst(o, t, this.brown, 'lowpass', 900, 55, 1.5, 0.006, 0.9 + 0.6 * s); this.tone(o, t, 'sine', 105 / Math.sqrt(s), 28, 0.9, 0.003, 0.35 + 0.2 * s); }
+  /** Mode pirate : bois qui éclate (k ≈ 0,5), mât qui craque et s'abat (k > 2). */
+  wood(p: THREE.Vector3, k: number) { if (!this.ctx) return; if (k < 1.5 && !this.lim('bo', 0.05)) return; const a = this.at(p, 34 + 30 * k, 0.35); if (!a) return; const { o, t } = a, n = k > 2 ? 11 : 3; for (let i = 0; i < n; i++) this.burst(o, t + (i ? rnd() * 0.12 * n * 0.5 : 0), this.noise, 'bandpass', 900 + rnd() * 1900, 350, (i ? 0.45 : 0.9) * Math.min(1.3, 0.5 + k * 0.4), 0.001, 0.05 + rnd() * 0.09, 2.2); this.tone(o, t, 'triangle', 210, 62, 0.6 * Math.min(1.3, k), 0.002, 0.13); if (k > 1.5) { this.burst(o, t + 0.1, this.pink, 'bandpass', 420, 130, 0.9, 0.2, 1.5, 3); this.burst(o, t + 1.5, this.brown, 'lowpass', 700, 90, 1, 0.05, 1.1); } }
   /** Sons propres au pilotage : canon de bord, leurres, missile qui frôle, impact sur la cellule. */
   fly(e: SimEvent) {
     if (!this.ctx) return;
