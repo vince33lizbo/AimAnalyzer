@@ -108,3 +108,9 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Coque, pavois, lisse, espars et lanternes : `LIV` dans `model.ts`. Bas de voile en lambeaux chez les pirates : `TATTER` dans `wood.ts`. Pavillon de poupe qui reste sans mâts : `ENSIGN`. Le dessin groupé (`crowd.ts`) suit les mêmes règles.
 - Repères : `camp.ts` (couleurs de l'affichage et des cartes, fanion au-dessus des alliés en un seul ordre de dessin). Rouge = nous, bleu = eux, partout ; doublé dans `pirate.css` (`--ami`, `--roi`).
 - Contrôlé en image, format iPhone : jour, nuit, tempête, tous mâts tombés, vision deutéranope simulée.
+
+## Hommes du mode pirate (2026-12-25)
+- Modèles : « Pirate Kit » de Quaternius (CC0), allégés et réunis par `tools/marins.py` dans `public/textures/marins.bin` (440 Ko). Lecture, tenues, shader et dessin groupé : `src/pirate/troupe.ts`. Sans ce fichier, les ponts sont vides mais le jeu tourne.
+- `look` choisit corps, chapeau et tenue d'après le camp et le grade ; couleurs dans `wardrobe`. Chef : capitaine roux à jambe de bois et perroquet. Marine du roi : bleu et blanc, tricorne.
+- Gestes : ceux du kit (repos, marche, course, sabre, chute, coup reçu, saut) et des poses composées dans `compose` (pistolet, mousquet, garde, reddition, joie, manœuvre). `MenView.pose` (men.ts) choisit d'après l'état de l'homme, `PModel.crew` (model.ts) pour les marins au poste.
+- Deux finesses : environ 2 600 et 500 triangles par homme ; bascule à 9 m sur téléphone, 24 à 26 m sur PC. Mêlée de 48 navires au format iPhone : 232 ordres et 724 000 triangles, contre 242 et 711 000 avant.
