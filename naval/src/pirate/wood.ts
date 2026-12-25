@@ -1,6 +1,6 @@
 // Matériaux du mode pirate : bois (bordé, pont, espars), cordages, laiton, et toile à voile trouée.
 import * as THREE from 'three';
-import { GLSL_FOG, GLSL_NOISE, GLSL_PANO, U, pick } from '../render/glsl';
+import { GLSL_FOG, GLSL_NOISE_T, GLSL_PANO, U, pick } from '../render/glsl';
 import { GLSL_TEX } from '../render/tex';
 import { colr, type M } from '../render/geo';
 /** Genres : 1 bordé horizontal, 2 pont, 3 uni, 4 lumière, 5 hauban, 6 espar vertical, 7 métal, 8 étai (disparaît dès que le mât casse), 9 vitre */
@@ -12,7 +12,7 @@ export const MAXH = 32;
 export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; uInv: { value: THREE.Matrix4 } }
 /** uLo, uHi : tranche visible d'un mât (hauteur au-dessus du pont). uCord : 1 = plus de haubans ni d'étais, 0,5 = plus d'étais. */
 export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uInv: { value: new THREE.Matrix4() }, ...o });
-const ENV = ['uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex'] as const;
+const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex'] as const;
 const sea = { get value() { return U.uDisp.value[0]; } };
 const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float path=gUnd/max(V.y,.22)+gUnd*.5;vec3 T=exp(-vec3(.42,.12,.095)*path);gl_FragColor.rgb=mix(waterGlow(0.),gl_FragColor.rgb*.8,T);}
  gl_FragColor.rgb=fogAt(gl_FragColor.rgb,vWp,cameraPosition);`;
@@ -23,7 +23,7 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;')
       .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uTime,uClip,uWet,uLamp,uFlash;uniform sampler2D uD0;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uTime,uClip,uWet,uLamp,uFlash;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
  {float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
@@ -67,7 +67,7 @@ export function sailMaterial(u: SailU) {
       .replace('#include <begin_vertex>', `vec3 transformed=position+T*amp*bx*by;if(uFlag<.5)transformed.y=mix(position.y*.09+sin(uv.x*24.)*.12,transformed.y,uSet);`)
       .replace('void main() {', 'vec3 tangentU(vec3 n,vec3 t){return normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4));}\nvoid main() {')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed;uniform sampler2D uD0,uMap;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&uFlag<.5&&h11(dot(floor(gl_FragCoord.xy),vec2(1.,57.)))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
  for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float a=atan(d.y,d.x);float r=length(d)/h.z+(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
  if(uFlag<.5&&uK<.75){float f=vS.y+(vn2(vec2(p.x*1.1,uSeed))-.5)*.5+(vn2(vec2(p.x*5.,uSeed))-.5)*.14;if(f>.62+uK*.6)discard;}
