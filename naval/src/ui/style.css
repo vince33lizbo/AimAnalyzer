@@ -138,9 +138,9 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 #nuk.pret{color:#17130a;background:radial-gradient(circle,#ffd23f 78%,#17130a 79%);animation:nuk 1.3s ease-in-out infinite}#nuk.pret.on{animation:none;background:radial-gradient(circle,#fff 78%,#17130a 79%)}#nuk.fly{color:var(--en)}
 @keyframes nuk{50%{box-shadow:0 0 0 7px rgba(255,210,63,.32)}}
 #nukp{left:50%;bottom:150px;transform:translateX(-50%);padding:9px 11px;display:flex;gap:18px;align-items:center;white-space:nowrap;z-index:3;background:rgba(7,16,22,.9);border-color:#ffd23f}#nukp b{font-size:17px}#nukp .seg{flex-wrap:nowrap;gap:5px}#hud #nukp button{padding:12px 14px}#hud #nukp .go{padding:12px 20px;background:#ffd23f;border-color:#ffd23f;font-size:17px}
-#hud.fly #nuk{right:320px;bottom:12px}
+#hud.fly #nuk{right:320px;bottom:12px}#hud.fly #nukp{top:8px;bottom:auto}
 @container (max-width:1260px) or (max-height:640px){#nuk{right:200px;bottom:134px;width:62px;height:62px}#hud.fly #nuk{right:266px}}
-@container (max-height:480px){#hud #nuk{right:184px;bottom:104px;width:60px;height:60px;padding:0}#nukp{bottom:96px;left:calc(50% - 40px);gap:12px;padding:6px 8px}#nukp b{font-size:14px}#hud #nukp button{padding:11px 10px}#hud #nukp .go{padding:11px 16px;font-size:15px}#hud.fly #nuk{right:226px;bottom:50px}}
+@container (max-height:480px){#hud #nuk{right:184px;bottom:104px;width:60px;height:60px;padding:0}#nukp{bottom:96px;left:calc(50% - 40px);gap:12px;padding:6px 8px}#nukp b{font-size:14px}#hud #nukp button{padding:11px 10px}#hud #nukp .go{padding:11px 16px;font-size:15px}#hud.fly #nuk{right:226px;bottom:50px}#hud.fly #nukp{left:calc(50% + 40px);top:6px}}
 @container (max-width:600px) and (min-height:481px){#nuk{right:10px;bottom:310px}#nukp{left:8px;right:8px;transform:none;bottom:400px;flex-direction:column;align-items:stretch;z-index:4}}
 @media (prefers-reduced-motion:reduce){#nuk.pret{animation:none}#nukf{background:rgba(255,250,240,.45)}}
 #nukc{position:absolute;inset:0;z-index:6;border:solid #000;border-width:7cqh 0;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}#nukc span{padding:0 0 10px;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000}#app.film #hud>*:not(#msg),#app.film #ov{visibility:hidden}#app.film #hud #msg{visibility:visible;top:auto;bottom:16cqh}

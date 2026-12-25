@@ -4,7 +4,7 @@ import { bearing, clamp, dist2d, sat, smooth } from './core';
 import { type Ship, newId } from './ship';
 import type { World } from './world';
 /** Réglages (mètres, secondes). `heart` : plein effet ; `far` : au-delà, plus aucun dégât. */
-export const NUKE = { heart: 500, far: 2200, safe: 2300, range: 32000, shock: 520, wave: 110, waveW: 95, waveLife: 38, /** temps de combat pour une charge complète, sans aucun coup au but */ load: 330 };
+export const NUKE = { heart: 400, far: 1800, safe: 2000, range: 32000, shock: 520, wave: 110, waveW: 95, waveLife: 38, /** temps de combat pour une charge complète, sans aucun coup au but */ load: 600, /** ralentissement de la charge à chaque emploi */ slow: 1.5 };
 export interface NukeShot { id: number; side: number; from: number; target: number; pos: THREE.Vector3; vel: THREE.Vector3; o: THREE.Vector3; g: THREE.Vector3; t: number; T: number; /** secondes depuis l'explosion, -1 en vol */ b: number; done: Set<number>; /** ennemis atteints */ foes: Ship[] }
 export interface NukeState { ch: number; used: number; max: number }
 /** Groupe visé : navire au centre, ennemis et amis pris dans le souffle. */
@@ -21,8 +21,8 @@ export class Nukes {
   step(dt: number) { if (this.left > 0) this.charge(dt); const s = this.shot; if (s) { if (s.b < 0) this.fly(s, dt); else this.blast(s, dt); } }
   /** La jauge monte avec le temps de combat, les dégâts du joueur et les navires ennemis coulés. Chaque emploi ralentit la suivante. */
   private charge(dt: number) {
-    const w = this.w, S = this.st, p = w.player, k = 1 / (1 + 0.6 * S.used); if (S.ch >= 1) { this.lost = w.stats.lost[1]; this.mark(p); return; } let a = 0; if (w.stats.shots[0] + w.stats.shots[1] > 0) a += dt / NUKE.load;
-    if (this.lost < 0) this.lost = w.stats.lost[1]; a += Math.max(0, w.stats.lost[1] - this.lost) * 0.05; this.lost = w.stats.lost[1]; if (p) { if (this.mine.id === p.id) a += Math.max(0, p.dealt - this.mine.dealt) / 22000 + Math.max(0, p.kills - this.mine.kills) * 0.08; this.mark(p); }
+    const w = this.w, S = this.st, p = w.player, k = 1 / (1 + NUKE.slow * S.used); if (S.ch >= 1) { this.lost = w.stats.lost[1]; this.mark(p); return; } let a = 0; if (w.stats.shots[0] + w.stats.shots[1] > 0) a += dt / NUKE.load;
+    if (this.lost < 0) this.lost = w.stats.lost[1]; a += Math.max(0, w.stats.lost[1] - this.lost) * 0.02; this.lost = w.stats.lost[1]; if (p) { if (this.mine.id === p.id) a += Math.max(0, p.dealt - this.mine.dealt) / 40000 + Math.max(0, p.kills - this.mine.kills) * 0.05; this.mark(p); }
     if (this.shot && this.shot.b < 40) a = 0; // les navires coulés par la bombe ne rechargent pas la suivante
     S.ch = Math.min(1, S.ch + a * k);
   }

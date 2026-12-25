@@ -15,7 +15,7 @@ export class NukeHud {
   }
   update(dt: number, ov: HTMLCanvasElement, hide: boolean) {
     const g = this.g, C = g.nuke, S = g.session, on = !!S && C.on && !S.result; this.fl.hidden = C.flash <= 0.004; if (!this.fl.hidden) this.fl.style.opacity = String(Math.min(1, C.flash)); const film = on && C.cine; if (this.cin.hidden === film) { this.cin.hidden = !film; app.classList.toggle('film', film); } if (on && !hide && !film) this.draw(ov);
-    if ((this.k -= dt) > 0) return; this.k = 0.1; const N = C.N, s = N.shot, fly = !!s && s.b < 0, a = C.aim; this.b.hidden = !on || (N.left <= 0 && !fly); this.pan.hidden = !on || !a; if (!on) return;
+    if ((this.k -= dt) > 0) return; this.k = 0.1; const N = C.N, s = N.shot, fly = !!s && s.b < 0, a = C.aim; this.b.hidden = !on || !!a || (N.left <= 0 && !fly); this.pan.hidden = !on || !a; if (!on) return;
     this.b.className = fly ? 'fly' : N.ready ? 'pret' + (a ? ' on' : '') : ''; this.b.style.setProperty('--c', `${Math.round((fly ? 1 - s!.t / s!.T : N.st.ch) * 100)}%`); txt(this.lab, fly ? `${Math.ceil(s!.T - s!.t)} s` : N.ready ? 'Prête' : `${Math.floor(N.st.ch * 100)} %`); this.b.title = `Arme nucléaire (${keyName(g.profile.settings.keys.nucleaire)})`;
     if (a) { const T = S!.w.ship(a.id), p = C.shooter(); txt(this.who, T ? `${S!.w.track(0, a.id)?.known ? T.name : 'Écho surface'}${a.n > 1 ? ` et ${a.n - 1} autre${a.n > 2 ? 's' : ''}` : ''}` : ''); txt(this.inf, `${a.n} ennemi${a.n > 1 ? 's' : ''} dans la zone${p ? `, à ${fmtR(dist2d(a, p.pos))}` : ''}`); txt(this.al, a.allies ? `Attention : ${a.allies} allié${a.allies > 1 ? 's' : ''} dans la zone` : ''); this.al.hidden = !a.allies; }
   }

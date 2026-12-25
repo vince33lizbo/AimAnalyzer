@@ -19,7 +19,7 @@ export class NukeCtl {
   /** désignation en cours */ aim: NukeAim | null = null; private list: NukeAim[] = []; private S: Session | null = null; private scan = 0; private t = 0; /** temps réel depuis l'explosion */ private b = -1; private hitAt = -1; private told = false; /** éclat à l'écran, 0 à 1 */ flash = 0; tempo = 1; private look = 0; private looked = 0; private sum = false;
   constructor(private g: Game) {}
   get N() { return this.g.world.nukes; } get on() { return this.N.st.max > 0 && this.g.session === this.S; }
-  private bind(S: Session) { this.S = S; this.aim = null; this.b = this.hitAt = -1; this.flash = 0; this.tempo = 1; this.look = 0; this.sum = this.cine = false; const n = S.w.nukes, d = { ch: 0, used: 0, max: STOCK[S.c.mode] ?? 0 }; n.st = S.flags.nuke ??= d; this.told = n.ready; }
+  private bind(S: Session) { this.S = S; this.aim = null; this.b = this.hitAt = -1; this.flash = 0; this.tempo = 1; this.look = 0; this.sum = this.cine = false; const n = S.w.nukes, d = { ch: 0, used: 0, max: S.c.mode === 'guerre' && S.c.force === 'escadre' ? 1 : STOCK[S.c.mode] ?? 0 }; n.st = S.flags.nuke ??= d; this.told = n.ready; }
   /** Navire qui tire : celui du joueur, sinon le bâtiment ami le plus proche. */
   shooter(): Ship | undefined { const w = this.g.w, p = this.g.p; if (p?.alive) return p; return w.ships.filter(canCommand).sort((a, b) => (p ? dist2d(a.pos, p.pos) - dist2d(b.pos, p.pos) : 0))[0]; }
   /** Bouton : ouvre la désignation, ou la referme. */
