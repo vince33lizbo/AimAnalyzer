@@ -15,6 +15,7 @@
 - Tir d'un missile antinavire au doigt (choix de l'arme, puis Feu) au format iPhone : le missile part, une cible est désignée d'office.
 - Guerre totale pirate au doigt, au format iPhone : ordres, changement de navire, pause, sortie. Après le troisième gain de fluidité : flotte, avion et nuage nucléaire affichés sans erreur.
 - Bateaux pirates plus résistants : 153 essais sur 153, guerre pirate lancée au format iPhone sans erreur.
+- Nuée de petits bateaux pirates : 153 essais sur 153, bataille affichée au format iPhone sans erreur. En Moyenne, au départ : 288 → 632 ordres de dessin et 0,61 → 0,91 million de triangles par image ; simulation 0,09 → 0,20 ms par pas. À alléger.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 

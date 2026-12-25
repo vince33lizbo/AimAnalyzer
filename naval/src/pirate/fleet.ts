@@ -1,12 +1,12 @@
 // Mode pirate : bateaux ayant vraiment existé. Dimensions et nombre de canons connus repris de l'histoire ;
 // ce que les archives ne disent pas (calibres des pirates, mâture, tailles marquées « ~ ») est estimé.
 import type { Battery, Flag, MastDef, PSpec, Paint } from './specs';
-type Real = { id: string; name: string; desc: string; real: string; tier: number; L: number; B: number; T?: number; /** canons d'un bord : ponts couverts de bas en haut */ low?: [number, number][]; /** canons d'un bord sur le pont */ top?: [number, number]; crew: number; v: number; one?: boolean; flag?: Flag; col?: [Paint, Paint, Paint] };
+type Real = { id: string; name: string; desc: string; real: string; tier: number; L: number; B: number; T?: number; /** canons d'un bord : ponts couverts de bas en haut */ low?: [number, number][]; /** canons d'un bord sur le pont */ top?: [number, number]; crew: number; v: number; /** un ou deux mâts au lieu de trois */ one?: boolean; two?: boolean; flag?: Flag; col?: [Paint, Paint, Paint] };
 const mast = (name: string, f: number, h: number, w: number, two: boolean, gaff = false): MastDef => ({ name, f, h, r: 0.012 * h + 0.1, gaff, sails: (two ? [[0.5, 0.36, 1], [0.86, 0.33, 0.78]] : [[0.42, 0.3, 1], [0.7, 0.26, 0.82], [0.91, 0.18, 0.6]]).map(([y, s, k]) => ({ y: y * h, h: s * h, w: w * k })) });
 function real(r: Real): PSpec {
-  const { L, B } = r, n = r.low?.length ?? 0, T = r.T ?? B * 0.33, D = n ? 3.1 + (n - 1) * 2.15 + L * 0.012 : 1.65, qdF = n ? -L * 0.23 : -L * 0.28, fcF = n ? L * 0.29 : 99, guns: Battery[] = [];
+  const { L, B } = r, n = r.low?.length ?? 0, T = r.T ?? B * 0.33, D = n ? 3.1 + (n - 1) * 2.15 + L * 0.012 : Math.min(1.65, 0.45 + L * 0.075), qdF = n ? -L * 0.23 : -L * 0.28, fcF = n ? L * 0.29 : 99, guns: Battery[] = [];
   r.low?.forEach(([k, cal], i) => guns.push({ y: 1.8 + i * 2.15, n: k, f0: -L * (0.38 - i * 0.02), f1: L * (0.34 - i * 0.02), cal })); if (r.top) { const w = n ? [qdF + 1, fcF - 1] : [-L * 0.33, L * 0.27]; guns.push({ y: D + 0.68, n: r.top[0], f0: w[0], f1: w[1], cal: r.top[1] }); }
-  const all = guns.reduce((a, b) => a + b.n, 0), Hm = r.one ? L * 0.84 : 11 + L * 0.5; const masts = r.one ? [mast('Grand mât', L * 0.07, Hm, L * 0.5, true, true)] : [mast('Mât de misaine', L * 0.3, Hm * 0.88, L * 0.385, false), mast('Grand mât', L * 0.012, Hm, L * 0.43, false), mast('Mât d’artimon', -L * 0.3, Hm * 0.76, L * 0.29, false, true)];
+  const all = guns.reduce((a, b) => a + b.n, 0), Hm = r.one ? L * 0.84 : r.two ? L * 0.8 : 11 + L * 0.5; const masts = r.one ? [mast('Grand mât', L * 0.07, Hm, L * 0.5, true, true)] : r.two ? [mast('Mât de misaine', L * 0.21, Hm * 0.92, L * 0.4, true), mast('Grand mât', -L * 0.13, Hm, L * 0.42, true, true)] : [mast('Mât de misaine', L * 0.3, Hm * 0.88, L * 0.385, false), mast('Grand mât', L * 0.012, Hm, L * 0.43, false), mast('Mât d’artimon', -L * 0.3, Hm * 0.76, L * 0.29, false, true)];
   return { id: r.id, name: r.name, desc: r.desc, real: r.real, tier: r.tier, L, B, T, D, fc: n ? 0.9 + n * 0.25 : 0, fcF, qd: n ? 1.2 + n * 0.45 : 0.6, qdF, masts, guns, crew: r.crew, v: r.v, turn: Math.max(4, 17 - L * 0.23), reload: 5 + L * 0.085 + all * 0.02, pump: 0.6 + L * 0.026, teams: L < 26 ? 1 : L < 33 ? 2 : L < 45 ? 3 : 5, flag: r.flag, livery: r.col && { side: r.col[0], band: r.col[1], trim: r.col[2] } };
 }
 const P: Real[] = [
@@ -29,4 +29,12 @@ const R: Real[] = [
   { id: 'swallow', name: 'HMS Swallow', desc: '50 canons.', real: 'Lancé en 1703, vainqueur de Bartholomew Roberts en 1722.', tier: 3, L: 39.6, B: 10.6, low: [[11, 18], [11, 9]], top: [3, 6], crew: 280, v: 9.6, flag: 'angleterre' },
   { id: 'soleil', name: 'Soleil Royal', desc: '104 canons sur trois ponts.', real: 'Vaisseau amiral de Louis XIV, lancé à Brest en 1669.', tier: 4, L: 61, B: 15.64, T: 6.6, low: [[15, 24], [15, 18], [14, 12]], top: [8, 6], crew: 836, v: 7.4, flag: 'france', col: ['navy', 'ochre', 'gold'] },
 ];
+/** Petits bateaux armés de l'époque, pour les batailles en grand nombre. Des types courants, pas des navires nommés. */
+const S: Real[] = [
+  { id: 'chaloupe', name: 'Chaloupe', desc: '2 canons.', real: 'Embarcation pontée armée d’une pièce par bord.', tier: 0, L: 12, B: 3.8, top: [1, 9], crew: 18, v: 12.6, one: true },
+  { id: 'lougre', name: 'Lougre', desc: '6 canons.', real: 'Petit deux-mâts des corsaires et des contrebandiers.', tier: 0, L: 16.5, B: 4.8, top: [3, 6], crew: 34, v: 13, two: true },
+  { id: 'goelette', name: 'Goélette', desc: '8 canons.', real: 'Deux-mâts fin et rapide, très courant aux Antilles.', tier: 0, L: 22, B: 6, top: [4, 9], crew: 50, v: 12.8, two: true },
+  { id: 'sloop', name: 'Sloop', desc: '10 canons.', real: 'Un seul grand mât : le bateau préféré des pirates.', tier: 0, L: 19.5, B: 6, top: [5, 6], crew: 55, v: 12.2, one: true },
+];
+export const SMALL = S.map(real);
 export const CORSAIRS = P.map(real), ROYALS = R.map(real);
