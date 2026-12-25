@@ -1,6 +1,6 @@
 // Matériaux du mode pirate : bois (bordé, pont, espars), cordages, laiton, et toile à voile trouée.
 import * as THREE from 'three';
-import { GLSL_FOG, GLSL_NOISE, GLSL_PANO, U, pick } from '../render/glsl';
+import { GLSL_FOG, GLSL_NOISE_T, GLSL_PANO, U, pick } from '../render/glsl';
 import { GLSL_TEX } from '../render/tex';
 import { colr, type M } from '../render/geo';
 /** Genres : 1 bordé horizontal, 2 pont, 3 uni, 4 lumière, 5 hauban, 6 espar vertical, 7 métal, 8 étai (disparaît dès que le mât casse), 9 vitre */
@@ -12,7 +12,14 @@ export const MAXH = 32;
 export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; uInv: { value: THREE.Matrix4 } }
 /** uLo, uHi : tranche visible d'un mât (hauteur au-dessus du pont). uCord : 1 = plus de haubans ni d'étais, 0,5 = plus d'étais. */
 export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uInv: { value: new THREE.Matrix4() }, ...o });
-const ENV = ['uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex', 'uStyle'] as const;
+const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex', 'uStyle'] as const;
+/** Peinture du bois : coups de brosse dans le sens des planches, bois miel, creux prune. Attend `uv`, `n1`, `base`, `gK`. */
+export const PAINT_WOOD = ` if(uStyle>.5&&gK!=4.&&gK!=9.){
+  float br=vn2(uv*vec2(16.,3.4)+vn2(uv*4.)*2.),l=dot(base,vec3(.3,.6,.1));base=max(mix(vec3(l),base,1.28),0.)*1.42;base*=mix(vec3(.74,.66,.86),vec3(1.2,1.1,.9),smoothstep(.25,.75,br*.6+n1*.55));}`;
+/** Peinture de la toile : lés contrastés, pièces cousues, grands coups de brosse. Attend `p` (mètres), `vS`, `uSeed`, `base`. */
+export const PAINT_CLOTH = ` if(uStyle>.5){
+  float br=vn2(vec2(p.x*.9+p.y*.25,p.y*3.2)+uSeed);base*=mix(vec3(.72,.68,.9),vec3(1.4,1.28,1.05),smoothstep(.2,.8,br*.55+vS.y*.35+.1));
+  {vec2 c=floor(p/2.6),f=fract(p/2.6)-.5;float h=h12(c+floor(uSeed*7.));if(h<.1){vec2 q=abs(f+(h-.05)*2.);float m=max(q.x,q.y*1.25);base=mix(base,base*1.25+.018,step(m,.27));base*=1.-.5*smoothstep(.025,.01,abs(m-.27));}}}`;
 const sea = { get value() { return U.uDisp.value[0]; } };
 const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float path=gUnd/max(V.y,.22)+gUnd*.5;vec3 T=exp(-vec3(.42,.12,.095)*path);gl_FragColor.rgb=mix(waterGlow(0.),gl_FragColor.rgb*.8,T);}
  gl_FragColor.rgb=fogAt(gl_FragColor.rgb,vWp,cameraPosition);`;
@@ -23,7 +30,7 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;')
       .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
  {float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
@@ -35,8 +42,7 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
  float n1=fbm3(vL*.6);
  if(gK==1.||gK==2.||gK==6.){vec4 t=texL(3.,uv,gDx,gDy);base*=mix(1.,t.r,uStyle>.5?.6:gK==6.?.55:1.);gN=t.gb*(gK==6.?.3:1.);gR+=t.a*.5;base*=.7+.62*n1;}
  else if(gK!=4.){base*=.8+.4*n1;}
- if(uStyle>.5&&gK!=4.&&gK!=9.){ // peinture : coups de brosse dans le sens du bois, bois miel, creux prune
-  float br=vn2(uv*vec2(16.,3.4)+vn2(uv*4.)*2.),l=dot(base,vec3(.3,.6,.1));base=max(mix(vec3(l),base,1.28),0.)*1.42;base*=mix(vec3(.74,.66,.86),vec3(1.2,1.1,.9),smoothstep(.25,.75,br*.6+n1*.55));}
+${PAINT_WOOD}
  if(!gl_FrontFacing){base*=vec3(.42,.36,.32);}
  // boulets : trou déchiqueté dans le sens des bordages, bois neuf sur le bord ; planches clouées une fois réparé
  float rim=0.,patchd=0.;if(gK==1.||gK==2.||gK==3.||gK==9.)for(int i=0;i<${MAXH};i++){if(i>=uDmgN)break;vec4 d=uDmg[i];vec3 v=(vL-d.xyz)*vec3(1.,1.,.62);float r=length(v)/abs(d.w);if(r>2.4)continue;float pl=h11(floor(vL.y*3.75)+float(i)*7.);float q=r+(pl-.5)*.75+(vn3(vL*vec3(6.,9.,1.6)+float(i))-.5)*.5;
@@ -69,15 +75,13 @@ export function sailMaterial(u: SailU) {
       .replace('#include <begin_vertex>', `vec3 transformed=position+T*amp*bx*by;if(uFlag<.5)transformed.y=mix(position.y*.09+sin(uv.x*24.)*.12,transformed.y,uSet);`)
       .replace('void main() {', 'vec3 tangentU(vec3 n,vec3 t){return normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4));}\nvoid main() {')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&uFlag<.5&&h11(dot(floor(gl_FragCoord.xy),vec2(1.,57.)))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
  for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float a=atan(d.y,d.x);float r=length(d)/h.z+(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
  if(uFlag<.5&&uK<.75){float f=vS.y+(vn2(vec2(p.x*1.1,uSeed))-.5)*.5+(vn2(vec2(p.x*5.,uSeed))-.5)*.14;if(f>.62+uK*.6)discard;}
  vec3 base=uTint;float seam=abs(fract(p.x/1.1)-.5);base*=1.-.16*smoothstep(.465,.49,seam)*(1.-uFlag);base*=.78+.4*fbm3(vec3(p*.35,uSeed));base*=1.-.22*smoothstep(.03,.0,abs(vS.y-.33))*(1.-uFlag)*step(.2,fract(p.x*.9));
  if(uFlag>.5||uFlag<-.5){vec4 t=texture(uMap,vec2(vS.x,1.-vS.y));base=uFlag>.5?t.rgb*t.rgb:mix(base,t.rgb*t.rgb,t.a*.92);}
- if(uStyle>.5){ // toile peinte : lés cousus, pièces rapportées, grands coups de brosse
-  float br=vn2(vec2(p.x*.9+p.y*.25,p.y*3.2)+uSeed);base*=mix(vec3(.72,.68,.9),vec3(1.4,1.28,1.05),smoothstep(.2,.8,br*.55+vS.y*.35+.1));
-  if(uFlag<.5){vec2 c=floor(p/2.6),f=fract(p/2.6)-.5;float h=h12(c+floor(uSeed*7.));if(h<.1){vec2 q=abs(f+(h-.05)*2.);float m=max(q.x,q.y*1.25);base=mix(base,base*1.25+.018,step(m,.27));base*=1.-.5*smoothstep(.025,.01,abs(m-.27));}}}
+${PAINT_CLOTH}
  base*=1.-.6*edge;gUnd=textureLod(uD0,vWp.xz/1024.,0.).y-vWp.y;base*=1.-.35*max(uWet,step(0.,gUnd));diffuseColor.rgb=base;`)
       .replace('#include <emissivemap_fragment>', `{vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz);totalEmissiveRadiance+=base*uSunCol*max(dot(-Nw,uSunDir),0.)*(uStyle>.5?.24:.11)*(uSunDir.y>0.?1.:0.);totalEmissiveRadiance+=base*uFlash*1.5;}`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${TAIL}`); finish(s);
