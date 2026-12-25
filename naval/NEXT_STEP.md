@@ -13,6 +13,13 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Tirs : une traînée ne part jamais de derrière la bouche (`Tr.age` dans `fx.ts`) et suit la vitesse du tireur. Avions, hélicoptère et navires. Le canon de l'hélicoptère est sur une tourelle stabilisée (`lay()`).
 - Écran allégé par défaut (`settings.hud` : `simple` ou `complet`). Le haut et le centre restent libres pour les alertes de missile. Au toucher, on change d'arme en appuyant sur l'arme affichée.
 
+**Missiles et tirs lointains** (branche `naval/missiles`)
+- `src/game/defense.ts` : menaces qui visent le joueur, contre-missiles (`World.counter`, touche W en AZERTY), leurres, bilan. Zones de tir : `REACH`, `GREEN`, `LATE` (secondes avant l'impact).
+- `src/game/shots.ts` : suivi du missile et choix du point d'impact, lunette verrouillée (`GameCam.lock`), comptes rendus. `src/ui/combat.ts` : alerte, flèches, silhouettes, boutons, et missiles en approche pendant le vol (`CombatHud.air`).
+- `World.hands` : vrai quand le joueur tient son navire. Ses SAM automatiques et les leurres de l'escorte lui laissent alors les missiles qui le visent (`ESCORT`) ; canons rapprochés et leurres de dernière seconde restent automatiques. Les bancs sans écran n'y passent pas (`hands` faux).
+- `FleetAI.duel` (`src/sim/ai.ts`) : depuis le rapprochement des flottes, les salves ne visaient plus que les gros navires et le joueur n'avait rien à abattre. En arcade, 2 ou 3 missiles subsoniques partent donc vers lui toutes les 30 à 44 s, hors stock de l'ennemi, seulement s'il tient son navire (`World.hands`), donc jamais dans `tools/bilan.mjs`.
+- Mesure après réunion (guerre totale, haute mer, destroyer, 4 min au plus, graines 2, 4 et 9) : 8 missiles encaissés sans rien faire, 2 en se défendant (joueur automatique imparfait). La survie, elle, dépend surtout des canons et varie beaucoup d'une partie à l'autre : dans 2 parties sur 3 le destroyer automatique, qui ne manœuvre pas, coule même en se défendant.
+
 **Ensuite**
 - Demandes de Vincent du 2026-12-25, à répartir entre les branches : jeu plus arcade que réaliste, provenance des missiles lisible, vrai système antimissile, tir de loin plaisant (l'ennemi reste petit à l'image), bombe nucléaire. Fait : flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité).

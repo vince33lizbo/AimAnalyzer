@@ -34,10 +34,20 @@ export class FleetAI {
     const c = Math.sin(L.heading), q = -Math.cos(L.heading); return { x: L.pos.x + c * f - q * r, z: L.pos.z + q * f + c * r };
   }
   step(dt: number) {
-    if ((this.t -= dt) <= 0) { this.t = 2; for (const [id, g] of this.groups) this.command(id, g); }
+    if ((this.t -= dt) <= 0) { this.t = 2; for (const [id, g] of this.groups) this.command(id, g); this.duel(); }
     for (const s of this.w.ships) { const b = s.brain; if (!b || !s.alive || (s.id === this.w.playerId && !this.w.autopilot && !this.w.away)) continue; if ((b.think -= dt) <= 0) { b.think = 0.8 + this.w.rng.next() * 0.5; this.think(s, b); } s.autoHeading = b.desired; s.throttle = b.speed; }
   }
   private known(side: number) { return [...this.w.tracks[side].values()].filter(t => (t.kind === 'surface' || t.kind === 'sous-marin') && this.w.ship(t.id)?.alive); }
+  private duelT = 0;
+  /** Arcade : les salves de flotte visent surtout les gros navires. Pour que le joueur ait toujours des missiles à abattre,
+   *  un ou deux ennemis à portée lui tirent dessus à intervalle régulier, hors stock de munitions. */
+  private duel() {
+    const w = this.w, p = w.player; if (!w.hands || w.pace <= 1 || !p?.alive || p.submerged) return; const T = w.track(1, p.id); if (!T || T.q < 0.3) { this.duelT = Math.max(this.duelT, w.time + 6); return; }
+    if (w.time < this.duelT) return; if (!this.duelT) { this.duelT = w.time + 15; return; } if (w.missiles.some(m => !m.dead && m.w.kind === 'ssm' && m.side === 1 && m.target === p.id)) return;
+    let left = 2 + Math.round(w.skill), k = 0; const near = w.ships.filter(s => s.side === 1 && s.alive && s.brain).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos));
+    for (const s of near) for (const W of s.weapons) { if (!left || W.w.kind !== 'ssm' || W.w.speed! > 500 || W.cd > 0) continue; W.ammo++; if (w.launch(s, W, p.id)) W.ammo--; else { left--; k++; } }
+    this.duelT = w.time + (k ? 44 - 14 * w.skill : 4);
+  }
   /** Commandement : rapport de forces, posture, salve coordonnée « time-on-target ». */
   private command(id: number, g: Group) {
     const w = this.w; let L = w.ship(g.leader); const mine = w.ships.filter(s => s.side === g.side && s.group === id && s.alive && s.brain); if (!L?.alive) { L = mine.sort((a, b) => b.spec.cost - a.spec.cost)[0]; if (!L) return; g.leader = L.id; }
