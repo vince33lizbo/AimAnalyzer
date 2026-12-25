@@ -39,7 +39,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Solidité : `LEAK`, `HURT`, `BURST`, `POWDER`, `SINK` en haut de `sim.ts`, et la fatigue de la charpente (`worn`), qui garantit la fin d'un duel. Repères : duel 2 à 4 min, guerre totale 10 à 17 min.
 - Au-delà de 280 m, coque et mâts passent à une version légère (`build(…, true)`).
 - Difficulté : `SKILL`, `LAG`, `GUARD` (`game.ts`) ; voies d'eau : `LEAK` (`sim.ts`). Tests : `tests/pirate.test.ts`.
-- Pas encore fait : abordage, sauvegarde, commandes pirate modifiables dans les réglages.
+- Pas encore fait : sauvegarde, commandes pirate modifiables dans les réglages.
 
 **Mode pirate sur ordinateur** (branche `naval/pc`)
 - Même mode, même menu : `isDesk()` (`src/pirate/pc.ts`, pointeur principal précis) active d'office commandes et affichage PC. Rien ne change au doigt.
@@ -49,6 +49,14 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Écran allégé (`settings.hud` = `simple`) : `Desk.reveal` décide quand chaque élément apparaît. Taille des flottes : `PConfig.line`.
 - Jeu à pied : `Desk` lit `pirate.foot` (`on`, `shoot()`, `tips`).
 - Jamais vérifié : vraie carte graphique, vraie souris, capture dans la page en ligne.
+
+**Pirates à pied et navires de commandement** (branche `naval/abordage`, PC seulement)
+- `Pirate.foot` est nul sur téléphone : rien n'y est créé ni calculé. `crew.ts` : équipages, combats, grappins, reddition, prise (réglages dans `FOOT`). `foot.ts` : commandes, caméra, actions proposées, écran. `men.ts` : dessin ; l'aspect tient dans `parts()` et `dress()`. `flag.ts` : navires de commandement (réglages dans `COMMAND`).
+- B quitte ou reprend la barre ; un second (`AI`) la tient entre-temps. L'action proposée (E) lance les grappins jusqu'à 24 m, fait sauter à bord jusqu'à 9 m, ou reprend la barre.
+- Un homme visible vaut une part de l'équipage : battu, il la retire par `kill(…, true)`. Un navire se rend quand son pont est vide, ou capitaine battu et moins de 45 % des défenseurs. Pris, il passe côté pirate après 4,5 s ; sa maquette est refaite.
+- Bord à bord, `Crews.hold` égalise vitesses et caps. Les cordes de `rope.ts`, quand elles arriveront, sont déjà lues par `Foot.links` (`w.linked(s)`).
+- Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
+- L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
 
 **Ensuite**
 - Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
