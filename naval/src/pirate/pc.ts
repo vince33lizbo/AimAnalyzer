@@ -1,0 +1,133 @@
+// Mode pirate sur ordinateur : souris capturée, clavier complet, grande carte, état des flottes, plein écran.
+// Rien d'ici ne s'active quand le pointeur principal est un doigt : le téléphone garde ses commandes.
+import './pc.css';
+import type { Game } from '../game/game';
+import { btn, h, keyName, txt } from '../ui/dom';
+import { app, fullscreen, pt, view } from '../ui/view';
+import { TAU, clamp, wrapPi } from '../sim/core';
+import type { Pirate } from './game';
+import type { PShip } from './sim';
+
+export const isDesk = () => !view.touch;
+/** Prise de contrôle des commandes par un autre jeu (pirate à pied) : tant qu'elle est posée, le navire ne reçoit plus rien. */
+export interface DeskMode {
+  /** mouvement de la souris, en pixels */ look(dx: number, dy: number): void;
+  /** clic gauche */ main(down: boolean): void;
+  /** clic droit */ alt(down: boolean): void;
+  /** molette : positif vers soi */ wheel(d: number): void;
+  /** touche physique ; vrai si elle a servi */ key(code: string, down: boolean): boolean;
+  /** aide : touche, action */ tips: [string, string][];
+}
+/** Longue-vue : angle le plus large et le plus serré ; recul de la caméra : plus près, plus loin. */
+export const LENS = { wide: 30, tight: 7, near: 0.75, far: 2.6 };
+/** Bord de l'écran qui fait tourner le regard quand le navigateur refuse de capturer la souris. */
+const EDGE = 0.1;
+/** Vitesse de rotation (rad/s) selon la place du curseur, de 0 à 1 en travers de l'écran. */
+export const edgeTurn = (u: number) => { const k = u < EDGE ? (u - EDGE) / EDGE : u > 1 - EDGE ? (u - 1 + EDGE) / EDGE : 0; return clamp(k, -1, 1) * Math.abs(clamp(k, -1, 1)) * 1.9; };
+/** Zoom à la molette : un cran multiplie, dans les bornes. */
+export const notch = (v: number, d: number, lo: number, hi: number) => clamp(v * Math.exp(clamp(d, -240, 240) * 0.0014), lo, hi);
+/** Ennemi suivant : le plus proche d'abord, puis de proche en proche, en boucle. */
+export function nextFoe<T extends { id: number }>(sorted: T[], cur: T | null, dir: number): T | null { if (!sorted.length) return null; const i = cur ? sorted.findIndex(s => s.id === cur.id) : -1; return i < 0 ? sorted[dir > 0 ? 0 : sorted.length - 1] : sorted[(i + dir + sorted.length) % sorted.length]; }
+const condition = (s: PShip): [string, string] => {
+  if (s.broken) return ['Explosé', 'r']; if (s.lost) return ['Coule', 'r']; if (s.struck) return ['Se rend', 'a'];
+  if (s.flood > 0.25) return ['Sombre', 'r']; if (s.fire.some(x => x > 0.2)) return ['En feu', 'r'];
+  if (s.leaking) return ['Prend l’eau', 'a']; if (!s.masts.some(m => m.top > m.h * 0.42)) return ['Démâté', 'a']; return ['En état', 'g'];
+};
+
+export class Desk {
+  mode: DeskMode | null = null;
+  private p!: Pirate; private pad!: HTMLElement; private pans!: HTMLElement; private choice!: HTMLElement;
+  private ring = h('div.anneau', { hidden: true }); private banner = h('div.prise', { hidden: true }); private help = h('div.pcaide', { hidden: true }); private fleet = h('div.pcflotte', { hidden: true }); private chart = h('canvas.pccarte', { hidden: true }) as HTMLCanvasElement;
+  private locked = false; /** la capture a déjà marché au moins une fois */ private known = false; /** capture refusée : regard au mouvement et aux bords */ private free = false; private freed = 0; private mine = false;
+  private on = false; private firing = false; private fireT = 0; private tick = 0; private age = 0; private last = 0; private goal: (() => number) | null = null; private spin = { x: 0.5, y: 0.5, over: false }; private open = false; private land: { c: HTMLCanvasElement; R: number; key: unknown } | null = null;
+  constructor(private g: Game) {
+    // Posés avant ceux du mode pirate : ce qui est traité ici ne va pas plus loin.
+    addEventListener('keydown', e => this.key(e, true), true); addEventListener('keyup', e => this.key(e, false), true);
+    addEventListener('pointerdown', e => { if (this.mouse(e) && e.target === this.pad) e.stopImmediatePropagation(); }, true);
+    addEventListener('mousedown', e => this.press(e, true), true); addEventListener('mouseup', e => this.press(e, false), true);
+    addEventListener('mousemove', e => this.move(e), true); addEventListener('blur', () => this.let());
+    addEventListener('wheel', e => { if (!this.live || (!this.locked && e.target !== this.pad)) return; const d = e.deltaMode ? e.deltaY * 33 : e.deltaY, L = this.p.lens; if (this.mode) this.mode.wheel(d); else if (this.p.zoom) L.fov = notch(L.fov, d, LENS.tight, LENS.wide); else L.far = notch(L.far, d, LENS.near, LENS.far); }, { capture: true, passive: true });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === this.pad; if (this.locked) { this.known = true; this.mine = false; return; } this.let(); this.freed = performance.now(); if (!this.mine && this.p.active && !this.p.paused && !this.panel) this.p.pause(true); this.mine = false; });
+  }
+  /** Rattache le mode pirate, une fois son écran construit. */
+  join(p: Pirate) {
+    this.p = p; const el = p.hud.el, q = (s: string) => el.querySelector(s) as HTMLElement; this.pad = q('.pad'); this.choice = q('.choix'); this.pans = q('.pan:not(.choix)');
+    el.append(this.ring, this.banner, this.fleet, this.chart, this.help);
+  }
+  private get live() { return this.on && this.p.active && !this.p.paused && !this.p.result && !this.panel; }
+  private get panel() { return !this.choice.hidden || !this.pans.hidden; }
+  private mouse(e: PointerEvent) { return this.on && e.pointerType === 'mouse'; }
+  private let() { this.firing = false; if (this.mode) { this.mode.main(false); this.mode.alt(false); } }
+  // ------- Souris -------
+  private async grab() {
+    if (this.locked || this.free) return; const was = this.known, t = performance.now(); try { await (this.pad.requestPointerLock() as unknown as Promise<void> | undefined); await new Promise(r => setTimeout(r, 120)); } catch { /* refus traité juste dessous */ }
+    /* juste après Échap, le navigateur refuse pendant une seconde : ce n'est pas un refus durable */ if (!was && !this.known && t - this.freed > 1500) this.free = true;
+  }
+  private release() { if (this.locked) { this.mine = true; document.exitPointerLock(); } }
+  private press(e: MouseEvent, down: boolean) {
+    if (!this.on || !this.p.active) return; if (!down) { if (e.button === 0) { this.firing = false; this.mode?.main(false); } else if (e.button === 2) { if (this.mode) this.mode.alt(false); else if (this.live) this.p.zoom = false; } return; }
+    if (e.target !== this.pad || !this.live) return; e.preventDefault(); this.g.audio.start(); if (!this.locked && !this.free) { void this.grab(); return; }
+    if (e.button === 0) { if (this.mode) this.mode.main(true); else { this.firing = true; this.fireT = 0.3; this.p.fire(); } } else if (e.button === 2) { if (this.mode) this.mode.alt(true); else this.p.zoom = true; }
+  }
+  private move(e: MouseEvent) {
+    if (!this.live) return; const q = pt(e); this.spin.x = q.x / view.W; this.spin.y = q.y / view.H; this.spin.over = e.target === this.pad; if (!this.locked && !(this.free && this.spin.over)) return;
+    const dx = clamp(e.movementX, -260, 260), dy = clamp(e.movementY, -260, 260); if (Math.abs(dx) + Math.abs(dy) > 3) this.goal = null; if (this.mode) this.mode.look(dx, dy); else this.p.look(dx * 0.62, dy * 0.62);
+  }
+  // ------- Clavier -------
+  private key(e: KeyboardEvent, down: boolean) {
+    if (!this.on || !this.p.active || e.ctrlKey || e.metaKey || e.altKey) return; const p = this.p, c = e.code, K = this.g.profile.settings.keys, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, first = down && !e.repeat;
+    if (c === 'Tab') { eat(); this.fleet.hidden = !down || !this.live; this.tick = 0; return; } if (c === 'Escape' && performance.now() - this.freed < 350) { eat(); return; }
+    if (c === 'Escape' && down && !this.help.hidden) { eat(); this.help.hidden = true; return; } if (c === 'Escape' && down && !this.chart.hidden) { eat(); this.chart.hidden = true; return; }
+    if (this.panel) { if (!first) return; const B = [...(this.choice.hidden ? this.pans : this.choice).querySelectorAll('button')]; if (!this.choice.hidden) { const n = /^Digit([1-9])$/.exec(c), b = n && B[+n[1] - 1]; if (b) { eat(); b.click(); } else if (c === 'Escape' || c === K.relais) { eat(); if (p.p.alive) p.hud.choose(null); } } else if (c === 'Enter' && !B.includes(document.activeElement as HTMLButtonElement)) { eat(); B[0]?.click(); } return; }
+    if (!this.live || c === 'Escape' || c === 'KeyP') return;
+    const ship = new Set([K.plus, K.moins, K.gauche, K.droite, K.feu, K.viseur, K.secu]); if (!this.mode && ship.has(c)) return; // touches déjà tenues par le mode pirate, modifiables dans les réglages
+    if (c === 'KeyF') { eat(); if (first) void fullscreen().then(ok => { if (!ok) p.hud.say('Plein écran refusé par ce navigateur', 0); }); return; }
+    if (c === 'KeyH') { eat(); if (first) { this.tips(this.help); this.help.hidden = !this.help.hidden; } return; } if (c === 'KeyM') { eat(); if (first) { this.chart.hidden = !this.chart.hidden; this.tick = 0; } return; }
+    if (this.mode) { this.mode.key(c, down); eat(); return; }
+    const look = (a: () => number) => { eat(); if (first) { this.goal = a; p.pitch = 0.02; } };
+    if (c === 'KeyQ') look(() => p.p.heading - Math.PI / 2); else if (c === 'KeyE') look(() => p.p.heading + Math.PI / 2); else if (c === 'KeyC') look(() => p.p.heading);
+    else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) { p.p.repair = !p.p.repair; p.hud.say(p.p.repair ? 'Équipage aux pompes : rechargement ralenti' : 'Équipage aux canons', 0); } }
+    else if (c === K.relais && p.war) { eat(); if (first) { const L = p.war.choices().slice(0, 4); if (L.length) p.hud.choose(L); else p.hud.say('Aucun autre navire à prendre', 0); } }
+  }
+  private foe(d: number) { const p = this.p, at = (s: PShip) => s.pos.distanceTo(p.p.pos), T = nextFoe(p.w.ships.filter(s => s.side === 1 && s.alive).sort((a, b) => at(a) - at(b)), p.lock?.alive ? p.lock : null, d); if (!T) return; p.pitch = 0.02; this.goal = () => Math.atan2(T.pos.x - p.p.pos.x, -(T.pos.z - p.p.pos.z)); p.hud.say(`${T.name}, ${Math.round(at(T))} m`, 0); }
+  // ------- Image par image -------
+  /** À appeler juste avant l'image du mode pirate. */
+  frame(now: number) {
+    const p = this.p, el = p.hud.el, dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now; const on = isDesk(); if (on !== this.on) { this.on = on; el.classList.toggle('pc', on); if (on) this.caps(); else { this.release(); for (const e of [this.ring, this.banner, this.help, this.fleet, this.chart]) e.hidden = true; } }
+    if (!on) { p.lens.fov = 20; p.lens.far = 1; p.lens.shadow = 0; return; }
+    el.style.setProperty('--z', clamp(Math.min(view.W / 1440, view.H / 820), 0.8, 2.4).toFixed(3)); const q = this.g.engine; /* ombres des navires voisins, tant que la machine a de la marge */ p.lens.shadow = q.level === 0 && q.q.shadow >= 3072 ? 135 : 0;
+    const pan = this.panel; if (pan !== this.open) { this.open = pan; if (pan) { this.release(); this.let(); this.fleet.hidden = this.help.hidden = this.chart.hidden = true; if (p.paused && !p.result) this.pauseTips(); if (!this.choice.hidden) this.numbers(); } else void this.grab(); }
+    const live = this.live; this.banner.hidden = !live || this.locked || this.free; this.ring.hidden = !live || !!this.mode; if (!live) return; this.age += dt;
+    if (!this.mode) {
+      if (this.free && !this.locked && this.spin.over) { const w = edgeTurn(this.spin.x) * dt * (p.zoom ? 0.35 : 1), v = edgeTurn(this.spin.y) * dt * (p.zoom ? 0.2 : 0.5); if (w || v) this.goal = null; p.yaw = (p.yaw + w + TAU) % TAU; p.pitch = clamp(p.pitch - v, -0.42, 0.45); }
+      if (this.goal) { const d = wrapPi(this.goal() - p.yaw); p.yaw = (p.yaw + d * (1 - Math.exp(-dt * 8)) + TAU) % TAU; if (Math.abs(d) < 0.02) this.goal = null; }
+      if (this.firing && (this.fireT -= dt) <= 0) { this.fireT = 0.2; const B = p.battery(); if (B.bear > 0 && B.ok >= B.bear) p.fire(); }
+    }
+    if ((this.tick -= dt) > 0) return; this.tick = 0.1; const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
+  }
+  /** Début de partie : appelé après la mise en place. */
+  begin() { this.mode = null; this.goal = null; this.age = 0; this.open = false; this.firing = false; this.land = null; this.p.lens.fov = 20; this.p.lens.far = 1; this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour prendre la barre'); void this.grab(); }
+  /** Retour au menu. */
+  end() { this.release(); this.let(); this.mode = null; }
+  // ------- Affichage -------
+  /** Rappel des touches sur les boutons. */
+  private caps() { const el = this.p.hud.el, K = this.g.profile.settings.keys, set = (s: string, L: string[]) => el.querySelectorAll(s).forEach((b, i) => { if (L[i]) (b as HTMLElement).dataset.k = L[i]; }); set('.arme .am:first-child button', ['1', '2', '3']); set('.arme .am:nth-child(2) button', [keyName(K.viseur), 'R']); set('.voiles button', [keyName(K.plus), keyName(K.moins)]); set('.ord button', ['4', '5', '6', '7']); set('.haut button', ['P']); }
+  private keys(): [string, string][] { const K = this.g.profile.settings.keys, k = (n: string) => keyName(K[n]), war = !!this.p.war; return this.mode ? this.mode.tips : [['Souris', 'Regarder et viser'], ['Clic gauche', 'Feu, maintenir pour enchaîner'], ['Clic droit', 'Longue-vue'], ['Molette', 'Grossissement ou recul'], [`${k('gauche')} ${k('droite')}`, 'Barre'], [`${k('plus')} ${k('moins')}`, 'Voiles'], [`${keyName('KeyQ')} ${keyName('KeyE')}`, 'Regarder à bâbord, à tribord'], [keyName('KeyC'), 'Regarder devant'], [keyName('KeyT'), 'Ennemi suivant'], ['1 2 3', 'Projectiles'], ['R', 'Réparer'], ...(war ? [['4 5 6', 'Ordres à la flotte'], [k('relais'), 'Changer de navire']] as [string, string][] : [])]; }
+  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [keyName('KeyM'), 'Grande carte'], ['Tab', 'État des flottes'], [keyName('KeyF'), 'Plein écran'], [keyName('KeyP'), 'Pause'], [keyName('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
+  private pauseTips() { const d = h('div.pcaide.dedans'); this.tips(d); this.pans.append(btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen()), d); }
+  private numbers() { this.choice.querySelectorAll('button').forEach((b, i) => { b.dataset.k = String(i + 1); }); }
+  private roll() {
+    const w = this.p.w, W = this.p.war, col = (side: 0 | 1, t: string) => { const L = w.ships.filter(s => s.side === side).sort((a, b) => Number(b.alive) - Number(a.alive) || b.guns.length - a.guns.length), rest = W ? W.reserve[side].length : 0; return h('section', {}, h('h3', {}, `${t} : ${L.filter(s => s.alive).length}`, rest ? h('small', {}, ` et ${rest} en réserve`) : null), h('div.l' + (L.length > 14 ? '.deux' : ''), {}, ...L.map(s => { const [n, c] = condition(s); return h('div' + (s === this.p.p ? '.vous' : s.alive ? '' : '.mort'), {}, h('b', {}, s.name), h('span', {}, `${s.gunsOk}/${s.guns.length} canons`), h('span.' + c, {}, n)); }))); };
+    this.fleet.replaceChildren(col(0, 'Pirates'), col(1, 'Marine du roi'));
+  }
+  /** Grande carte, nord en haut : côtes, navires, noms, échelle réglée pour tout montrer. */
+  private draw() {
+    const p = this.p, c = this.chart, S = Math.round(Math.min(view.W * 0.6, view.H * 0.78)), D = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(S * D)) { c.width = c.height = Math.round(S * D); c.style.width = c.style.height = S + 'px'; } const x = c.getContext('2d')!, N = c.width, o = p.p.pos, z = S / 620;
+    let far = 320; for (const s of p.w.ships) if (!s.lost) far = Math.max(far, Math.abs(s.pos.x - o.x) * 1.12, Math.abs(s.pos.z - o.z) * 1.12); const R = Math.min(1800, Math.ceil(far / 200) * 200), k = N / 2 / R, X = (v: number) => N / 2 + (v - o.x) * k, Y = (v: number) => N / 2 + (v - o.z) * k;
+    x.fillStyle = '#17303a'; x.fillRect(0, 0, N, N); const T = p.w.land; if (!T.empty) { const M = 3000, G = 300; if (this.land?.key !== T) { const L = document.createElement('canvas'); L.width = L.height = G; const q = L.getContext('2d')!, I = q.createImageData(G, G); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const d = T.depth(((i + 0.5) / G - 0.5) * 2 * M, ((j + 0.5) / G - 0.5) * 2 * M), a = (j * G + i) * 4, C = d < 0 ? [190, 164, 110, 255] : d < 9 ? [58, 112, 118, 255] : [0, 0, 0, 0]; for (let b = 0; b < 4; b++) I.data[a + b] = C[b]; } q.putImageData(I, 0, 0); this.land = { c: L, R: M, key: T }; } x.drawImage(this.land.c, X(-M), Y(-M), 2 * M * k, 2 * M * k); }
+    x.strokeStyle = 'rgba(240,196,105,.16)'; x.lineWidth = D; for (let r = 200; r < R * 1.4; r += 200) { x.beginPath(); x.arc(N / 2, N / 2, r * k, 0, 7); x.stroke(); }
+    /* champ de vision */ const hf = Math.atan(Math.tan((this.g.engine.cam.fov * Math.PI) / 360) * this.g.engine.cam.aspect); x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.moveTo(N / 2, N / 2); x.arc(N / 2, N / 2, 330 * k, p.yaw - hf - Math.PI / 2, p.yaw + hf - Math.PI / 2); x.fill();
+    x.font = `600 ${Math.round(12.5 * z * D)}px ${getComputedStyle(app).fontFamily}`; x.textAlign = 'center'; const names: [number, number, number][] = []; const L = p.w.ships.filter(s => !s.lost).sort((a, b) => (b === p.p ? 1 : 0) - (a === p.p ? 1 : 0) || (b === p.lock ? 1 : 0) - (a === p.lock ? 1 : 0) || a.pos.distanceTo(o) - b.pos.distanceTo(o));
+    for (const s of L) { const a = X(s.pos.x), b = Y(s.pos.z); x.save(); x.translate(a, b); x.rotate(s.heading); const l = (5 + s.spec.L * 0.13) * D * z; x.fillStyle = s === p.p ? '#f0c469' : s.struck ? '#8d8a84' : s.side ? '#ff7a55' : '#74c7e6'; x.beginPath(); x.moveTo(0, -l); x.lineTo(l * 0.45, l * 0.8); x.lineTo(-l * 0.45, l * 0.8); x.fill(); if (s === p.lock) { x.strokeStyle = '#fff'; x.lineWidth = 2 * D; x.stroke(); } x.restore(); const ty = b + l + 13 * D * z, w = x.measureText(s.name).width / 2; /* les noms qui se chevaucheraient sont omis, le plus proche garde le sien */ if (names.some(n => Math.abs(n[1] - ty) < 14 * D * z && Math.abs(n[0] - a) < n[2] + w + 6)) continue; names.push([a, ty, w]); x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s.name, a + D, ty + D); x.fillStyle = s.side ? '#ffc0ab' : s === p.p ? '#f0c469' : '#c4e7f5'; x.fillText(s.name, a, ty); }
+  }
+}
