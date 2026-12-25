@@ -6,7 +6,7 @@ import { type Ship, newId } from '../sim/ship';
 import { SHIPS, type AirType } from '../sim/specs';
 import { World } from '../sim/world';
 import type { Formation, OrderKind } from '../sim/ai';
-import { spent } from '../sim/ai';
+import { spent, stock } from '../sim/ai';
 import type { SkyParams } from '../render/sky';
 import { MAPS, type MapId } from './maps';
 import type { Profile } from './profile';
@@ -57,11 +57,9 @@ export class Session {
     if (this.result) this.endT += dt; this.weatherTick(dt);
   }
   /** Le ravitailleur répare et réarme les alliés proches et lents. */
-  /** Soutes offensives : part restante (canons, missiles, torpilles lourdes), 1 = plein. */
-  private stock(s: Ship) { let a = 0, m = 0; for (const W of s.weapons) if ((W.w.kind === 'gun' || W.w.kind === 'ssm' || W.w.id === 'th') && W.mod.hp > 0.25) { const c = W.m.ammo ?? W.w.ammo ?? 0; m = Math.max(m, c ? W.ammo / c : 0); a++; } return a ? m : 1; }
   /** Ravitaillement à la mer : évite la panne sèche. Loin de toute menace armée connue, soixante secondes de transfert. */
   private replenish(dt: number) {
-    const w = this.w, p = this.player, f = this.flags; if (!p?.alive || this.c.mode === 'simulation' || this.c.mode === 'survie' || (f.rav ?? 0) >= 4 || this.stock(p) > 0.04) { this.ravT = 0; return; }
+    const w = this.w, p = this.player, f = this.flags; if (!p?.alive || this.c.mode === 'simulation' || this.c.mode === 'survie' || (f.rav ?? 0) >= 4 || stock(p) > 0.04) { this.ravT = 0; return; }
     const danger = [...w.tracks[0].values()].some(t => { const e = w.ship(t.id); return !!e?.alive && !spent(e) && dist2d(t, p.pos) < 13000; }) || w.sites.some(s => s.side === 1 && s.kind === 'batterie' && !s.dead && s.ammo > 0 && dist2d(s.pos, p.pos) < 20000), deep = p.isSub && p.depth > 16;
     if (!f.ravA) { f.ravA = 1; this.radio('Second Ruiz', p.isSub ? 'Tubes vides. Un ravitailleur peut nous rejoindre à l’immersion périscopique, loin de toute menace.' : 'Soutes vides, commandant. L’hélicoptère cargo nous rejoindra dès que nous serons à plus de treize kilomètres d’un ennemi armé.'); }
     if (danger || deep) { this.ravT = 0; return; } if (!this.ravT) this.radio('Central', 'Ravitaillement en approche. Une minute de transfert.'); if ((this.ravT += dt) < 60) return;

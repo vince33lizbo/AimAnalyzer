@@ -97,6 +97,8 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Fenêtre basse */
 @container (min-height:481px) and (max-height:640px) and (min-width:601px){#arm{padding:4px}#arm .w{margin-top:2px;padding:3px 7px}#arm .seg{margin-top:3px}#arm .seg button{padding:4px 5px}#hud #fire{margin-top:3px;padding:8px}#top{z-index:1}}
+#bench{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:24px}#bench>div{display:grid;gap:8px;min-width:min(420px,90%);padding:16px 18px;background:var(--panel);border:1px solid var(--line)}#bench .b{height:3px;background:var(--line)}#bench .b b{display:block;height:100%;width:0;background:var(--amb)}
+#app:has(#bench) #hud,#app:has(#bench) #map{visibility:hidden}
 /* ---- Pilotage ---- */
 #app.vol #c{cursor:crosshair}
 #fly{position:absolute;inset:0;pointer-events:none}#fly button,.slide{touch-action:none}
@@ -127,3 +129,19 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 @container (max-width:1260px) or (max-height:640px){#def{right:136px;bottom:140px}#hud #alerte{top:58px;font-size:15px}#hud.alert #rad2{top:98px}#hud #suivre{bottom:128px}}
 @container (max-height:480px){#hud #viser{margin-top:3px}#def{right:180px;bottom:104px;gap:6px}#hud #cm{width:122px;height:70px}#cm b{font-size:14px}#cm span{font-size:12px}#hud #leurre{width:66px;height:54px}#hud #alerte{top:46px;font-size:14px;padding:5px 12px}#hud.alert #rad2{left:8px;top:74px;transform:none;width:184px;max-width:none;text-align:left;font-size:11px;padding:4px 8px}#hud.alert #log div:nth-last-child(n+3){display:none}#tgt .num.dim{display:none}#hud #suivre{left:144px;bottom:90px;transform:none;padding:8px 12px}#hud.alert #ally{top:34%}}
 @container (max-width:600px) and (min-height:481px){#def{right:8px;bottom:330px}#hud #alerte{top:60px}#hud #suivre{left:8px;bottom:336px;transform:none}}
+/* Figures */
+#facro{right:240px;bottom:248px;width:92px;padding:5px;display:flex;flex-direction:column;gap:5px}#facro button{padding:11px 0}
+@container (max-width:1260px) or (max-height:640px){#facro{right:190px;bottom:208px;width:84px}}
+@container (max-height:480px){#facro{right:164px;bottom:174px;width:70px;padding:3px;gap:3px}#hud #facro button{padding:10px 0}}
+/* Affichage allégé */
+#hud.lite.fly :is(#obj,#log,#rad2){display:none}
+#hud.lite.fly #fnav{left:12px;top:12px;bottom:auto;transform:none}
+#hud.lite.fly #facro{bottom:248px}
+#hud.lite #con .st:last-child{display:none}
+#hud.lite #dmg:not(.bad) canvas,#hud.lite #dmg:not(.bad) .row:last-child{display:none}
+#hud.lite #arm .w .s{display:none}
+#hud.lite #top>:is(#spdb,#shipb,#camb),#hud.lite #top>[title="Accélérer le temps"],#hud.lite #top>[title="Prendre un autre bâtiment"],#hud.lite #top>[title="Caméra"]{display:none}
+#hud.lite.more #top>button:not([hidden]){display:block}#hud.lite:not(.fly) #top>[title="Plus"]{display:block}
+#hud.lite:not(.more) #arm .seg{display:none}
+@container (max-width:1260px) or (max-height:640px){#hud.lite.fly #facro{bottom:208px}}
+@container (max-height:480px){#hud.lite.fly #fnav{left:8px;top:6px}#hud.lite.fly #facro{right:8px;bottom:148px;width:148px;flex-direction:row}#hud.lite.fly #facro button{flex:1}}

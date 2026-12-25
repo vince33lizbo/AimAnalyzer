@@ -22,4 +22,18 @@ describe('Guerre totale', () => {
   it('perdre son navire ne met pas fin à la bataille ; perdre toute la flotte, si', () => { const S = new Session(cfg({ ship: 'corvette' }), loadProfile()), w = S.w, first = S.player; first.hp = 0; run(S, 5); expect(first.alive).toBe(false); expect(S.result).toBeNull(); const next = w.ships.filter(canCommand).sort((a, b) => rankShip(b, first.pos) - rankShip(a, first.pos))[0]; S.setPlayer(next); run(S, 3); expect(S.player).toBe(next); expect(next.spec.id).not.toBe('soutien'); S.war!.front[0].reserve = 0; for (const s of w.ships) if (s.side === 0) s.hp = 0; run(S, 8); expect(S.result?.win).toBe(false); });
   it('victoire quand la flotte ennemie est détruite, réserves comprises', () => { const S = new Session(cfg(), loadProfile()), w = S.w; for (const s of w.ships) if (s.side === 1) s.hp = 0; run(S, 20); expect(S.result).toBeNull(); run(S, 45); for (const s of w.ships) if (s.side === 1) s.hp = 0; run(S, 20); expect(S.result?.win).toBe(true); expect(S.isOk('pa')).toBe(true); });
   it('se sauvegarde et se reprend', () => { const c = cfg({ force: 'flotte', map: 'archipel' }), S = new Session(c, loadProfile()); run(S, 30); const j = JSON.parse(JSON.stringify(S.serialize())), R = new Session(j.c, loadProfile(), j); expect(R.w.ships.length).toBe(S.w.ships.filter(s => s.alive).length); expect(R.player.name).toBe(S.player.name); expect(R.war!.front).toEqual(S.war!.front); expect([...R.w.ai.groups.values()].map(g => g.role)).toEqual([...S.w.ai.groups.values()].map(g => g.role)); expect(R.w.fatal).toBeCloseTo(S.w.fatal); run(R, 10); expect(R.w.ships.length).toBeGreaterThan(40); });
+  it('une flotte sans réserve et trop affaiblie rompt, même s’il lui reste des navires', () => {
+    const S = new Session(cfg(), loadProfile()), w = S.w; for (const F of S.war!.front) F.reserve = 0;
+    for (const s of w.ships) if (s.side === 0 && !['ssk', 'corvette'].includes(s.spec.id)) s.hp = 0;
+    run(S, 20); expect(w.ships.some(s => s.side === 0 && s.alive)).toBe(true); expect(S.result?.win).toBe(false); expect(S.result?.why).toContain('repli');
+  });
+  it('aucune bataille ne s’éternise : à forces proches, la plus faible finit par rompre', () => {
+    const S = new Session(cfg(), loadProfile()), w = S.w; for (const F of S.war!.front) F.reserve = 0;
+    w.ships.find(s => s.side === 1 && s.spec.id === 'croiseur')!.hp = 0; run(S, 10); expect(S.result).toBeNull(); w.time = 2400; run(S, 10); expect(S.result?.win).toBe(true);
+  });
+  it('un navire à court de munitions va se réarmer auprès du ravitailleur, puis revient', () => {
+    const S = new Session(cfg(), loadProfile()), w = S.w; for (const s of w.ships) if (s.side === 1) for (const W of s.weapons) W.ammo = 0;
+    const T = w.ships.find(s => s.side === 0 && s.spec.id === 'soutien')!, D = w.ships.find(s => s.side === 0 && s.spec.id === 'fregate')!; D.pos.set(T.pos.x + 2500, 0, T.pos.z);
+    for (const W of D.weapons) W.ammo = 0; run(S, 5); expect(D.brain!.state).toBe('ravitaillement'); run(S, 420); expect(D.brain!.refit).toBe(false); expect(D.weapons.find(W => W.w.kind === 'gun')!.ammo).toBeGreaterThan(200);
+  }, 60000);
 });

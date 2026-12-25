@@ -3,7 +3,7 @@ import { type Ship } from '../sim/ship';
 import { SHIPS } from '../sim/specs';
 import { type Group, spent } from '../sim/ai';
 import type { Track } from '../sim/world';
-import { clamp, dist2d } from '../sim/core';
+import { clamp, dist2d, lerp, sat } from '../sim/core';
 import { MAPS } from './maps';
 import type { Session } from './session';
 export type Force = 'escadre' | 'flotte' | 'armada';
@@ -19,14 +19,22 @@ export const FORCES: Record<Force, Order> = {
 const PLACE: Record<Role, { dx: number; dz: number; reach: number; sp: number }> = { avant: { dx: -600, dz: 3400, reach: 0.5, sp: 750 }, ligne: { dx: 400, dz: 0, reach: 0.62, sp: 950 }, aeronaval: { dx: 900, dz: -7000, reach: 1, sp: 1300 }, flottille: { dx: 5200, dz: 2400, reach: 0.42, sp: 600 }, sousmarins: { dx: -4600, dz: 5000, reach: 1, sp: 2600 }, logistique: { dx: -2600, dz: -7800, reach: 1, sp: 1100 }, renfort: { dx: 0, dz: -9000, reach: 0.5, sp: 850 } };
 const HOME: Record<string, Role> = { porteavions: 'aeronaval', cuirasse: 'ligne', croiseur: 'ligne', destroyer: 'avant', fregate: 'avant', corvette: 'flottille', patrouilleur: 'flottille', sna: 'sousmarins', ssk: 'sousmarins', amphibie: 'logistique', transport: 'logistique', soutien: 'logistique' };
 export const civil = (s: Ship) => s.spec.id === 'transport' || s.spec.id === 'soutien' || s.spec.id === 'amphibie';
+/** Axes de bataille propres à la guerre totale, quand ceux de la carte placent une flotte contre la terre. */
+const AXIS: Partial<Record<string, { A: { x: number; z: number }; B: { x: number; z: number } }>> = { base: { A: { x: 8700, z: 8200 }, B: { x: -8700, z: 8200 } } };
+/**
+ * Correction de la difficulté en guerre totale. Les écarts réglés pour un duel, multipliés par vingt navires,
+ * décidaient seuls de la bataille : ils sont resserrés ici pour que l'issue dépende du combat.
+ */
+const EVEN = [{ mine: 1, foe: 1.1, dc: 1.1 }, { mine: 0.95, foe: 1.1, dc: 1.1 }, { mine: 1, foe: 1, dc: 1 }, { mine: 1, foe: 0.95, dc: 1 }];
 export interface Front { start: number; value: number; reserve: number; next: number; inbound: number }
-const value = (s: Ship) => s.spec.cost * (0.35 + 0.65 * s.integrity);
+/** Valeur militaire : coût et état de la coque ; un bâtiment sans munitions compte pour moitié. */
+const value = (s: Ship) => s.spec.cost * (0.35 + 0.65 * s.integrity) * (spent(s) ? 0.5 : 1);
 export class War {
   /** Suivi de chaque camp : valeur engagée, réserves restantes. */
   front: [Front, Front]; force: Order; private t = 0; private dir: [{ x: number; z: number }, { x: number; z: number }]; /** point d'appui de chaque flotte : 9 km du milieu au plus, pour un contact rapide sur toutes les cartes */ private base: [{ x: number; z: number }, { x: number; z: number }];
   constructor(private S: Session, saved?: any) {
-    const c = S.c, M = MAPS[c.map]; this.force = FORCES[(c.force ?? 'flotte') as Force] ?? FORCES.flotte; const L = Math.hypot(M.B.x - M.A.x, M.B.z - M.A.z); this.dir = [{ x: (M.B.x - M.A.x) / L, z: (M.B.z - M.A.z) / L }, { x: (M.A.x - M.B.x) / L, z: (M.A.z - M.B.z) / L }]; const mx = (M.A.x + M.B.x) / 2, mz = (M.A.z + M.B.z) / 2, h = Math.min(L / 2, 9000); this.base = this.dir.map(d => ({ x: mx - d.x * h, z: mz - d.z * h })) as typeof this.base;
-    this.front = saved?.front ?? [0, 1].map(() => ({ start: 0, value: 0, reserve: this.force.reserve.length, next: 0, inbound: 0 })) as [Front, Front]; S.w.samBonus = S.w.samBonus.map(v => v * 0.62); S.w.fatal = 1.6; if (!saved) this.deploy();
+    const c = S.c, M = AXIS[c.map] ?? MAPS[c.map]; this.force = FORCES[(c.force ?? 'flotte') as Force] ?? FORCES.flotte; const L = Math.hypot(M.B.x - M.A.x, M.B.z - M.A.z); this.dir = [{ x: (M.B.x - M.A.x) / L, z: (M.B.z - M.A.z) / L }, { x: (M.A.x - M.B.x) / L, z: (M.A.z - M.B.z) / L }]; const mx = (M.A.x + M.B.x) / 2, mz = (M.A.z + M.B.z) / 2, h = Math.min(L / 2, 9000); this.base = this.dir.map(d => ({ x: mx - d.x * h, z: mz - d.z * h })) as typeof this.base;
+    this.front = saved?.front ?? [0, 1].map(() => ({ start: 0, value: 0, reserve: this.force.reserve.length, next: 0, inbound: 0 })) as [Front, Front]; S.w.samBonus = S.w.samBonus.map(v => v * 0.62); S.w.fatal = 1.6; const E = EVEN[c.diff]; S.w.accuracy = [S.w.accuracy[0] * E.mine, S.w.accuracy[1] * E.foe]; S.w.dcRate[1] *= E.dc; if (!saved) this.deploy();
   }
   /** Eau libre la plus proche : assez de fond, dans la carte, loin des autres coques. */
   private spot(x: number, z: number, need: number): [number, number] { const w = this.S.w, T = w.terrain, H = T.size / 2 - 1700; for (let r = 0; r < 9000; r += 260) for (let k = 0, n = r ? Math.max(8, Math.round(r / 160)) : 1; k < n; k++) { const a = (k / n) * Math.PI * 2, X = clamp(x + Math.sin(a) * r, -H, H), Z = clamp(z - Math.cos(a) * r, -H, H); let ok = true; if (!T.empty) for (let j = 0; j < 9 && ok; j++) { const b = j * 0.785, q = j === 8 ? 0 : 420; if (T.depth(X + Math.sin(b) * q, Z + Math.cos(b) * q) < need) ok = false; } if (ok && !w.ships.some(s => Math.hypot(s.pos.x - X, s.pos.z - Z) < 430)) return [X, Z]; } return [x, z]; }
@@ -56,9 +64,26 @@ export class War {
     for (const side of [0, 1] as const) { const F = this.front[side]; F.value = this.sum(side); this.staff(side); const i = this.force.reserve.length - F.reserve, need = i === 0 ? 0.66 : 0.4, at = 300 + i * 300; if (F.reserve > 0 && !F.inbound && (this.part(side) < need || w.time > at)) { F.inbound = w.time + 40; if (side === 0) S.radio('Amiral Delorme', 'Tenez bon. Une division de renfort arrive par l’arrière dans moins d’une minute.'); } if (F.inbound && w.time >= F.inbound) { F.inbound = 0; F.reserve--; const L = this.place(side, 'renfort', this.force.reserve[i], side * 20 + 10 + i, -1, 11); if (side === 0) { S.radio('Central', `Renforts en vue : ${L.length} bâtiments ouvrent le feu.`); for (const s of L) S.outfit(s); } else S.radio('Central', 'Nouveaux échos derrière leur ligne : l’ennemi reçoit des renforts.'); } }
     const cv = (d: number) => w.ships.some(s => s.side === d && s.alive && s.spec.id === 'porteavions'); if (!cv(1)) S.once('cv1', true, () => { S.ok('pa'); S.radio('Central', 'Leur porte-avions coule ! Le ciel est à nous.'); }); if (!cv(0)) S.once('cv0', true, () => { S.ko('pa0'); S.radio('Amiral Delorme', 'Nous avons perdu le porte-avions. Les appareils en vol n’ont plus de pont.'); });
     for (const [k, p, a, b] of [['m1', 0.75, 'Leur flotte plie. Continuez à presser.', 'Nos pertes montent. Resserrez les rangs.'], ['m2', 0.45, 'L’ennemi a perdu plus de la moitié de sa flotte.', 'Il nous reste moins de la moitié de la flotte. Chaque navire compte.']] as [string, number, string, string][]) { if (this.part(1) < p && this.front[1].reserve < this.force.reserve.length) S.once('e' + k, true, () => S.radio('Amiral Delorme', a)); if (this.part(0) < p) S.once('a' + k, true, () => S.radio('Amiral Delorme', b)); }
-    const E = w.ships.filter(s => s.side === 1 && s.alive), F0 = this.fighters(0), F1 = this.fighters(1), crushed = F1 === 0 || this.part(1) < (this.part(0) > 0.45 ? 0.3 : 0.2) || (F1 <= 3 && F0 >= 4 && F0 >= F1 * 2.5 && this.part(1) < 0.5); // une poignée de navires encerclés se rend : pas de chasse interminable
-    if (!this.front[1].reserve && !this.front[1].inbound && crushed) { S.ok('flotte'); S.ok('pa'); if (cv(0)) S.ok('pa0'); S.win(E.length ? 'La flotte ennemie est brisée. Les derniers bâtiments amènent leur pavillon.' : 'La flotte ennemie est anéantie.'); }
-    if (!w.ships.some(s => s.side === 0 && s.alive)) S.lose('Toute votre flotte est au fond.');
+    this.verdict(cv(0));
+  }
+  /**
+   * Issue de la bataille. Une flotte sans réserve rompt quand elle est trop affaiblie face à l'autre ;
+   * l'exigence monte avec la durée, si bien qu'aucune bataille ne s'éternise. Le camp du joueur tient un peu plus longtemps.
+   */
+  private verdict(cv0: boolean) {
+    const S = this.S, w = S.w, F0 = this.fighters(0), F1 = this.fighters(1), v0 = this.front[0].value, v1 = this.front[1].value;
+    const limit = (side: 0 | 1, t: number) => (side ? lerp(0.35, 1, sat((t - 1200) / 1200)) : lerp(0.14, 1, sat((t - 1500) / 1300)));
+    const dry = (side: 0 | 1) => !this.front[side].reserve && !this.front[side].inbound;
+    if (!w.ships.some(s => s.side === 0 && s.alive)) { S.lose('Toute votre flotte est au fond.'); return; }
+    if (dry(1)) {
+      const crushed = F1 === 0 || this.part(1) < (this.part(0) > 0.45 ? 0.3 : 0.2) || (F1 <= 3 && F0 >= 4 && F0 >= F1 * 2.5 && this.part(1) < 0.5); // une poignée de navires encerclés se rend : pas de chasse interminable
+      if (crushed || v1 < v0 * limit(1, w.time)) { S.ok('flotte'); S.ok('pa'); if (cv0) S.ok('pa0'); S.win(this.count(1) ? 'La flotte ennemie est brisée. Les derniers bâtiments amènent leur pavillon.' : 'La flotte ennemie est anéantie.'); return; }
+      if (v1 < v0 * limit(1, w.time + 240)) S.once('flotte1', true, () => S.radio('Amiral Delorme', 'Leur ligne vacille. Encore un effort et ils rompent.'));
+    }
+    if (dry(0)) {
+      if (v0 < v1 * limit(0, w.time)) { S.lose('Votre flotte est brisée. L’amiral Delorme ordonne le repli.'); return; }
+      if (v0 < v1 * limit(0, w.time + 240)) S.once('flotte0', true, () => S.radio('Amiral Delorme', 'Nous ne tiendrons plus longtemps à ce rythme. Coulez un grand bâtiment, ou je devrai ordonner le repli.'));
+    }
   }
   /** État-major : donne à chaque corps un but d'après ce que son camp détecte réellement. */
   private staff(side: 0 | 1) {
