@@ -65,6 +65,18 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
 
+**Vent et tempête du mode pirate** (branche `naval/meteo`)
+- Règles sans affichage : `src/pirate/weather.ts`. `drive` (vitesse selon l'allure, table `POLAR`, jamais sous 55 %), `tack` (louvoyer : ordinateur et repli), `gage` (avantage du vent), `Weather` (sautes de vent annoncées, cycle des tempêtes). Réglages : `POLAR`, `GAGE`, `GALE`, `PACE`.
+- Guerre totale : une tempête vient toujours, d'abord entre 140 et 220 s, puis revient. Temps « Tempête » : on commence dedans. Petits combats : le vent tourne, mais le temps choisi reste.
+- Avantage du vent : jusqu'à 18 % de dispersion et 8 % de rechargement en moins, pour les deux camps. Tempête : dispersion + 55 %, l'ordinateur ouvre le feu 32 % plus près.
+- Image : `src/pirate/storm.ts`, réglages dans `PEAK`. La mer passe du calme à la tempête par mélange de deux spectres prêts au chargement (`OceanSim.blend`, `OceanFFT.blend`) : même mer pour l'image et la physique, rien à reconstruire en jeu.
+- `Engine.drift` : chemin du vent cumulé. Sans lui, un vent qui tourne ferait bondir nuages, risées et pluie (vent × temps). Nul ailleurs : le mode moderne garde son calcul.
+- Téléphone : 40 % des gouttes, 14 traits de vent au lieu de 30, peu d'embruns, vent de l'image limité à 11,8 m/s pour éviter le motif d'écume coûteux de la mer.
+- Dans la tempête, `PShip.step` retient le roulis d'un bateau peu inondé : sans cela, les chaloupes chaviraient seules.
+- Lisibilité par grosse mer (demande de Vincent) : au-delà de 4,9 m de vagues (`heavySea`, retour sous 4,3 m, donc jamais de clignotement), toute la mâture du joueur s'efface (`PModel.bare`, fondu `uSee`), même sans viser. L'image seule change ; le croquis d'avaries montre toujours les mâts. L'œil monte de 5 m (`LIFT`), ne roule plus avec le bateau, et les repères des trois ennemis les plus proches descendent juste au-dessus de leurs mâts.
+- Pourquoi `PEAK.swell` 5,6 m et `len` 170 m : part du temps où une vague cache la coque visée à 200 m. Houle 7,4 m / 140 m et ancienne caméra : 38 %. 6 m / 180 m : 20 %, et 4 à 7 % avec l'œil monté de 4 à 6 m et stable. Les mâts ennemis ne sont jamais cachés.
+- Cadran : `PHud.wind`. Tests : `tests/meteo.test.ts`. Jamais vérifié : fluidité de la tempête sur un vrai téléphone, sons à l'écoute, difficulté ressentie.
+
 **Modes affichés**
 - Vincent ne veut à l'écran que la guerre totale pirate (premier choix), la guerre totale moderne et la campagne. Les autres modes sont retirés des menus, pas du code : `SHOWN` (`src/game/session.ts`) et `SMALL_FIGHTS` (`src/pirate/menu.ts`) les font revenir. Une sauvegarde d'un mode retiré est gardée mais n'est pas proposée (`Game.saved`).
 
