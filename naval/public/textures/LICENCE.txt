@@ -1,0 +1,16 @@
+Textures du jeu : toutes sous licence CC0 1.0 (domaine public), auteur Poly Haven, https://polyhaven.com/license
+Copies 512 px prises dans https://github.com/Papyszoo/CC0-Public-Domain-Textures (licence CC0 1.0, packs/polyhaven-textures),
+puis réduites en gris (teinte, relief, rugosité) par tools/textures.py.
+
+peinture  https://polyhaven.com/a/green_metal_rust
+rouille   https://polyhaven.com/a/rusty_metal_04
+pont      https://polyhaven.com/a/worn_asphalt
+bois      https://polyhaven.com/a/brown_planks_03
+roche     https://polyhaven.com/a/rock_face_03
+falaise   https://polyhaven.com/a/cliff_side
+herbe     https://polyhaven.com/a/leafy_grass
+sable     https://polyhaven.com/a/coast_sand_01
+beton     https://polyhaven.com/a/brushed_concrete
+tissu     https://polyhaven.com/a/rough_linen
+sousbois  https://polyhaven.com/a/forest_leaves_02
+larmee    https://polyhaven.com/a/metal_plate
