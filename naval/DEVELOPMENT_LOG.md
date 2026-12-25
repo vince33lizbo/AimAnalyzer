@@ -13,3 +13,4 @@
 - Fluidité, première réunion : réglage propre au téléphone, navires lointains et forêts allégés, veille radar étalée, mesure dans les réglages.
 - Pilotage arcade réuni : looping, tonneau, hélicoptère refait, tirs partant de la bouche, écran allégé.
 - Réunis : deuxième gain de fluidité (vol), flottes rapprochées et navires plus vifs.
+- Réunis : missiles lisibles, contre-missile déclenché par le joueur, silhouettes et lunette ; mode pirate avec destruction localisée.

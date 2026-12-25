@@ -30,6 +30,9 @@ export class Game {
   private setScale() { const e = this.engine, S = this.profile.settings; e.scale = S.scale; e.post.sharp = S.sharp; if (S.quality !== 'auto') e.level = 0; e.resize(); }
   resize() { this.engine?.resize(); } relayout: (() => void) | null = null;
   private mount(w: World, sky: any, sea: any) { this.view?.dispose(); this.world = w; this.engine.setSea(sea); this.engine.reset(w.hour, sky, w.time); this.view = new WorldView(this.engine, w); this.view.onThunder = d => this.audio.thunder(d); this.cam.snap(); this.last = performance.now(); }
+  /** Mode pirate : prend le moteur d'image pour un autre jeu ; `pulse` entretient l'allègement automatique. */
+  stage(w: World, sky: any, sea: any) { this.session = null; this.shown = ''; this.pilot.reset(); if (!this.engine) this.makeEngine(sea); this.frameShift = 0; this.engine.cam.clearViewOffset(); this.mount(w, sky, sea); }
+  pulse(real: number, ms: number) { this.frameMs += (ms - this.frameMs) * 0.08; this.adapt(real); }
   applySettings(rebuild = false) { saveProfile(this.profile); this.audio.s = this.profile.settings; this.audio.apply(); if (rebuild && this.engine) { const sea = this.session?.sea ?? this.showSea; this.makeEngine(sea); this.mount(this.world, this.session ? this.session.sky : this.showSky, sea); } else if (this.engine) this.setScale(); }
   /** Prête l'écran à la mesure de fluidité : `show` y monte une bataille à une qualité donnée, `restore` remet la partie ou la vitrine exactement où elle en était. */
   lend() { const S = this.profile.settings, q = S.quality, w = this.world, lv = this.engine.level, s0 = this.session, over = this.override, hush = this.audio.paused; this.bench = true; this.audio.paused = true; this.audio.apply(); let used = false;

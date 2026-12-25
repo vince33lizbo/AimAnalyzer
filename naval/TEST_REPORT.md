@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 122 tests automatiques sur 122 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 140 tests automatiques sur 140 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -10,6 +10,7 @@
 - Après le premier gain de fluidité : flotte, avion et cockpit au format iPhone, et partie sur ordinateur en qualité Haute, image correcte et sans erreur. Gain non mesuré sur un vrai téléphone.
 - Après réunion du pilotage arcade, au format iPhone : décollage, looping complet manche tiré, hélicoptère et son canon, écran allégé. Aucune erreur.
 - Après réunion du deuxième gain de fluidité et des flottes rapprochées : 4 guerres simulées terminées (12 à 19 min, 2 gagnées, 2 perdues). Au format iPhone, flottes, avion et hélicoptère affichés sans erreur ; ennemi le plus proche à 4,4 km après 30 s, encore petit à l'image depuis la caméra de départ.
+- Après réunion des missiles et du mode pirate, au format iPhone : alerte, contre-missile tiré, lunette ; menu et combat pirate, pause, sortie puis escarmouche. Aucune erreur (l'avertissement KHR_parallel_shader_compile vient du rendu logiciel). 4 guerres simulées : toutes finies.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
