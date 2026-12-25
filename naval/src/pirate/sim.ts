@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { DEG, G, Rng, TAU, approach, clamp, sat, smooth, wrapPi } from '../sim/core';
 import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './specs';
-import { CORSAIRS, ROYALS } from './fleet';
+import { CORSAIRS, ROYALS, SMALL } from './fleet';
 
 export type Ammo = 'boulet' | 'ramé' | 'mitraille';
 export const AMMO: Record<Ammo, { name: string; tip: string; v: number }> = { boulet: { name: 'Boulets', tip: 'Percent la coque', v: 135 }, ramé: { name: 'Chaînes', tip: 'Fauchent mâts et voiles', v: 115 }, mitraille: { name: 'Mitraille', tip: 'Décime l’équipage', v: 120 } };
@@ -101,7 +101,8 @@ export class PShip {
   }
   /** Soute aux poudres : sous la flottaison, un peu en arrière du milieu. */
   get magF() { return -this.spec.L * 0.1; }
-  kill(n: number, w: PWorld) { this.hurt += n * this.guard * HURT; const d = Math.floor(this.hurt + 1e-9); this.hurt -= d; this.crew = Math.max(0, this.crew - d); if (this.alive && this.crew < this.spec.crew * 0.22) { this.struck = true; this.sail = 0; w.note(this, 'baisse pavillon, son équipage est décimé', 2); w.emit({ t: 'rend', ship: this }); } }
+  /** Pertes par le canon, atténuées ; `flat` retire exactement n marins (combat à bord). */
+  kill(n: number, w: PWorld, flat = false) { this.hurt += flat ? n : n * this.guard * HURT; const d = Math.floor(this.hurt + 1e-9); this.hurt -= d; this.crew = Math.max(0, this.crew - d); if (this.alive && this.crew < this.spec.crew * 0.22) { this.struck = true; this.sail = 0; w.note(this, 'baisse pavillon, son équipage est décimé', 2); w.emit({ t: 'rend', ship: this }); } }
   lose(w: PWorld) { if (this.lost) return; this.lost = true; w.note(this, this.broken ? 'explose !' : Math.abs(this.roll) > 0.8 ? 'chavire et coule' : 'coule', 2); w.emit({ t: 'coule', ship: this }); }
   explode(w: PWorld) { if (this.broken) return; this.broken = true; this.crew = 0; for (let i = 0; i < NS; i++) { this.fire[i] = Math.max(this.fire[i], 0.7); this.water[i * 2] = Math.max(this.water[i * 2], 0.4); this.water[i * 2 + 1] = Math.max(this.water[i * 2 + 1], 0.4); } this.vy += 3; w.emit({ t: 'explosion', ship: this, p: this.world(0, 1, this.magF) }); this.masts.forEach((_, i) => this.fell(i, 1 + w.rng.next() * 3, w.rng.range(0, TAU), w)); this.lose(w); }
   /** Casse le mât `i` à la hauteur `y` : tout ce qui est au-dessus tombe, le reste tient debout. La coque n'est pas touchée. */
@@ -130,8 +131,10 @@ export class AI {
     const k = clamp((d - want) / 130, -0.55, 1), course = b - this.side * (Math.PI / 2) * (1 - 0.82 * k); let turn = wrapPi(course - s.heading), stay = -1; const L = this.order.follow;
     if (L?.alive) { const k = this.order.slot, q = k % 2 ? 1 : -1, back = -45 - 40 * Math.floor((k - 1) / 2), wide = 62 * q, px = L.pos.x + L.fx * back - L.fz * wide + L.fx * 40, pz = L.pos.z + L.fz * back + L.fx * wide + L.fz * 40, r = Math.hypot(px - s.pos.x, pz - s.pos.z); /* loin de sa place on la rejoint, à sa place on prend le cap du chef */ const go = Math.atan2(px - s.pos.x, -(pz - s.pos.z)); turn = wrapPi(L.heading + wrapPi(go - L.heading) * clamp((r - 12) / 60, 0, 1) - s.heading); stay = r > 45 ? 1 : L.u > 2 ? 0.5 : 0; }
 
-    for (const o of w.ships) if (o !== s) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, od = Math.hypot(ox, oz), r = wrapPi(Math.atan2(ox, -oz) - s.heading); if (od < (o.spec.L + s.spec.L) * 0.8 + 12 && Math.abs(r) < 1.2) turn = (r > 0 ? -1 : 1) * 1.2; }
-    const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = stay >= 0 ? stay : d > want * 1.6 ? 1 : s.u > T.u + 1.5 ? 0.5 : 1; s.repair = s.leaking > 2 && s.flood > 0.15;
+    // éviter les abordages : on prévoit où chacun sera dans les dix secondes, et on s'écarte du premier danger
+    let risk = 0, dodge = 0; for (const o of w.ships) if (o !== s && o.pos.y > -4) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, reach = (o.spec.L + s.spec.L) * 0.5; if (Math.abs(ox) > reach + 170 || Math.abs(oz) > reach + 170) continue; const vx = o.fx * o.u - s.fx * s.u, vz = o.fz * o.u - s.fz * s.u, vv = vx * vx + vz * vz, tc = vv > 0.01 ? clamp(-(ox * vx + oz * vz) / vv, 0, 10) : 0, mx = ox + vx * tc, mz = oz + vz * tc, near = Math.hypot(mx, mz), room = reach * (o.side === s.side ? 0.95 : 0.75) + 7; if (near > room) continue; const r = (1 - near / room) * 0.6 + 1 - tc / 11; if (r > risk) { risk = r; const side = s.fx * (Math.abs(mx) + Math.abs(mz) > 4 ? mz : oz) - s.fz * (Math.abs(mx) + Math.abs(mz) > 4 ? mx : ox); dodge = side > 0 ? -1 : 1; } }
+    if (risk > 0.15) turn = clamp(turn + dodge * 2.2 * risk, -1.6, 1.6);
+    const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = risk > 0.9 ? 0.5 : stay >= 0 ? stay : d > want * 1.6 ? 1 : s.u > T.u + 1.5 ? 0.5 : 1; s.repair = s.leaking > 2 && s.flood > 0.15;
     const q: 0 | 1 = rel > 0 ? 1 : 0; if (d < 330 && Math.abs(Math.abs(rel) - Math.PI / 2) < ARC * 0.8 && this.hush <= 0 && s.ready(q) >= Math.max(1, s.guns.filter(g => g.ok && g.s === q).length * 0.75)) { /* jamais à travers un ami */ for (const o of w.ships) if (o !== s && o !== T && o.side === s.side && !o.lost) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, al = (ox * dx + oz * dz) / d; if (al > -o.spec.L * 0.6 && al < d + 130 && Math.abs(ox * dz - oz * dx) / d < o.spec.L * 0.5 + s.spec.L * 0.4 + 6 + al * 0.03) { this.hush = 0.5; return; } } const m = T.masts.filter(m => m.top > 6); const p = this.aim === 'mât' && m.length ? { x: 0, y: pdeck(T.spec, 0) + 5, f: w.rng.pick(m).f } : this.aim === 'canons' ? { x: 0, y: T.spec.guns[0].y, f: w.rng.range(-0.3, 0.3) * T.spec.L } : { x: 0, y: w.rng.chance(0.3) ? 0.5 : T.spec.D * w.rng.range(0.45, 0.95), f: w.rng.range(-0.35, 0.35) * T.spec.L }; w.broadside(s, q, { ship: T, ...p }, this.aim === 'mât' ? 'ramé' : d < 90 && w.rng.chance(0.25) ? 'mitraille' : 'boulet', this.skill); }
   }
 }
@@ -140,14 +143,14 @@ interface Shot { g: Gun; s: PShip; t: number; aim: Aim; ammo: Ammo; err: number 
 export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
-  ships: PShip[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); private nb = 1;
+  ships: PShip[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); private nb = 1; private tick = 0;
   constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
-  add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? [...CORSAIRS, ...ROYALS].find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
+  add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? [...CORSAIRS, ...ROYALS, ...SMALL].find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
   emit(e: PEvent) { this.events.push(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; for (const s of this.ships) { if (s.ai && s.alive) s.ai.step(s, this, dt); s.step(dt, this); } this.collide(dt);
+    this.time += dt; this.tick++; /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); } this.collide(dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }
@@ -210,7 +213,7 @@ export class PWorld {
   // ------- Abordages et côte -------
   private collide(dt: number) {
     for (const [k, t] of this.bump) if (t < dt) this.bump.delete(k); else this.bump.set(k, t - dt);
-    for (let i = 0; i < this.ships.length; i++) for (let j = i + 1; j < this.ships.length; j++) { const a = this.ships[i], b = this.ships[j]; if (a.pos.y < -4 || b.pos.y < -4 || a.pos.distanceToSquared(b.pos) > ((a.spec.L + b.spec.L) * 0.55) ** 2) continue; let best = 0, nx = 0, nz = 0, fa = 0, fb = 0;
+    for (let i = 0; i < this.ships.length; i++) for (let j = i + 1; j < this.ships.length; j++) { const a = this.ships[i], b = this.ships[j]; if (a.pos.y < -4 || b.pos.y < -4 || a.pos.distanceToSquared(b.pos) > ((a.spec.L + b.spec.L) * 0.5 + 1) ** 2) continue; let best = 0, nx = 0, nz = 0, fa = 0, fb = 0;
       for (let p = -5; p <= 5; p++) for (let q = -5; q <= 5; q++) { const u = (p / 5) * a.spec.L * 0.47, v = (q / 5) * b.spec.L * 0.47, ra = Math.max(0.6, hullX(a.spec, u, 0.5)), rb = Math.max(0.6, hullX(b.spec, v, 0.5)), dx = b.pos.x + b.fx * v - a.pos.x - a.fx * u, dz = b.pos.z + b.fz * v - a.pos.z - a.fz * u, d = Math.hypot(dx, dz) || 0.01, o = ra + rb - d; if (o > best) { best = o; nx = dx / d; nz = dz / d; fa = u; fb = v; } }
       if (best <= 0) continue; const ma = a.vol, mb = b.vol, ka = mb / (ma + mb), kb = 1 - ka; a.pos.x -= nx * best * ka; a.pos.z -= nz * best * ka; b.pos.x += nx * best * kb; b.pos.z += nz * best * kb; const vr = (a.fx * a.u - b.fx * b.u) * nx + (a.fz * a.u - b.fz * b.u) * nz; const spin = (s: PShip, f: number, sx: number, sz: number, k: number) => { s.yaw += clamp(((s.fx * sz - s.fz * sx) * f * best * k) / s.spec.L, -0.15, 0.15) * 0.4; }; spin(a, fa, -nx, -nz, ka); spin(b, fb, nx, nz, kb);
       if (vr > 0) { a.u -= vr * (a.fx * nx + a.fz * nz) * ka * dt * 6; b.u += vr * (b.fx * nx + b.fz * nz) * kb * dt * 6; } const key = a.id + ':' + b.id; if (vr > 2.2 && !this.bump.has(key)) { this.bump.set(key, 4); const ram = (s: PShip, f: number, by: PShip, sx: number, sz: number, bf: number) => { const bow = bf > by.spec.L * 0.33; if (!bow || Math.abs(f) > s.spec.L * 0.44) return; const x = Math.sign(sx * -s.fz + sz * s.fx) || 1; s.hole(x * hullX(s.spec, f, -0.3), -0.3, f, 20 + vr * 2, this, true); s.sunkBy = by; this.note(s, 'éperonné, la coque est ouverte', 2); }; ram(b, fb, a, -nx, -nz, fa); ram(a, fa, b, nx, nz, fb); const p = new THREE.Vector3(a.pos.x + a.fx * fa, 1, a.pos.z + a.fz * fa); this.emit({ t: 'choc', p, k: vr }); this.emit({ t: 'bois', p, d: new THREE.Vector3(nx, 0.5, nz), k: 1.6, ship: b }); } }

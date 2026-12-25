@@ -32,4 +32,4 @@ export function hullX(s: PSpec, f: number, y: number) {
   else w *= t > 0.55 ? 1 + 0.12 * smooth(0.55, 1, t) * Math.min(1, y / 4) : 1 - 0.13 * Math.pow(y / (s.D + 3.5), 1.6);
   return (s.B / 2) * w;
 }
-export const gunF = (b: Battery, i: number) => b.f0 + ((b.f1 - b.f0) * i) / (b.n - 1);
+export const gunF = (b: Battery, i: number) => b.n > 1 ? b.f0 + ((b.f1 - b.f0) * i) / (b.n - 1) : (b.f0 + b.f1) / 2;
