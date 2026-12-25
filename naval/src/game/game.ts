@@ -6,7 +6,7 @@ import { GameAudio } from '../audio/audio';
 import { GameCam } from './camera';
 import { type Config, Session } from './session';
 import './campaign';
-import { type Profile, clearGame, loadGame, loadProfile, saveGame, saveProfile } from './profile';
+import { MEASURE_V, type Profile, clearGame, loadGame, loadProfile, saveGame, saveProfile } from './profile';
 import type { Ship, WeaponState } from '../sim/ship';
 import { U } from '../render/glsl';
 import { Site, type Track, World } from '../sim/world';
@@ -25,7 +25,7 @@ export class Game {
   /** Défense tenue par le joueur. */ defense = new Defense(this); /** Suivi de ses tirs lointains. */ shots = new Shots(this); /** ralenti d'action, en secondes réelles */ slowmo = 0; /** vrai si une carte ou une liste couvre l'écran */ uiOpen: (() => boolean) | null = null;
   profile: Profile = loadProfile(); engine!: Engine; audio: GameAudio; view!: WorldView; cam!: GameCam; session: Session | null = null; world!: World; speed = 1; paused = false; slot: Slot = 'canon'; lead: Lead | null = null; aimRange = 0; msg = { t: 0, text: '', bad: false }; combat = false; route: { x: number; z: number } | null = null; fps = 60; private slowT = 0; private fpsT = 0; private calm = 0; private load = 0; frameMs = 0; private wxT = 0; private last = 0; canvas: HTMLCanvasElement; onEnd: (() => void) | null = null; onFrame: ((dt: number) => void) | null = null; onRadio: ((w: string, t: string) => void) | null = null; onLog: ((l: { t: number; msg: string; lvl: number; ship: number }) => void) | null = null; private ended = false; private logI = 0; showSpec = 'destroyer'; private showT = 0; private shown = ''; simMs = 0; private vampT = -99; frozen = false; /** une mesure de fluidité occupe l'écran */ bench = false; private loading = false; private saveT = 0; lastErr = '';
   constructor() { this.canvas = document.getElementById('c') as HTMLCanvasElement; this.audio = new GameAudio(this.profile.settings); }
-  quality(): Quality { const q = this.profile.settings.quality; return q === 'auto' ? this.profile.settings.measured ?? (this.autoQ ??= autoQuality()) : q; } private autoQ?: Quality;
+  quality(): Quality { const q = this.profile.settings.quality; return q === 'auto' ? (this.profile.settings.measuredV === MEASURE_V && this.profile.settings.measured) || (this.autoQ ??= autoQuality()) : q; } private autoQ?: Quality;
   // ------- Moteur et mondes -------
   private makeEngine(sea: any) { if (this.engine) { this.view?.dispose(); this.engine.r.dispose(); this.engine.r.forceContextLoss(); const c = this.canvas.cloneNode(false) as HTMLCanvasElement; this.canvas.replaceWith(c); this.canvas = c; this.onCanvas?.(c); } this.engine = new Engine(this.canvas, this.quality(), sea, isMobile() && this.quality() === 'moyen' ? { ...PHONE, ...this.override } : this.override); if (isMobile() && this.profile.settings.quality === 'auto') this.engine.level = PHONE_LEVEL; this.setScale(); const old = this.cam; this.cam = new GameCam(this.engine); this.cam.onSteer = (x, y) => this.shots.steer(x, y); if (old) { this.cam.mode = old.mode; this.cam.yaw = old.yaw; this.cam.pitch = old.pitch; } } onCanvas: ((c: HTMLCanvasElement) => void) | null = null; override: any = {};
   private setScale() { const e = this.engine, S = this.profile.settings; e.scale = S.scale; e.post.sharp = S.sharp; if (S.quality !== 'auto') e.level = 0; e.resize(); }
@@ -37,7 +37,7 @@ export class Game {
   applySettings(rebuild = false) { saveProfile(this.profile); this.audio.s = this.profile.settings; this.audio.apply(); if (rebuild && this.engine) { const sea = this.session?.sea ?? this.showSea; this.makeEngine(sea); this.mount(this.world, this.session ? this.session.sky : this.showSky, sea); } else if (this.engine) this.setScale(); }
   /** Prête l'écran à la mesure de fluidité : `show` y monte une bataille à une qualité donnée, `restore` remet la partie ou la vitrine exactement où elle en était. */
   lend() { const S = this.profile.settings, q = S.quality, w = this.world, lv = this.engine.level, s0 = this.session, over = this.override, hush = this.audio.paused; this.bench = true; this.audio.paused = true; this.audio.apply(); let used = false;
-    return { show: (k: Quality, B: Session) => { used = true; S.quality = k; this.override = {}; this.makeEngine(B.sea); this.engine.level = 0; this.engine.resize(); this.mount(B.w, B.sky, B.sea); },
+    return { show: (k: Quality, B: Session) => { used = true; S.quality = k; this.override = {}; this.makeEngine(B.sea); this.engine.level = isMobile() && k === 'moyen' ? PHONE_LEVEL : 0; this.engine.resize(); this.mount(B.w, B.sky, B.sea); },
       restore: () => { S.quality = q; this.override = over; if (used) { const sea = s0?.sea ?? this.showSea; this.makeEngine(sea); this.engine.level = Math.min(lv, LADDER.length - 1); this.engine.resize(); this.mount(w, s0 ? s0.sky : this.showSky, sea); } this.audio.paused = hush; this.audio.apply(); this.last = performance.now(); this.bench = false; } }; }
   // ------- Vitrine des menus -------
   private showSea = { wind: 9, windDir: 0.6, swell: 1.1, swellDir: 1.1, swellLen: 150 }; private showSky = { cover: 0.5, storm: 0.1, vis: 36000, cirrus: 0.5 };
@@ -107,7 +107,7 @@ export class Game {
   private wait = 6; private upT = -99;
   private adapt(real: number) {
     const e = this.engine; this.fps += (1 / real - this.fps) * 0.06; this.fpsT += real; if (this.profile.settings.quality !== 'auto' || this.frozen || this.paused || this.fpsT < 1.5) return; const g = e.gpuN > 3 ? e.gpuMs : 0, ms = Math.max(this.frameMs, g); this.load += (ms - this.load) * Math.min(1, real * 1.6);
-    const next = LADDER[e.level + 1], blur = !!next && next.k < LADDER[e.level].k, floor = devicePixelRatio > 2.5 ? 1.6 : devicePixelRatio > 1.7 ? 1.15 : 0.65, can = !!next && (!blur || (g > e.cpuMs * 1.4 && e.density(e.level + 1) >= floor)); this.slowT = this.load > (blur ? 27 : isMobile() ? 16 : 19) ? this.slowT + real : 0; this.calm = this.load < 12 ? this.calm + real : 0;
+    const next = LADDER[e.level + 1], blur = !!next && next.k < LADDER[e.level].k, floor = devicePixelRatio > 2.5 ? 1.6 : devicePixelRatio > 1.7 ? 1.15 : 0.65, can = !!next && (!blur || (g > e.cpuMs * 1.4 && e.density(e.level + 1) >= floor)); this.slowT = this.load > (blur ? (isMobile() ? 19 : 27) : isMobile() ? 16 : 19) ? this.slowT + real : 0; this.calm = this.load < 12 ? this.calm + real : 0;
     if (this.slowT > 1.5 && can) { if (performance.now() / 1000 - this.upT < 15) this.wait = Math.min(120, this.wait * 2); /* remontée trop hâtive : patienter davantage */ this.step(1); } else if (this.calm > this.wait && e.level > 0) { this.upT = performance.now() / 1000; this.step(-1); }
   }
   private step(d: number) { const e = this.engine; e.level += d; e.resize(); e.gpuN = 0; this.slowT = this.calm = this.fpsT = 0; }

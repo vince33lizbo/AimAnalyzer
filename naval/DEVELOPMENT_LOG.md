@@ -17,3 +17,4 @@
 - Arme nucléaire : jauge de combat, choix de la cible, champignon, souffle, raz de marée, caméra de frappe et ralenti.
 - Arme nucléaire réunie ; bouton Contre-missile écarté du bouton Feu sur ordinateur et tablette.
 - Missiles du joueur : tir possible dès 600 m, soutes qui se regarnissent, raison d'un refus affichée sur Feu.
+- Réunis : guerre totale pirate, troisième gain de fluidité (mer moins découpée, bruit lu dans une texture). Corrigé : la liste « Changer de navire » choisissait seule au doigt.

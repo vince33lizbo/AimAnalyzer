@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Engine } from './engine';
 import { type FX, K } from './fx';
-import { GLSL_FOG, GLSL_NOISE, GLSL_PANO, U, pick } from './glsl';
+import { GLSL_FOG, GLSL_NOISE_T, GLSL_PANO, U, pick } from './glsl';
 import { missileGeo } from './parts';
 import { steelMaterial, steelUniforms } from './steel';
 import { NUKE, type NukeShot } from '../sim/nuke';
@@ -20,7 +20,7 @@ function cloudGeo(k: number) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g;
 }
 const VERT = /* glsl */`uniform float uB,uR,uH;uniform vec3 uG;uniform vec2 uDrift;out vec3 vW,vN,vQ;out float vH,vK,vV;
-${GLSL_NOISE}
+${GLSL_NOISE_T}
 float ab(float x){x=x*2.-1.;return sqrt(x*x+.012);}float puff(vec3 q){return ab(vn3(q))*.68+ab(vn3(q*2.2+5.))*.32;}
 vec3 shape(float th,float v,float k,out vec3 q,out float n,out vec3 d){float c=cos(th),s=sin(th);
  if(k<.5){float f=v*3.14159265,sf=sin(f),cf=cos(f),fl=smoothstep(.8,7.,uB);d=normalize(vec3(c*sf,cf*.8+.001,s*sf));q=vec3(c*sf,f*.75-uB*.055-uB*.25*exp(-uB*.2),s*sf)*3.1;n=puff(q);
@@ -31,7 +31,7 @@ void main(){vec3 q,d,q2,d2;float n,n2;vec3 p=shape(position.x,position.y,positio
  vec3 N=cross(b,a);float l=length(N);N=l>1e-3?N/l:d;if(dot(N,d)<0.)N=-N;float f=smoothstep(0.,.12,min(position.y,1.-position.y));if(position.z<.5)N=normalize(mix(d,N,f));
  p.xz+=uDrift*(p.y/1500.);vW=p+uG;vN=N;vQ=q;vH=n;vK=position.z;vV=position.y;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`;
 const FRAG = /* glsl */`precision highp float;in vec3 vW,vN,vQ;in float vH,vK,vV;layout(location=0) out vec4 o;uniform float uB,uR,uH,uX;
-${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}
+${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}
 vec3 bb(float t){return vec3(1.,.36*t+.02,.09*t*t)*t*t*9.;}
 void main(){vec3 E=cameraPosition-vW;float D=length(E);vec3 V=E/D;float fp=length(fwidth(vQ)),w1=smoothstep(.10,.03,fp),w2=smoothstep(.04,.012,fp),f1=mix(.5,vn3(vQ*5.+vH*2.),w1),f2=mix(.5,vn3(vQ*13.),w2),fine=f1*.65+f2*.35;
  // relief fin : la dérivée du bruit à l'écran incline la normale
@@ -48,7 +48,7 @@ void main(){vec3 E=cameraPosition-vW;float D=length(E);vec3 V=E/D;float fp=lengt
 export class NukeView {
   private g = new THREE.Group(); private cloud: THREE.Mesh; private dome: THREE.Mesh; private mis: THREE.Mesh; private light: THREE.PointLight | null = null; private seen = 0; private born = 0; private d = 0; private pos = new THREE.Vector3(); private u; private ud = { uA: { value: 0 } }; /** âge du nuage affiché, -1 si aucun */ t = -1;
   constructor(private e: Engine, private fx: FX, private w: World) {
-    this.u = { ...pick('uSunDir', 'uSunCol', 'uAmb', 'uPano', 'uFog', 'uUnder', 'uWater'), uB: { value: 0 }, uR: { value: 1 }, uH: { value: 1 }, /** atténuation de nuit, quand l'exposition est poussée */ uX: { value: 1 }, uG: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector2() } }; const blend = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+    this.u = { ...pick('uNoi', 'uSunDir', 'uSunCol', 'uAmb', 'uPano', 'uFog', 'uUnder', 'uWater'), uB: { value: 0 }, uR: { value: 1 }, uH: { value: 1 }, /** atténuation de nuit, quand l'exposition est poussée */ uX: { value: 1 }, uG: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector2() } }; const blend = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
     this.cloud = new THREE.Mesh(cloudGeo(clamp(e.q.lod, 0.7, 1.3)), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, ...blend, side: THREE.DoubleSide, uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG })); this.cloud.renderOrder = 18;
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 14, 0, TAU, 0, Math.PI / 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, ...blend, depthWrite: false, side: THREE.DoubleSide, uniforms: this.ud, vertexShader: `out vec3 vN,vW;void main(){vec4 p=modelMatrix*vec4(position,1.);vW=p.xyz;vN=normalize(position);gl_Position=projectionMatrix*viewMatrix*p;}`, fragmentShader: `precision highp float;in vec3 vN,vW;layout(location=0) out vec4 o;uniform float uA;void main(){float f=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)));o=vec4(vec3(7.,7.2,7.5)*uA*(pow(f,5.)*.55+.018),pow(f,5.)*uA*.2);}` })); this.dome.renderOrder = 21;
     this.mis = new THREE.Mesh(missileGeo('ssmh').all(), steelMaterial(steelUniforms(), {}, true)); this.mis.scale.setScalar(2.2); for (const m of [this.cloud, this.dome, this.mis]) { m.frustumCulled = false; m.visible = false; this.g.add(m); } e.scene.add(this.g);
