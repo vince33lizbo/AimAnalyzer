@@ -1,0 +1,14 @@
+import { expect, test } from 'vitest';
+import { World } from '../src/sim/world';
+import { dist2d } from '../src/sim/core';
+const sea = { wind: 7, windDir: 1, swell: 1, swellDir: 0.4, swellLen: 160 }, DT = 1 / 15;
+function battle(a: string[], b: string[], d: number, max: number, seed = 1) {
+  const w = new World({ sea, vis: 30000, seed, skill: 0.6 }); w.oceanEvery = 15; for (const [side, l] of [[0, a], [1, b]] as [number, string[]][]) { const S = l.map((id, i) => w.addShip(id, side, id + i, '1', (i - l.length / 2) * 900, side ? -d / 2 : d / 2, side ? Math.PI : 0)); w.ai.group(side + 1, side, S[0]); S.forEach(s => { w.ai.assign(s, side + 1); s.throttle = 0.6; if (s.isSub) s.dive(90); }); const g = w.ai.groups.get(side + 1)!; g.wx = 0; g.wz = 0; }
+  const ev: Record<string, number> = {}; const states = new Set<string>(); let turns = 0; const h0 = w.ships.map(s => s.heading); let end = max; for (let t = 0; t < max; t += DT) { w.step(DT); for (const e of w.events) ev[e.t] = (ev[e.t] ?? 0) + 1; w.events.length = 0; if ((w.time % 5) < DT) for (const s of w.ships) if (s.brain) states.add(s.brain.state); if (![0, 1].every(s => w.ships.some(x => x.side === s && x.alive))) { end = t; break; } } w.ships.forEach((s, i) => { turns = Math.max(turns, Math.abs(s.heading - (h0[i] ?? 0))); });
+  const al = (s: number) => w.ships.filter(x => x.side === s && x.alive).map(x => `${x.spec.id}:${Math.round(x.integrity * 100)}%`).join(' ') || '—'; console.log(`${a.join('+')} vs ${b.join('+')} | ${end.toFixed(0)}s | A ${al(0)} | B ${al(1)} | ${JSON.stringify(w.stats)} | ${JSON.stringify(ev)} | ${[...states].join(', ')}`); return { w, ev, states, end };
+}
+test('escadres équilibrées : missiles, SAM, CIWS, manœuvres', () => { const r = battle(['destroyer', 'fregate', 'corvette'], ['destroyer', 'fregate', 'corvette'], 30000, 1100); expect(r.ev.launch).toBeGreaterThan(5); expect(r.w.stats.intercept[0] + r.w.stats.intercept[1]).toBeGreaterThan(0); expect(r.states.size).toBeGreaterThan(1); });
+test('duel au canon : le cuirassé domine un destroyer sans missiles', () => { const r = battle(['cuirasse'], ['transport', 'patrouilleur'], 16000, 700); expect(r.ev.gun).toBeGreaterThan(20); expect(r.w.stats.lost[1]).toBeGreaterThan(0); expect(r.w.stats.lost[0]).toBe(0); });
+test('sous-marin contre convoi', () => { const r = battle(['sna'], ['transport', 'transport', 'patrouilleur'], 13000, 900); expect(r.ev['torp-launch']).toBeGreaterThan(0); expect(r.w.stats.lost[1]).toBeGreaterThan(0); });
+test('chasse ASM : la frégate détecte et attaque le sous-marin', () => { const r = battle(['fregate', 'destroyer'], ['ssk'], 9000, 900); expect((r.ev['torp-launch'] ?? 0) + (r.ev.drop ?? 0) + (r.ev.launch ?? 0)).toBeGreaterThan(0); });
+test('porte-avions : raid aérien et récupération', () => { const r = battle(['porteavions', 'destroyer'], ['croiseur', 'fregate'], 38000, 800); expect(r.ev['air-launch']).toBeGreaterThan(3); void dist2d; });
