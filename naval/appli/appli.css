@@ -5,3 +5,5 @@
 .appli-aide li{margin:0 0 10px}
 .appli-aide button,.appli-maj{min-height:44px;padding:10px 18px;border:1px solid #f0b44a;border-radius:10px;background:#1c2a30;color:#ffd58a;font-size:16px}
 .appli-maj{position:absolute;z-index:90;right:calc(16px + var(--sr,0px));bottom:calc(16px + var(--sb,0px))}
+.appli-tourne{position:absolute;z-index:95;padding:max(12px,var(--st,0px)) max(20px,var(--sr,0px)) max(12px,var(--sb,0px)) max(20px,var(--sl,0px))}
+.appli-tourne>div{max-width:560px}
