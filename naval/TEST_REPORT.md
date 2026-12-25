@@ -34,3 +34,9 @@ Mesuré sans carte graphique, écran d'iPhone 16 Pro à l'horizontale, chasseur 
 - Matériaux préparés pendant la partie au lieu du chargement : 9 à la première image et 2 en plein combat → 1 et 0.
 - Lumière du ciel : refaite d'un bloc toutes les 48 images, maintenant répartie sur trois images.
 - Jamais mesuré sur un vrai téléphone.
+
+## Première mesure sur un vrai iPhone 16 Pro (2026-12-25, Vincent)
+Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la carte graphique est la limite, en proportion du nombre de pixels. Réponse, à confirmer par une nouvelle mesure :
+- Mer : 395 000 → 105 000 triangles dans la scène du banc (facettes de moins d'un pixel au loin), écume et petites rides lues seulement là où elles se voient, brume calculée une fois au lieu de deux.
+- Coques, îles, arbres, équipages : bruit lu dans une texture au lieu d'être recalculé (`GLSL_NOISE_T`). Même style, mais les taches ne tombent plus aux mêmes endroits.
+- Banc : détail du temps de la carte par élément en Moyenne. `MEASURE_V` périme les anciennes mesures.

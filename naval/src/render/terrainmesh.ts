@@ -1,6 +1,6 @@
 // Îles, végétation et installations militaires.
 import * as THREE from 'three';
-import { GLSL_FOG, GLSL_NOISE, GLSL_PANO, U, pick } from './glsl';
+import { GLSL_FOG, GLSL_NOISE_T, GLSL_PANO, U, pick } from './glsl';
 import { GLSL_TEX } from './tex';
 import { Geo, MAT, colr, tint, type V3 } from './geo';
 import { steelMaterial, steelUniforms, type SteelU } from './steel';
@@ -9,9 +9,9 @@ import type { Site, World } from '../sim/world';
 import { Rng, TAU, sat } from '../sim/core';
 import { Forest } from './forest';
 function patch(m: THREE.MeshStandardMaterial, tree: boolean) {
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, pick('uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uTex'));
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nout vec3 vWp;out vec3 vWN;uniform float uTime;${tree ? 'out vec4 vT;' + GLSL_NOISE : ''}`).replace('#include <project_vertex>', `${tree ? 'vec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);float fo=step(color.r,color.g*.95);transformed+=normal*fo*(vn3(position*1.6+ip.xyz)-.42)*1.1;vT=vec4(position*2.6+ip.xyz*.3,fo);transformed.xz+=sin(uTime*1.3+ip.x*.1+ip.z*.07)*transformed.y*transformed.y*.0016;' : ''}\n#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;vWN=normal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec3 vWN;uniform float uTime,uClip,uWet;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nvec3 gB;float gR,gTr=0.;${tree ? 'in vec4 vT;' : ''}`)
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, pick('uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uTex'));
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nout vec3 vWp;out vec3 vWN;uniform float uTime;${tree ? 'out vec4 vT;' + GLSL_NOISE_T : ''}`).replace('#include <project_vertex>', `${tree ? 'vec4 ip=instanceMatrix*vec4(0.,0.,0.,1.);float fo=step(color.r,color.g*.95);transformed+=normal*fo*(vn3(position*1.6+ip.xyz)-.42)*1.1;vT=vec4(position*2.6+ip.xyz*.3,fo);transformed.xz+=sin(uTime*1.3+ip.x*.1+ip.z*.07)*transformed.y*transformed.y*.0016;' : ''}\n#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;vWN=normal;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec3 vWN;uniform float uTime,uClip,uWet;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nvec3 gB;float gR,gTr=0.;${tree ? 'in vec4 vT;' : ''}`)
       .replace('#include <color_fragment>', tree ? `#include <color_fragment>\nif(uClip>.5&&vWp.y<0.)discard;gB=vec3(0);gR=.85;
 // feuillage : bord déchiqueté et masses d'ombre, sans texture à découper
 if(vT.w>.5){float d=length(cameraPosition-vWp),lf=vn3(vT.xyz*2.6)*.6+vn3(vT.xyz*6.1)*.4;float rim=abs(dot(normalize(vNormal),normalize(vViewPosition)));if(d<1500.&&lf>.34+rim*1.5)discard;diffuseColor.rgb*=.45+1.15*lf;if(d<500.)gB=(vec3(lf,vn3(vT.xyz*4.+19.),fract(lf*7.3))-.5)*.9*(1.-d/500.);}else diffuseColor.rgb*=.75+.5*vn3(vWp*2.3);` : `#include <color_fragment>\nif(uClip>.5&&vWp.y<-.3)discard;

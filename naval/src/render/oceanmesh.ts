@@ -40,8 +40,8 @@ ${GLSL_PANO}${GLSL_FOG}${GLSL_NOISE}
 float shadow(vec3 p){if(uShOn<.5)return 1.;vec4 q=uShM*vec4(p,1.);vec3 s=q.xyz/q.w;if(any(lessThan(s,vec3(.002)))||any(greaterThan(s,vec3(.998))))return 1.;float a=0.;for(int i=0;i<4;i++){vec2 of=(vec2(i&1,i>>1)-.5)*.0022;a+=texture(uShT,vec3(s.xy+of,s.z-.0006));}return a*.25;}
 void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
  float at=vSh>=1e3?1.:pow(clamp(vSh/28.,0.,1.),.7);
- vec2 fw=vec2(max(length(dFdx(p)),length(dFdy(p))));vec3 lod=log2(max(fw.xxx*256./uCasL,vec3(1)));
- vec4 d0=texture(uDeriv[0],p/uCasL.x)*at,d1=texture(uDeriv[1],p/uCasL.y)*(at*.8+.2),d2=texture(uDeriv[2],p/uCasL.z);
+ vec2 gx=dFdx(p),gy=dFdy(p);vec2 fw=vec2(max(length(gx),length(gy)));vec3 lod=log2(max(fw.xxx*256./uCasL,vec3(1)));
+ vec4 d0=texture(uDeriv[0],p/uCasL.x)*at,d1=texture(uDeriv[1],p/uCasL.y)*(at*.8+.2),d2=lod.z<7.5?textureGrad(uDeriv[2],p/uCasL.z,gx/uCasL.z,gy/uCasL.z):vec4(0);
  // Rafales : modulation basse fréquence des capillaires (« risées »)
  float gust=texture(uFoam,(p-uWindV*uTime*.6)/2300.).g*.6+texture(uFoam,(p-uWindV*uTime*.45).yx/690.).g*.4;gust=smoothstep(.25,.72,gust);d2*=mix(.35,1.35,gust);d1*=mix(.8,1.12,gust);
  vec2 s=vec2(d0.x+d1.x+d2.x,d0.y+d1.y+d2.y)/max(vec2(1.+uChop*(d0.z+d1.z)*.8,1.+uChop*(d0.w+d1.w)*.8),vec2(.35));
@@ -65,17 +65,19 @@ void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
  vec3 body=uWater*(uAmb*1.25+uSunCol*(max(uSunDir.y,0.)*.24+.07*nl)*mix(.55,1.,sh))+uWater*tint*uSunCol*crest*(back*2.2+.07)*(1.-.6*max(uSunDir.y,0.))*pow(1.-max(N.y,0.)*.45,1.)*sh;
  float shallow=vSh<1e3?exp(-max(vSh,0.)*.13):0.;body=mix(body,vec3(.05,.21,.2)*(uAmb*1.2+uSunCol*max(uSunDir.y,0.)*.3),shallow*.75);
  // Écume
- vec2 fp=p-vec2(0.);float t1=texture(uFoam,fp/27.).r,t2=texture(uFoam,fp/9.3+.37).r,t3=texture(uFoam,fp/70.).g;float pat=mix(t1*.62+t2*.42,.52,smoothstep(300.,2600.,dist)*.6);
- {float wv=length(uWindV);vec2 wd=uWindV/max(wv,.1);vec2 q=vec2(dot(p,wd),dot(p,vec2(-wd.y,wd.x)));float st=texture(uFoam,q/vec2(310.,17.)+t3*.12).g*.6+texture(uFoam,q/vec2(120.,6.5)).g*.4;foam+=smoothstep(12.,26.,wv)*smoothstep(.5,.78,st)*.5*at;}
+ // sans écume possible à cet endroit, on s'épargne ses six lectures : c'est le cas de presque toute la mer
+ float cv=0.;float wv0=length(uWindV);if(foam+wf>.03||wv0>12.||vSh<9.){
+ float t1=textureGrad(uFoam,p/27.,gx/27.,gy/27.).r,t2=textureGrad(uFoam,p/9.3+.37,gx/9.3,gy/9.3).r,t3=textureGrad(uFoam,p/70.,gx/70.,gy/70.).g;float pat=mix(t1*.62+t2*.42,.52,smoothstep(300.,2600.,dist)*.6);
+ if(wv0>12.){float wv=length(uWindV);vec2 wd=uWindV/max(wv,.1);mat2 wm=mat2(wd.x,-wd.y,wd.y,wd.x);vec2 q=wm*p,qx=wm*gx,qy=wm*gy,ka=vec2(310.,17.),kb=vec2(120.,6.5);float st=textureGrad(uFoam,q/ka+t3*.12,qx/ka,qy/ka).g*.6+textureGrad(uFoam,q/kb,qx/kb,qy/kb).g*.4;foam+=smoothstep(12.,26.,wv)*smoothstep(.5,.78,st)*.5*at;}
  float shore=vSh<1e3?smoothstep(3.6,0.,vSh+sin(uTime*.55+t3*9.+p.x*.02)*1.1)*.9:0.;
- float fm=clamp(foam*mix(.75,1.2,t3),0.,1.);float cv=smoothstep(1.-fm,1.-fm+.42,pat+.06);float wk=clamp(wf*1.15,0.,1.4)+shore;cv=max(cv,smoothstep(1.02-wk,1.55-wk,pat+.3));cv*=clamp(fm*3.+wk*3.,0.,1.);
+ float fm=clamp(foam*mix(.75,1.2,t3),0.,1.);cv=smoothstep(1.-fm,1.-fm+.42,pat+.06);float wk=clamp(wf*1.15,0.,1.4)+shore;cv=max(cv,smoothstep(1.02-wk,1.55-wk,pat+.3));cv*=clamp(fm*3.+wk*3.,0.,1.);}
  vec3 foamC=vec3(.86,.9,.92)*(uAmb*1.05+uSunCol*(.31*max(dot(normalize(N+vec3(0,.6,0)),uSunDir),0.)+.05)*mix(.35,1.,sh));
  float aer=clamp(max(wf*.8,foam*.35),0.,.55);body=mix(body,vec3(.10,.30,.31)*(uAmb+uSunCol*max(uSunDir.y,0.)*.25),aer*.55); // bulles sous la surface
  vec3 col=mix(body,refl,F);float a=1.-(1.-F)*.82*mix(1.,0.,clamp(cv+aer,0.,1.))*(1.-smoothstep(90.,600.,dist));
  col=mix(body*(a>0.?(a-F)/max(1.-F,1e-3):0.)*(1.-F)+refl*F,foamC,cv)+spec*(1.-cv);a=mix(a,1.,cv);
  if(uNukeL.w>0.){vec3 Ln=uNukeL.xyz-vW;float ld=length(Ln);Ln/=ld;col+=vec3(1.,.5,.18)*uNukeL.w*(pow(max(dot(R,Ln),0.),14.)*(F*1.6+.05)+.03*max(dot(N,Ln),0.))/(1.+ld*ld*4e-8);}
  // Brouillard appliqué en prémultiplié
- vec3 fc=fogAt(vec3(0),vW,cameraPosition),f1=fogAt(vec3(1),vW,cameraPosition);float tr=clamp((f1-fc).g,0.,1.);o=vec4(col*tr+fc*mix(1.,1.,a),1.-(1.-a)*tr);}` });
+ vec4 vl=veil(vW,cameraPosition);vec3 fc=vl.rgb;float tr=vl.a;o=vec4(col*tr+fc*mix(1.,1.,a),1.-(1.-a)*tr);}` });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10;
   }
   /** Sélection du quadtree, triée du plus proche au plus lointain. */
@@ -117,6 +119,7 @@ void main(){float kind=vB.w;float h=0.,f=0.;
  vec2 g=vec2(dFdx(h),-dFdy(h))/uTx;float m=1.;o=vec4(f,h,clamp(g,vec2(-.6),vec2(.6))*m);}` });
     const m = new THREE.Mesh(this.geo, this.mat); m.frustumCulled = false; this.scene.add(m); this.cam.up.set(0, 0, -1);
   }
+  private beat = 0; private far = 0;
   begin() { this.n = 0; }
   private v(x: number, z: number, a: number[], b: number[]) { const n = this.n; if (n >= this.MAX) return; this.pos[n * 3] = x; this.pos[n * 3 + 2] = z; for (let i = 0; i < 4; i++) { this.a[n * 4 + i] = a[i]; this.b[n * 4 + i] = b[i]; } this.n++; }
   quad(p: [number, number, number[], number[]][]) { for (const i of [0, 1, 2, 0, 2, 3]) this.v(...p[i]); }
@@ -133,7 +136,7 @@ void main(){float kind=vB.w;float h=0.,f=0.;
   render(r: THREE.WebGLRenderer, cx: number, cz: number, near: number, far: number, ocean: THREE.ShaderMaterial) {
     this.geo.setDrawRange(0, this.n); for (const k of ['position', 'aA', 'aB']) { const at = this.geo.getAttribute(k) as THREE.BufferAttribute; at.clearUpdateRanges(); at.addUpdateRange(0, this.n * at.itemSize); at.needsUpdate = true; }
     const old = r.getRenderTarget(), cc = new THREE.Color(); r.getClearColor(cc); const ca = r.getClearAlpha(); r.setClearColor(0, 0);
-    [near, far].forEach((s, i) => { const rt = this.rt[i], tx = s / rt.width, x = Math.round(cx / tx / 8) * tx * 8, z = Math.round(cz / tx / 8) * tx * 8, c = this.cam; c.left = -s / 2; c.right = s / 2; c.top = s / 2; c.bottom = -s / 2; c.near = -10; c.far = 10; c.position.set(x, 1, z); c.lookAt(x, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.beat = (this.beat + 1) % 3; const fresh = far !== this.far; this.far = far; [near, far].forEach((s, i) => { /* carte lointaine : une image sur trois suffit, les sillages y tiennent en quelques points */ if (i && this.beat && !fresh) return; const rt = this.rt[i], tx = s / rt.width, x = Math.round(cx / tx / 8) * tx * 8, z = Math.round(cz / tx / 8) * tx * 8, c = this.cam; c.left = -s / 2; c.right = s / 2; c.top = s / 2; c.bottom = -s / 2; c.near = -10; c.far = 10; c.position.set(x, 1, z); c.lookAt(x, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld();
       this.mat.uniforms.uTx.value = tx; r.setRenderTarget(rt); r.clear(); r.render(this.scene, c); const u = ocean.uniforms; u[i ? 'uW1' : 'uW0'].value = rt.texture; u[i ? 'uR1' : 'uR0'].value.set(x, z, s, 0); });
     r.setClearColor(cc, ca); r.setRenderTarget(old);
   }

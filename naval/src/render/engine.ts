@@ -10,16 +10,17 @@ import { clamp, damp, lerp, smooth } from '../sim/core';
 import { DETAIL } from './shipmodel';
 
 export type Quality = 'bas' | 'moyen' | 'haut' | 'ultra';
-/** mp : mégapixels calculés visés ; dpr : densité imposée (essais). */
+/** seg, leaf : facettes par côté d'un carreau de mer et taille du plus petit carreau. Des facettes de moins d'un pixel de haut au loin coûtent plusieurs fois le prix normal à une carte de téléphone, qui calcule toujours par blocs de quatre pixels.
+ * mp : mégapixels calculés visés ; dpr : densité imposée (essais). */
 export interface QSet { mp: number; dpr?: number; seg: number; leaf: number; msaa: number; panoW: number; panoH: number; steps: number; tiles: number; shadow: number; refl: number; wake: number; ssao: boolean; parts: number; lod: number; aniso: number }
 export const QUALITY: Record<Quality, QSet> = {
-  bas: { mp: 0.9, seg: 32, leaf: 64, msaa: 0, panoW: 1024, panoH: 256, steps: 28, tiles: 48, shadow: 1024, refl: 0, wake: 512, ssao: false, parts: 2500, lod: 0.5, aniso: 2 },
-  moyen: { mp: 1.5, seg: 32, leaf: 32, msaa: 2, panoW: 1536, panoH: 384, steps: 40, tiles: 48, shadow: 2048, refl: 0.35, wake: 1024, ssao: true, parts: 5000, lod: 0.8, aniso: 4 },
-  haut: { mp: 3.4, seg: 40, leaf: 32, msaa: 4, panoW: 2048, panoH: 512, steps: 56, tiles: 64, shadow: 3072, refl: 0.5, wake: 1024, ssao: true, parts: 8000, lod: 1.2, aniso: 8 },
+  bas: { mp: 0.9, seg: 16, leaf: 32, msaa: 0, panoW: 1024, panoH: 256, steps: 28, tiles: 48, shadow: 1024, refl: 0, wake: 512, ssao: false, parts: 2500, lod: 0.5, aniso: 2 },
+  moyen: { mp: 1.5, seg: 16, leaf: 16, msaa: 2, panoW: 1536, panoH: 384, steps: 40, tiles: 48, shadow: 2048, refl: 0.35, wake: 1024, ssao: true, parts: 5000, lod: 0.8, aniso: 4 },
+  haut: { mp: 3.4, seg: 28, leaf: 16, msaa: 4, panoW: 2048, panoH: 512, steps: 56, tiles: 64, shadow: 3072, refl: 0.5, wake: 1024, ssao: true, parts: 8000, lod: 1.2, aniso: 8 },
   ultra: { mp: 8.3, seg: 64, leaf: 32, msaa: 4, panoW: 3072, panoH: 768, steps: 72, tiles: 80, shadow: 4096, refl: 0.75, wake: 2048, ssao: true, parts: 14000, lod: 2, aniso: 16 },
 };
 /** Téléphone : même définition que « moyen » (l'image doit rester nette), en allégeant ce qu'un petit écran ne montre pas : grain des ombres et du reflet, nombre de particules, finesse du calcul des nuages. */
-export const PHONE: Partial<QSet> = { shadow: 1536, refl: 0.3, parts: 3000, steps: 32, tiles: 64, lod: 0.65 };
+export const PHONE: Partial<QSet> = { aniso: 2, shadow: 1536, refl: 0.3, parts: 3000, steps: 32, tiles: 64, lod: 0.65 };
 /** Palier de départ sur téléphone : le jeu part léger et remonte s'il reste de la marge, plutôt que de saccader avant de s'alléger. */
 export const PHONE_LEVEL = 2;
 /** Paliers d'allègement. D'abord ce qui ne se voit presque pas (reflets plus grossiers, détails lointains, occlusion), la définition seulement ensuite, et jamais jusqu'au flou.
