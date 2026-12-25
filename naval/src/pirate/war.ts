@@ -6,7 +6,7 @@ import { view } from '../ui/view';
 import { AI, type PShip } from './sim';
 import type { PSpec } from './specs';
 /** Bateaux en ligne par camp, grands et petits mêlés, sur téléphone et sur ordinateur ; les autres attendent en réserve. */
-export const LINE = 16, LINE_PC = 24;
+export const LINE = 24, LINE_PC = 24;
 export type Order = 'attaque' | 'suivre' | 'cible';
 export const ORDERS: Record<Order, { name: string; say: string }> = { attaque: { name: 'À l’attaque', say: 'Chaque navire choisit son adversaire' }, suivre: { name: 'Suivez-moi', say: 'La flotte se range derrière vous' }, cible: { name: 'Tous sur ma cible', say: 'Toute la flotte vise le navire que vous regardez' } };
 export class Armada {
