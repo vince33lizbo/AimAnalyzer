@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 147 tests automatiques sur 147 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 150 tests automatiques sur 150 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -12,6 +12,7 @@
 - Après réunion du deuxième gain de fluidité et des flottes rapprochées : 4 guerres simulées terminées (12 à 19 min, 2 gagnées, 2 perdues). Au format iPhone, flottes, avion et hélicoptère affichés sans erreur ; ennemi le plus proche à 4,4 km après 30 s, encore petit à l'image depuis la caméra de départ.
 - Après réunion des missiles et du mode pirate, au format iPhone : alerte, contre-missile tiré, lunette ; menu et combat pirate, pause, sortie puis escarmouche. Aucune erreur (l'avertissement KHR_parallel_shader_compile vient du rendu logiciel). 4 guerres simulées : toutes finies.
 - Après réunion de l'arme nucléaire : désignation, frappe et nuage au format iPhone ; boutons Contre-missile et Feu sans recouvrement en iPhone paysage, 1100x800 et 1600x900. Aucune erreur.
+- Tir d'un missile antinavire au doigt (choix de l'arme, puis Feu) au format iPhone : le missile part, une cible est désignée d'office.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 

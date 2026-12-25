@@ -16,3 +16,4 @@
 - Réunis : missiles lisibles, contre-missile déclenché par le joueur, silhouettes et lunette ; mode pirate avec destruction localisée.
 - Arme nucléaire : jauge de combat, choix de la cible, champignon, souffle, raz de marée, caméra de frappe et ralenti.
 - Arme nucléaire réunie ; bouton Contre-missile écarté du bouton Feu sur ordinateur et tablette.
+- Missiles du joueur : tir possible dès 600 m, soutes qui se regarnissent, raison d'un refus affichée sur Feu.
