@@ -25,6 +25,7 @@ Mesures en flottes entières, haute mer, tirages 1 à 6 : un même tirage rejoue
 | Commandant | 5 sur 6 | 11 à 21 min |
 | Amiral | 3 sur 6 | 13 à 18 min |
 
+Ces chiffres datent d'avant la réunion avec la fluidité. Contrôle après : Officier 2 sur 4, Commandant 3 sur 4, 12 à 19 min, toutes finies.
 Cinq cartes côtières en Officier : 9 victoires sur 10. Aucune bataille inachevée.
 Premier ennemi à moins de 4 km : 40 à 60 s, au lieu de 340 à 360 s (jamais dans un essai sur quatre).
 
