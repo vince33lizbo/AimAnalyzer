@@ -4,7 +4,7 @@ import { Engine, LADDER, PHONE, PHONE_LEVEL, type Quality } from '../render/engi
 import { WorldView } from '../render/worldview';
 import { GameAudio } from '../audio/audio';
 import { GameCam } from './camera';
-import { type Config, Session } from './session';
+import { type Config, type Mode, SHOWN, Session } from './session';
 import './campaign';
 import { MEASURE_V, type Profile, clearGame, loadGame, loadProfile, saveGame, saveProfile } from './profile';
 import type { Ship, WeaponState } from '../sim/ship';
@@ -48,7 +48,8 @@ export class Game {
   frameShift = 0;
   // ------- Partie -------
   async start(c: Config, saved?: any, progress?: (p: number, t: string) => void) { const tick = () => new Promise(r => setTimeout(r, 30)); progress?.(0.2, 'Relevé hydrographique'); await tick(); const S = new Session(c, this.profile, saved); progress?.(0.5, 'Armement de la flotte'); await tick(); if (!this.engine) this.makeEngine(S.sea); this.session = S; this.shown = ''; this.route = null; this.speed = 1; this.paused = false; this.ended = false; this.logI = S.w.logs.length; this.combat = false; this.vampT = -99; this.lead = null; this.slot = this.slots()[0] ?? 'canon'; this.audio.hush(); this.pilot.reset(); this.defense.reset(); this.shots.reset(); this.slowmo = 0; this.cam.proj = null; S.onRadio = (a, b) => { this.onRadio?.(a, b); this.audio.say(a, b); }; const p = S.player; this.cam.mode = 'poursuite'; this.cam.yaw = p.heading + Math.PI + 0.55; this.cam.pitch = 0.16; this.cam.dist = 1.05; this.cam.sat.follow = true; if (p.submerged) this.cam.pitch = 0.1; this.frameShift = 0; this.mount(S.w, S.sky, S.sea); progress?.(0.85, 'Mise en pression'); await tick(); this.loading = true; try { await this.engine.prepare(this.view.samples()); } finally { this.loading = false; this.last = performance.now(); } progress?.(1, 'Paré à appareiller'); await tick(); if (!saved) clearGame(); if (c.wing && !saved) { const o = this.pilot.offers().find(o => o.type === c.wing); if (o) this.pilot.fly(o); } }
-  canResume() { return loadGame()?.v === 1; }
+  /** Mode de la partie sauvegardée, si elle est d'un mode encore proposé. */
+  saved(): Mode | null { const s = loadGame(); return s?.v === 1 && SHOWN.includes(s.c?.mode) ? s.c.mode : null; }
   save(quiet = false): boolean { const S = this.session; if (!S || S.result) { if (!quiet) this.say('Rien à sauvegarder', true); return false; } saveGame({ ...S.serialize(), route: this.route }); if (!quiet) this.say('Partie sauvegardée'); return true; }
   async resume(progress?: (p: number, t: string) => void) { const g = loadGame(); if (!g) return; await this.start(g.c, g, progress); this.route = g.route ?? null; }
   award() { const S = this.session!; if (!S.result) return null; const r = S.summary(), P = this.profile; P.points += r.pts; P.total += r.pts; P.stats.battles++; if (S.result.win) P.stats.wins++; P.stats.sunk += r.sunk; P.stats.tonnage += r.tonnage; P.stats.time += r.time; if (S.c.mode === 'survie') P.stats.survie = Math.max(P.stats.survie, S.wave - 1); if (S.mission && S.result.win) { const o = P.done[S.mission.id]; P.done[S.mission.id] = { stars: Math.max(o?.stars ?? 0, r.stars), best: Math.min(o?.best ?? 1e9, Math.round(r.time)) }; } saveProfile(P); clearGame(); return r; }
