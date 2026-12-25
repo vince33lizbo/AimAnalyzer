@@ -1,10 +1,11 @@
 // Profil du joueur, progression, réglages et sauvegardes (stockage local, tolérant aux navigateurs qui le bloquent).
 import type { Quality } from '../render/engine';
 import type { Orient } from '../ui/view';
+import type { Purse } from '../pirate/butin';
 /** À augmenter quand le coût du rendu change nettement. */
 export const MEASURE_V = 2;
 export interface Settings { quality: Quality | 'auto'; /** meilleure qualité trouvée par la mesure de fluidité : point de départ du réglage automatique */ measured?: Quality; /** version du moteur mesurée : une mesure faite avant un allègement ne vaut plus rien */ measuredV?: number; scale: number; sharp: number; orient: Orient; volMaster: number; volFx: number; volAmb: number; volVoice: number; voice: boolean; invertY: boolean; sens: number; shake: boolean; /** suivre le missile du joueur dans ses dernières secondes */ impactCam: boolean; subtitles: boolean; markers: boolean; showFps: boolean; /** pilotage : 'avion' = tirer vers soi fait monter ; 'direct' = vers le haut fait monter */ stick: 'avion' | 'direct'; /** affichage : l'essentiel, ou tous les instruments */ hud: 'simple' | 'complet'; /** pilotage nerveux avec figures, ou modèle de vol réaliste */ fly: 'arcade' | 'realiste'; flyAssist: boolean; keys: Record<string, string> }
-export interface Profile { v: 1; name: string; points: number; total: number; ships: string[]; up: Record<UpId, number>; done: Record<string, { stars: number; best: number }>; stats: { battles: number; wins: number; sunk: number; tonnage: number; time: number; survie: number }; /** vols effectués (les premiers affichent un rappel des commandes) */ fly?: number; settings: Settings }
+export interface Profile { v: 1; name: string; points: number; total: number; ships: string[]; up: Record<UpId, number>; done: Record<string, { stars: number; best: number }>; stats: { battles: number; wins: number; sunk: number; tonnage: number; time: number; survie: number }; /** vols effectués (les premiers affichent un rappel des commandes) */ fly?: number; /** or et améliorations du mode pirate */ butin?: Purse; settings: Settings }
 export type UpId = 'tir' | 'securite' | 'soutes' | 'leurres' | 'detection';
 export const UPGRADES: Record<UpId, { name: string; desc: string; cost: number; max: number }> = {
   tir: { name: 'Conduite de tir', desc: 'Dispersion de l’artillerie réduite de 7 % par niveau.', cost: 400, max: 5 }, securite: { name: 'École de sécurité', desc: 'Équipes d’incendie et de voies d’eau 12 % plus rapides par niveau.', cost: 400, max: 5 },

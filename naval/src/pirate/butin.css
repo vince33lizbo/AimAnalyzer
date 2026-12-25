@@ -1,0 +1,9 @@
+/* ---- Butin et améliorations ---- */
+.butin{--or:#f0c469}.butin small{display:block;font-size:13px;line-height:1.4;opacity:.8}
+.butin .caisse{display:flex;justify-content:space-between;align-items:baseline}.butin .caisse b{color:var(--or);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.butin .up{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid rgba(240,196,105,.22)}.butin .up>div{min-width:0}.butin .up b{font-weight:600;font-size:16px;margin-right:10px}
+.butin .up button,#pir .butin .up button{flex:none;min-width:92px;min-height:44px;padding:6px 12px;font-variant-numeric:tabular-nums}.butin .up button.ok,#pir .butin .up button.ok{background:var(--or);border-color:var(--or);color:#1a1006;font-weight:600}.butin .up button:disabled{opacity:.5}.butin .up em{flex:none;font-style:normal;color:var(--or);font-size:13px}
+.butin .pips{display:inline-flex;gap:3px;vertical-align:middle}.butin .pips i{width:13px;height:6px;border:1px solid rgba(240,196,105,.6)}.butin .pips i.on{background:var(--or)}
+.butin .gain{font-size:15px;margin-bottom:8px}.butin .gain>div{display:flex;justify-content:space-between;padding:2px 0;font-variant-numeric:tabular-nums}.butin .gain b{color:var(--or);font-weight:600}.butin .gain .tot{border-top:1px solid rgba(240,196,105,.35);margin-top:4px;padding-top:5px}.butin>button{width:100%}
+#pir .log .or{border-color:var(--or);color:var(--or);font-weight:600}
+@container (max-height:480px){#pir .pan .butin .gain{font-size:13px}#pir .pan:has(.butin){padding:10px 18px;gap:6px}#pir .pan:has(.butin) p{font-size:13px}}
