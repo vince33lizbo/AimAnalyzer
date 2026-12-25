@@ -19,6 +19,7 @@
 - Grande bataille pirate réunie (ordinateur, voiles à motifs, mêlée allégée, vue dégagée, collisions, harpons, abordage) : 166 essais sur 166. Au format iPhone, Moyenne, au départ, 48 navires : 632 → 212 ordres de dessin et 0,91 → 0,77 million de triangles ; visée de côté sans voile devant.
 - Même bataille sur ordinateur : souris capturée, et repli quand la page l'interdit ; harpon lancé puis coupé, quitter et reprendre la barre, saut à bord, pont vidé, reddition. La fin de la prise (changement de camp) n'est couverte que par les essais automatiques. Aucune erreur.
 - Style peint et marins fauchés réunis : 171 essais sur 171. Format iPhone, Moyenne, départ de la guerre totale : environ 220 ordres de dessin et 0,77 million de triangles. En 70 s de bataille simulée, 128 marins touchés par des tirs ; ils tombent à leur poste, vus au format iPhone. Vue à la roue et abordage sur ordinateur, flotte, avion et nuage du mode moderne : aucune erreur.
+- Mesure de fluidité pirate réunie : 171 essais sur 171. Mesure lancée au doigt depuis le menu pirate et depuis la pause (format iPhone), puis sur ordinateur : résultat affiché, partie en pause retrouvée intacte. Aucune erreur. Les chiffres obtenus ici, sans carte graphique, ne valent rien.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
@@ -54,3 +55,10 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - `src/pirate/crowd.ts` : les voiliers éloignés d'un même modèle partagent deux ordres de dessin. Mâts brisés, voiles perdues, trous, feu et pavillon amené restent visibles. Le reflet utilise toujours cette version. `PView.reach` règle la distance et le nombre de maquettes complètes (téléphone : 125 m et 5 ; ordinateur : 240 m et 16).
 - Images comparées à 110 m et en mêlée : mêmes couleurs, mêmes silhouettes. Les trous lointains sont peints et non percés.
 - 153 essais réussis, construction correcte. Rien n'a été mesuré sur un vrai téléphone.
+
+## Mesure de fluidité dans le mode pirate (2026-12-25)
+
+- « Mesurer la fluidité » est au menu pirate, dans la pause d'un combat pirate et dans les réglages (deux boutons : mode pirate, mode moderne). La scène pirate est la grande guerre totale, 24 navires par camp, après 40 s de combat (`src/pirate/bout.ts`). Le texte copié nomme le mode, la bataille et le nombre de navires, et donne le temps de la carte graphique sans le style peint.
+- Essayé dans un navigateur sans carte graphique, formats iPhone et PC : la bataille en pause est retrouvée à la même seconde avec les mêmes navires, puis reprend. Le style peint est coupé en revenant au mode moderne. Les images par seconde relevées ainsi ne valent rien pour un vrai appareil.
+- Bordée de 18 canons du joueur, format iPhone : la fumée recouvrait jusqu'à 8,2 fois l'écran, 2,9 fois maintenant (moins de bouffées par canon, bouffées collées à l'œil effacées). Sur téléphone seulement.
+- Mâts tombés à l'eau : plus de reflet, et dessinés moins loin. Mêlée de 48 navires avec le style peint, format iPhone en Moyenne : 396 ordres de dessin avant, 176 après ; 0,83 million de triangles avant, 0,77 après.
