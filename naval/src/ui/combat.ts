@@ -97,7 +97,7 @@ export class CombatHud {
       this.threats(c, W, H, T, now);
     }
     for (const m of S.marks) { const q = this.pt(m.pos, W, H); if (!q) continue; const r = (m.big ? 13 : 8) * (1.4 - m.t * 0.6); c.strokeStyle = `rgba(255,255,255,${sat(m.t * 2.5)})`; c.lineWidth = m.big ? 3 : 2; c.beginPath(); for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { c.moveTo(q.x + i * r * 0.45, q.y + j * r * 0.45); c.lineTo(q.x + i * r, q.y + j * r); } c.stroke(); }
-    let y = H * (sm ? 0.43 : 0.36); for (const n of [...D.notices].sort((a, b) => +b.big - +a.big)) { const z = n.big ? (sm ? 25 : 32) * (1 + 0.35 * sat((n.t - 1.75) / 0.15)) : 14; c.globalAlpha = sat(n.t * 2.5); T(n.text, W * (sm && !S.watching ? 0.42 : 0.5), y, n.tone === 'bon' ? GREENC : n.tone === 'mal' ? RED : COL.txt, 'center', z); y += z * 1.05; } c.restore();
+    let y = H * (S.watching ? 0.24 : 0.38); for (const n of D.notices.filter(n => n.big || !S.watching).sort((a, b) => +b.big - +a.big)) { /* sous l’horizon : silhouettes, réticule et flèches restent lisibles */ const z = n.big ? (sm ? 25 : 32) * (1 + 0.35 * sat((n.t - 1.75) / 0.15)) : 14; c.globalAlpha = sat(n.t * 2.5); T(n.text, W * (sm && !S.watching ? 0.42 : 0.5), y, n.tone === 'bon' ? GREENC : n.tone === 'mal' ? RED : COL.txt, 'center', z); y += z * 1.05; } c.restore();
   }
 
   private threats(c: CanvasRenderingContext2D, W: number, H: number, T: Text, now: number) {
