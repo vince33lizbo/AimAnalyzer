@@ -30,6 +30,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 **Mode pirate** (branche `naval/pirate`, tout dans `src/pirate/`)
 - `sim.ts` : monde à part (`PWorld`, pas fixe de 1/60 s) ; `World` ne sert que de décor, sans navire. `specs.ts` : cotre, brick, frégate, galion. `game.ts` : combats, caméra, visée. `wood.ts` et `model.ts` : bois, voiles, mâts coupés à la hauteur touchée. `view.ts` : fumées, éclats, sillages.
 - Destruction : un boulet suit sa course à travers le bateau et n'abîme que ce qu'il touche. Mât brisé à la hauteur du coup ; trou qui n'embarque de l'eau que s'il passe sous la surface ; 6 tranches × 2 bords qui se remplissent, d'où la gîte ; canon, gouvernail, soute aux poudres. Cette destruction ne concerne pas les navires modernes : à demander à Vincent avant de l'étendre.
+- Guerre totale pirate : `war.ts` (`Armada`). 8 navires par camp, `LINE` = 6 en ligne au plus, le reste monte en réserve ; ordres (attaque, suivre, cible), relève à la perte du navire. Difficulté de ce mode : `g0` en bas du fichier.
+- Vrais navires : `fleet.ts`. Noms, tailles et nombre de canons repris de Wikipédia et de Johnson (1724) ; calibres des pirates, mâtures et tailles du Ranger, du Royal Fortune, du Fancy, du William, du Revenge et des sloops de Rhett sont estimés. Maquettes et pavillons dessinés par le code, aucun modèle récupéré. Les quatre bateaux génériques de `specs.ts` ne servent plus qu'aux tests.
+- Au-delà de 280 m, coque et mâts passent à une version légère (`build(…, true)`).
 - Difficulté : `SKILL`, `LAG`, `GUARD` (`game.ts`) ; voies d'eau : `LEAK` (`sim.ts`). Tests : `tests/pirate.test.ts`.
 - Pas encore fait : abordage, sauvegarde, commandes pirate modifiables dans les réglages.
 
