@@ -34,4 +34,4 @@
 #pir .pcflotte .deux>div{grid-template-columns:minmax(156px,1fr) 72px}
 /* Harpon : au-dessus des canons, montré seulement quand il peut servir */
 #pir.pc>.harpon{zoom:var(--z);left:50%;right:auto;bottom:92px;transform:translateX(-50%);width:auto;min-width:120px;height:52px;padding:4px 36px 4px 14px}#pir.pc>.harpon em{max-width:160px}#pir.pc>.harpon[data-k]{position:absolute}#pir.pc>.harpon[data-k]::after{right:8px;bottom:50%;transform:translateY(50%)}
-#pir.pc>.harpon:not(.on),#pir.apied>.harpon{display:none}
+#pir.pc>.harpon:not(.on){display:none}#pir.apied.pc>.harpon{bottom:124px}

@@ -21,6 +21,8 @@ export class PView {
     const g = new Geo(); g.sphere(0, 0, 0, 1, W.iron, 10); this.balls = new THREE.InstancedMesh(g.all(), woodMaterial(undefined, true), MAXB); const c = new Geo(); c.obox([0, 0, 0], [0.09, 0, 0.02], [0, 0.03, 0], [0.03, 0, 0.5], { ...W.oak, c: [0.36, 0.22, 0.11], k: 1 }); this.chips = new THREE.InstancedMesh(c.all(), woodMaterial(undefined, true), MAXC); for (const m of [this.balls, this.chips]) { m.frustumCulled = false; m.count = 0; v.root.add(m); } this.crowd = new Crowd(v.root); this.ropes = new RopeView(v.root, w); this.eye.copy(v.e.cam.position); v.e.shadowInView = true; for (const s of w.ships) this.add(s);
   }
   /** Une maquette détaillée n'est construite que pour le premier navire de chaque modèle, puis pour ceux qu'on voit de près. */
+  /** Navire passé dans l'autre camp : maquette refaite à ses nouvelles couleurs, et groupe lointain ouvert s'il manque. */
+  turned(s: PShip) { this.models.get(s.id)?.dispose(); this.models.delete(s.id); if (!this.crowd.has(s)) this.crowd.open(s, this.model(s)); }
   add(s: PShip) { this.trails.set(s.id, []); if (!this.crowd.has(s)) this.crowd.open(s, this.model(s)); }
   private model(s: PShip) { let m = this.models.get(s.id); if (!m) { m = new PModel(s); m.root.visible = false; this.models.set(s.id, m); this.v.root.add(m.root); } return m; }
   /** Distance ressentie : à la longue-vue, tout se rapproche. */

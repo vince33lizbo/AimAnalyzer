@@ -20,3 +20,4 @@
 - Réunis : guerre totale pirate, troisième gain de fluidité (mer moins découpée, bruit lu dans une texture). Corrigé : la liste « Changer de navire » choisissait seule au doigt.
 - Bateaux pirates environ trois fois plus résistants, naufrage progressif.
 - Guerre totale pirate : grands navires et nuée de petits bateaux mêlés, autres combats rangés sous « Petits combats ».
+- Réunis dans la guerre totale pirate : commandes sur ordinateur, voiles à motifs, mêlée allégée, vue dégagée pour viser, collisions, harpons, pirates à pied et abordage (ordinateur). Bouton Harpon déplacé au-dessus des canons sur ordinateur. Appli installable ajoutée (`appli/`).

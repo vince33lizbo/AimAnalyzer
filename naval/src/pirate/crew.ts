@@ -98,6 +98,8 @@ export class Crews {
   moored(s: PShip) { return this.moors.some(m => m.a === s || m.b === s); }
   linked(a: PShip, b: PShip) { return this.moors.some(m => (m.a === a && m.b === b) || (m.a === b && m.b === a)); }
   moor(a: PShip, b: PShip) { if (a === b || this.linked(a, b)) return; this.moors.push({ a, b, t: 0, idle: 0, gap: between(a, b).gap }); this.events.push({ t: 'grappin', a, b }); }
+  /** Largue les amarres de `s` là où personne n'est passé d'un bord à l'autre. Rend le nombre de navires encore tenus. */
+  loose(s: PShip) { const away = (a: PShip, b: PShip) => this.men.some(m => !m.down && !m.yield && ((m.home === a && (m.leap?.to ?? m.ship) === b) || (m.home === b && (m.leap?.to ?? m.ship) === a))); this.moors = this.moors.filter(m => (m.a !== s && m.b !== s) || away(m.a, m.b)); return this.moors.filter(m => m.a === s || m.b === s).length; }
   free(s: PShip) { this.moors = this.moors.filter(m => m.a !== s && m.b !== s); }
   /** Navires où l'on peut sauter depuis la position d'un homme. */
   reachable(m: Man, max = FOOT.leap) { const p = this.at(m), L: { s: PShip; d: number }[] = []; for (const s of this.w.ships) if (s !== m.ship && !s.lost && s.pos.distanceTo(p) < s.spec.L * 0.6 + max + 5) { const d = landing(s, p).d - 0.5; if (d < max) L.push({ s, d }); } return L.sort((a, b) => a.d - b.d); }

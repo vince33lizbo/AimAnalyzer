@@ -54,7 +54,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - `Pirate.foot` est nul sur téléphone : rien n'y est créé ni calculé. `crew.ts` : équipages, combats, grappins, reddition, prise (réglages dans `FOOT`). `foot.ts` : commandes, caméra, actions proposées, écran. `men.ts` : dessin ; l'aspect tient dans `parts()` et `dress()`. `flag.ts` : navires de commandement (réglages dans `COMMAND`).
 - B quitte ou reprend la barre ; un second (`AI`) la tient entre-temps. L'action proposée (E) lance les grappins jusqu'à 24 m, fait sauter à bord jusqu'à 9 m, ou reprend la barre.
 - Un homme visible vaut une part de l'équipage : battu, il la retire par `kill(…, true)`. Un navire se rend quand son pont est vide, ou capitaine battu et moins de 45 % des défenseurs. Pris, il passe côté pirate après 4,5 s ; sa maquette est refaite.
-- Bord à bord, `Crews.hold` égalise vitesses et caps. Les cordes de `rope.ts`, quand elles arriveront, sont déjà lues par `Foot.links` (`w.linked(s)`).
+- Bord à bord, `Crews.hold` égalise vitesses et caps. Les cordes de `rope.ts` y mènent : `Foot.links` amarre quand le treuil a ramené le navire. X coupe les cordes et largue (`Foot.loose`), sauf si des hommes sont chez l'autre. Navire qui change de camp : `PView.turned`.
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
 
@@ -66,7 +66,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 
 - Tout matériau standard qui n'apparaît qu'en cours de combat doit avoir un exemplaire dans `WorldView.samples()`, sinon sa première apparition fige l'image.
 
-**Travaux en parallèle**, un sujet par branche : `naval/pilotage`, `naval/graphismes`, `naval/fluidite`, `naval/equilibrage`, `naval/missiles`, `naval/nucleaire`, `naval/pirate`. Elles sont réunies dans `claude/eloquent-cerf-ojvhh2`, puis la page est mise à jour. Ne rien envoyer sur `main` : chaque envoi y publie une version d'Aim Analyzer.
+**Travaux en parallèle**, un sujet par branche : `naval/pilotage`, `naval/graphismes`, `naval/fluidite`, `naval/equilibrage`, `naval/missiles`, `naval/nucleaire`, `naval/pirate`, `naval/pc`, `naval/abordage`. Elles sont réunies dans `claude/eloquent-cerf-ojvhh2`, puis la page est mise à jour. Ne rien envoyer sur `main` : chaque envoi y publie une version d'Aim Analyzer.
 
 **Essais** : `npm test`. Pilotage essayé dans Chromium, au doigt (paysage et téléphone tenu droit), à la souris et au clavier.
 Jamais vérifié : fluidité sur une vraie carte graphique ou un vrai téléphone, écoute des sons.

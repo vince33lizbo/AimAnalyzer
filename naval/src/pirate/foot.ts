@@ -6,7 +6,7 @@ import { h, keyName, txt } from '../ui/dom';
 import { K } from '../render/fx';
 import { Geo } from '../render/geo';
 import { TAU, clamp, damp, wrapPi } from '../sim/core';
-import { Crews, FOOT, type Man, floorY, landing, settle, wheelF } from './crew';
+import { Crews, FOOT, type Man, between, floorY, landing, settle, wheelF } from './crew';
 import { Flags } from './flag';
 import type { Pirate } from './game';
 import { MenView } from './men';
@@ -22,7 +22,7 @@ export class Foot {
     const o = new Geo(); o.tube([0, 0, 0], [0, 0, -1], 0.035, 0.035, 5, W.rope); this.ropes = new THREE.InstancedMesh(o.all(), woodMaterial(undefined, true), 30); this.ropes.frustumCulled = false; this.ropes.count = 0; g.view.v.root.add(this.ropes);
     const E = this.E; this.el = h('div.pied', {}, (E.vie = h('div.vie', {}, (E.nom = h('b')), h('div.jauge', {}, (E.pv = h('i'))), (E.pis = h('span')))), (E.bord = h('div.bord')), (E.act = h('div.act')), (E.noir = h('div.noir'))); g.hud.el.append(this.el); this.men.update(0, g.p.pos);
   }
-  get tips(): [string, string][] { return [[`${keyName('KeyW')} ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')}`, 'Marcher'], ['Maj', 'Courir'], ['Clic gauche', 'Coup de sabre'], ['Clic droit', 'Pistolet'], [keyName('KeyC'), 'Parer (maintenir)'], [keyName('Space'), 'Esquiver'], [keyName('KeyE'), 'Action affichée : grappin, abordage, barre'], [keyName('KeyV'), 'Avec moi ! Les hommes vous rejoignent'], [keyName('KeyR'), 'Incarner un autre pirate'], [keyName('KeyB'), 'Quitter ou reprendre la barre'], ['4 à 6', 'Ordres à la flotte, depuis le navire du chef']]; }
+  get tips(): [string, string][] { return [[`${keyName('KeyW')} ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')}`, 'Marcher'], ['Maj', 'Courir'], ['Clic gauche', 'Coup de sabre'], ['Clic droit', 'Pistolet'], [keyName('KeyC'), 'Parer (maintenir)'], [keyName('Space'), 'Esquiver'], [keyName('KeyE'), 'Action affichée : grappin, abordage, barre'], [`${keyName('KeyG')} ${keyName('KeyX')}`, 'Lancer les harpons, couper les cordes'], [keyName('KeyV'), 'Avec moi ! Les hommes vous rejoignent'], [keyName('KeyR'), 'Incarner un autre pirate'], [keyName('KeyB'), 'Quitter ou reprendre la barre'], ['4 à 6', 'Ordres à la flotte, depuis le navire du chef']]; }
   // ------- Barre et pont -------
   leave() { const g = this.g; if (this.on || this.chief.down || !g.p.alive || this.out > 0) return; this.on = true; g.zoom = false; this.me = this.chief; this.crews.seat(this.chief, g.p); this.chief.hp = Math.max(this.chief.hp, 4); this.chief.me = true; this.chief.f -= 0.3; g.p.ai = new AI(1.7, g.w.rng); g.p.helm = 0; this.head = g.p.heading; this.pitch = -0.16; g.helm.keyL = g.helm.keyR = false; g.hud.el.classList.add('apied'); if (!this.told) { this.told = true; g.hud.say(`Votre second tient la barre. ${keyName('KeyB')} pour la reprendre.`, 0); } }
   /** Reprend la barre du navire du joueur. */
@@ -34,7 +34,7 @@ export class Foot {
   /** Rend vrai si la touche a servi. */
   key(c: string, down: boolean): boolean {
     if (c === 'KeyB') { if (down) { if (!this.on) this.leave(); else if (this.me.ship !== this.g.p && this.chief.ship !== this.g.p) this.g.hud.say('Revenez d’abord sur votre navire', 0); else if (this.me === this.chief && !this.calm()) this.g.hud.say('Pas maintenant, on se bat sur le pont !', 0); else this.helm(); } return true; }
-    if (!this.on) return false; if (/^Digit[4-7]$/.test(c)) return false; if (!down) { this.keys.delete(c); return true; } if (this.keys.has(c)) return true; this.keys.add(c);
+    if (!this.on) return false; if (/^Digit[4-7]$|^Key[GX]$/.test(c)) return false; if (!down) { this.keys.delete(c); return true; } if (this.keys.has(c)) return true; this.keys.add(c);
     if (c === 'KeyE') this.act?.run(); else if (c === 'Space') this.evade(); else if (c === 'KeyV') { const n = this.crews.rally(this.me); this.g.hud.say(n ? `Avec moi ! ${n} homme${n > 1 ? 's' : ''} en route` : 'Personne ne peut vous rejoindre', n ? 1 : 0); } else if (c === 'KeyR') this.swap(); return true;
   }
   look(dx: number, dy: number, k: number, inv: boolean) { const g = this.g; g.yaw = (g.yaw + dx * k + TAU) % TAU; this.pitch = clamp(this.pitch - dy * k * (inv ? -1 : 1), -0.95, 0.75); }
@@ -60,7 +60,9 @@ export class Foot {
     if (!this.on && !this.chief.down) { this.chief.v = 0; if (dt) this.chief.hp = Math.min(this.chief.max, this.chief.hp + dt * 0.35); }
   }
   /** Une corde de harpon tendue entre deux navires assez proches suffit pour les tenir bord à bord. */
-  private links() { const w = this.g.w as unknown as { linked?: (s: PShip) => PShip[] }; if (!w.linked) return; for (const s of w.linked(this.g.p)) if (s.alive && !this.crews.linked(this.g.p, s) && this.g.p.pos.distanceTo(s.pos) < (s.spec.L + this.g.p.spec.L) * 0.5 + FOOT.leap) this.crews.moor(this.g.p, s); }
+  private links() { const p = this.g.p; for (const s of this.g.w.linked(p)) if (s.side !== p.side && s.alive && !this.crews.linked(p, s) && p.pos.distanceTo(s.pos) < (s.spec.L + p.spec.L) * 0.5 + FOOT.leap && between(p, s).gap < FOOT.leap + 3) this.crews.moor(p, s); }
+  /** Cordes tranchées (touche X) : on largue aussi les amarres, sauf si des hommes sont encore chez l'autre. */
+  loose() { const p = this.g.p, n = this.crews.loose(p); if (n) this.g.hud.say('Des hommes sont encore à bord de l’autre navire', 0); }
   private control(dt: number) {
     const m = this.me, g = this.g; this.comboT = Math.max(0, this.comboT - dt); const s = m.leap ? m.leap.to : m.ship; if (this.on) { const d = wrapPi(s.heading - this.head); if (Math.abs(d) < 0.3) g.yaw = (g.yaw + d + TAU) % TAU; } this.head = s.heading;
     if (m.down) { this.fallen(dt); return; } if (this.chief.down && m !== this.chief) this.revive(dt); if (!this.on) return; if (m.leap) return;
@@ -91,12 +93,12 @@ export class Foot {
       case 'pistolet': { const d = D.copy(e.to).sub(e.p).normalize(), p = A.copy(e.p).addScaledVector(d, 0.75); au.cannon(p, 0); fx.flash(p, 260, 0xffb060); P.add({ x: p.x, y: p.y, z: p.z, s0: 0.3, s1: 0.7, life: 0.07, kind: K.Glow, c: [30, 16, 5], a: 1, wind: 0 }); for (let i = 0; i < 6; i++) P.add({ x: p.x, y: p.y, z: p.z, vx: d.x * (2 + i) + (rnd() - 0.5), vy: rnd() * 0.7, vz: d.z * (2 + i) + (rnd() - 0.5), s0: 0.12, s1: 0.9 + rnd() * 0.6, life: 1 + rnd(), kind: K.Smoke, c: [0.62, 0.6, 0.56], a: 0.5, drag: 2.6, wind: 0.6 }); const l = e.p.distanceTo(e.to); fx.tr.list.push({ x: p.x, y: p.y, z: p.z, vx: d.x * 160, vy: d.y * 160, vz: d.z * 160, t: Math.max(0.02, l / 160), w: 0.03, c: [1, 0.85, 0.55] }); break; }
       case 'grappin': if (e.a === g.p || e.b === g.p) { const o = e.a === g.p ? e.b : e.a; if (o.side) g.hud.say(`Grappins lancés sur ${o.name}`, 1); au.wood(o.pos, 0.8); } break;
       case 'aborde': g.hud.say(this.on ? `${e.from.name} nous aborde !` : `${e.from.name} nous aborde ! ${keyName('KeyB')} pour défendre le pont`, 2); break;
-      case 'pris': { const s = e.ship; g.hud.say(`${s.name} est à nous !`, 1); this.chief.hp = Math.min(this.chief.max, this.chief.hp + 4); g.p.crew = Math.min(g.p.spec.crew, g.p.crew + Math.round(g.p.spec.crew * 0.1)); const m = g.view.models.get(s.id); if (m) { m.dispose(); g.view.models.delete(s.id); } break; }
+      case 'pris': { const s = e.ship; g.hud.say(`${s.name} est à nous !`, 1); this.chief.hp = Math.min(this.chief.max, this.chief.hp + 4); g.p.crew = Math.min(g.p.spec.crew, g.p.crew + Math.round(g.p.spec.crew * 0.1)); g.view.turned(s); break; }
     } this.crews.events.length = 0;
   }
   draw(dt: number) {
     const g = this.g, c = this.crews; if (dt || !this.men.mesh.torse.count) this.men.update(g.w.time, g.g.engine.cam.position, this.on || g.lens.helm > 0.5, !this.on && g.lens.helm > 0.5 ? this.chief : null); for (const m of g.view.models.values()) m.crewed = c.manned(m.s); this.flag.draw();
-    let n = 0; for (const m of c.moors) for (const k of [-0.25, 0, 0.25]) { if (n >= 30) break; const { a, b } = m, side = a.local(b.pos, A).x > 0 ? 1 : -1, f = k * a.spec.L, p = a.world(side * hullX(a.spec, f, pdeck(a.spec, f)), pdeck(a.spec, f) + 0.9, f, A), q = landing(b, p), e = b.world(q.x + Math.sign(q.x) * 0.5, floorY(b.spec, q.x, q.f) + 0.9, q.f, B), l = p.distanceTo(e); if (l > 40) continue; M4.lookAt(p, e, UP); Q4.setFromRotationMatrix(M4); this.ropes.setMatrixAt(n++, M4.compose(p, Q4, D.set(1, 1, l * clamp(m.t / 0.5, 0.01, 1)))); } this.ropes.count = n; this.ropes.visible = n > 0; this.ropes.instanceMatrix.needsUpdate = true;
+    let n = 0; for (const m of c.moors) for (const k of [-0.25, 0, 0.25]) { if (n >= 30) break; const { a, b } = m; if (g.w.linked(a).includes(b)) continue; const side = a.local(b.pos, A).x > 0 ? 1 : -1, f = k * a.spec.L, p = a.world(side * hullX(a.spec, f, pdeck(a.spec, f)), pdeck(a.spec, f) + 0.9, f, A), q = landing(b, p), e = b.world(q.x + Math.sign(q.x) * 0.5, floorY(b.spec, q.x, q.f) + 0.9, q.f, B), l = p.distanceTo(e); if (l > 40) continue; M4.lookAt(p, e, UP); Q4.setFromRotationMatrix(M4); this.ropes.setMatrixAt(n++, M4.compose(p, Q4, D.set(1, 1, l * clamp(m.t / 0.5, 0.01, 1)))); } this.ropes.count = n; this.ropes.visible = n > 0; this.ropes.instanceMatrix.needsUpdate = true;
   }
   /** Caméra derrière l'épaule du pirate. Rend faux quand le joueur tient la barre. */
   camera(dt: number): boolean {
