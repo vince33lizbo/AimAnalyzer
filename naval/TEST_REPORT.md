@@ -44,3 +44,10 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - Mer : 395 000 → 105 000 triangles dans la scène du banc (facettes de moins d'un pixel au loin), écume et petites rides lues seulement là où elles se voient, brume calculée une fois au lieu de deux.
 - Coques, îles, arbres, équipages : bruit lu dans une texture au lieu d'être recalculé (`GLSL_NOISE_T`). Même style, mais les taches ne tombent plus aux mêmes endroits.
 - Banc : détail du temps de la carte par élément en Moyenne. `MEASURE_V` périme les anciennes mesures.
+
+## Fluidité du mode pirate en grand nombre (2026-12-25)
+
+- Mêlée de 48 navires (24 par camp), format iPhone 16 Pro en Moyenne, sans carte graphique, même script avant et après (`node tools/perf-pirate.mjs`, `ZOOM=1` pour la longue-vue) : 1 182 ordres de dessin par image à la longue-vue avant, 190 après ; 1,07 million de triangles avant, 0,46 après. À l'œil nu, 266 ordres et 0,67 million après.
+- `src/pirate/crowd.ts` : les voiliers éloignés d'un même modèle partagent deux ordres de dessin. Mâts brisés, voiles perdues, trous, feu et pavillon amené restent visibles. Le reflet utilise toujours cette version. `PView.reach` règle la distance et le nombre de maquettes complètes (téléphone : 125 m et 5 ; ordinateur : 240 m et 16).
+- Images comparées à 110 m et en mêlée : mêmes couleurs, mêmes silhouettes. Les trous lointains sont peints et non percés.
+- 153 essais réussis, construction correcte. Rien n'a été mesuré sur un vrai téléphone.
