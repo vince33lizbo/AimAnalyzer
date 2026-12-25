@@ -23,3 +23,10 @@ La visée radar avait un biais systématique (hauteur de la pièce et de la cibl
 - Vraie carte graphique : tout a été vu avec un rendu logiciel, donc fluidité réelle inconnue.
 - Firefox, Safari et téléphones physiques.
 - Écoute du son par un humain ; longues sessions.
+
+## Fluidité en vol (2026-12-25)
+Mesuré sans carte graphique, écran d'iPhone 16 Pro à l'horizontale, chasseur au-dessus d'une bataille de 64 navires (`TEL=1 Q=moyen node tools/perf.mjs /tmp/p vol`).
+- Appels de dessin par image : 85 → 41. Calcul de la mer : 54 passes → 10 en altitude, 30 au ras de l'eau, vagues identiques (écart inférieur à 0,2 %).
+- Matériaux préparés pendant la partie au lieu du chargement : 9 à la première image et 2 en plein combat → 1 et 0.
+- Lumière du ciel : refaite d'un bloc toutes les 48 images, maintenant répartie sur trois images.
+- Jamais mesuré sur un vrai téléphone.
