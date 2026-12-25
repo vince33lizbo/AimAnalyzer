@@ -9,6 +9,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Au toucher, les boutons de vol agissent dès l'appui : un deuxième doigt ne produit pas de « clic » pendant que le premier tient le manche.
 - Depuis le cockpit, l'extérieur de l'appareil reste affiché : sa peau doit garder un matériau à simple face.
 - Assistance : manche lâché derrière le porte-avions, l'appareil tient l'axe et la pente ; la vitesse reste au joueur.
+- Pilotage « arcade » par défaut (`settings.fly`, l'ancien modèle reste sous « Réaliste ») : `Flight.arc()` tourne directement le repère de l'appareil. Figures : boutons Looping et Tonneau ; au clavier R, puis A et E (`Flight.stunt`).
+- Tirs : une traînée ne part jamais de derrière la bouche (`Tr.age` dans `fx.ts`) et suit la vitesse du tireur. Avions, hélicoptère et navires. Le canon de l'hélicoptère est sur une tourelle stabilisée (`lay()`).
+- Écran allégé par défaut (`settings.hud` : `simple` ou `complet`). Le haut et le centre restent libres pour les alertes de missile. Au toucher, on change d'arme en appuyant sur l'arme affichée.
 
 **Ensuite**
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes).
