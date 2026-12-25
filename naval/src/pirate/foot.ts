@@ -95,7 +95,7 @@ export class Foot {
     } this.crews.events.length = 0;
   }
   draw(dt: number) {
-    const g = this.g, c = this.crews; if (dt || !this.men.mesh.torse.count) this.men.update(g.w.time, g.g.engine.cam.position, this.on); for (const m of g.view.models.values()) m.crewed = c.manned(m.s); this.flag.draw();
+    const g = this.g, c = this.crews; if (dt || !this.men.mesh.torse.count) this.men.update(g.w.time, g.g.engine.cam.position, this.on || g.lens.helm > 0.5, !this.on && g.lens.helm > 0.5 ? this.chief : null); for (const m of g.view.models.values()) m.crewed = c.manned(m.s); this.flag.draw();
     let n = 0; for (const m of c.moors) for (const k of [-0.25, 0, 0.25]) { if (n >= 30) break; const { a, b } = m, side = a.local(b.pos, A).x > 0 ? 1 : -1, f = k * a.spec.L, p = a.world(side * hullX(a.spec, f, pdeck(a.spec, f)), pdeck(a.spec, f) + 0.9, f, A), q = landing(b, p), e = b.world(q.x + Math.sign(q.x) * 0.5, floorY(b.spec, q.x, q.f) + 0.9, q.f, B), l = p.distanceTo(e); if (l > 40) continue; M4.lookAt(p, e, UP); Q4.setFromRotationMatrix(M4); this.ropes.setMatrixAt(n++, M4.compose(p, Q4, D.set(1, 1, l * clamp(m.t / 0.5, 0.01, 1)))); } this.ropes.count = n; this.ropes.visible = n > 0; this.ropes.instanceMatrix.needsUpdate = true;
   }
   /** Caméra derrière l'épaule du pirate. Rend faux quand le joueur tient la barre. */

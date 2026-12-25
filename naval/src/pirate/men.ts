@@ -55,8 +55,8 @@ export class MenView {
   constructor(public crews: Crews, root: THREE.Object3D) { const G = parts(); for (const k of Object.keys(G) as Part[]) { const m = new THREE.InstancedMesh(G[k], woodMaterial(undefined, true), MAX * PER[k]); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * PER[k] * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.count = 0; m.layers.set(DETAIL); this.mesh[k] = m; root.add(m); } }
   private put(k: Part, M: THREE.Matrix4, c?: C3) { const m = this.mesh[k], i = this.n[k]++; m.setMatrixAt(i, M); if (c) col.setRGB(Math.sqrt(c[0]), Math.sqrt(c[1]), Math.sqrt(c[2])); else col.setRGB(1, 1, 1); m.setColorAt(i, col); }
   /** `near` : la caméra est sur le pont ; un ami collé à l'objectif ne masque pas la vue. */
-  update(t: number, cam: THREE.Vector3, near = false) {
-    for (const k of Object.keys(this.mesh) as Part[]) this.n[k] = 0; let c = 0; for (const m of this.crews.men) { if (c >= MAX) break; if (m.ship.broken || (m.down && m.down > 4.9)) continue; if (m.ship.pos.distanceTo(cam) > 260) continue; if (near && !m.me && m.side === 0 && !m.leap && this.crews.at(m, P, 1.4).distanceTo(cam) < 1.9) continue; c++; this.pose(m, t); }
+  update(t: number, cam: THREE.Vector3, near = false, hide: Man | null = null) {
+    for (const k of Object.keys(this.mesh) as Part[]) this.n[k] = 0; let c = 0; for (const m of this.crews.men) { if (c >= MAX) break; if (m.ship.broken || (m.down && m.down > 4.9)) continue; if (m === hide || m.ship.pos.distanceTo(cam) > 260) continue; if (near && !m.me && m.side === 0 && !m.leap && this.crews.at(m, P, 1.4).distanceTo(cam) < 1.9) continue; c++; this.pose(m, t); }
     for (const k of Object.keys(this.mesh) as Part[]) { const m = this.mesh[k]; m.count = this.n[k]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
   }
   private pose(m: Man, t: number) {

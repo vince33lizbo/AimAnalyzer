@@ -38,6 +38,15 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Difficulté : `SKILL`, `LAG`, `GUARD` (`game.ts`) ; voies d'eau : `LEAK` (`sim.ts`). Tests : `tests/pirate.test.ts`.
 - Pas encore fait : abordage, sauvegarde, commandes pirate modifiables dans les réglages.
 
+**Mode pirate sur ordinateur** (branche `naval/pc`)
+- Même mode, même menu : `isDesk()` (`src/pirate/pc.ts`, pointeur principal précis) active d'office commandes et affichage PC. Rien ne change au doigt.
+- `Desk` (`pc.ts`, `pc.css`) : ses écouteurs sont posés avant ceux de `Pirate`, donc `new Desk(g)` doit rester avant `new Pirate(…)` dans `main.ts`. Souris capturée ; si le navigateur refuse après un clic, le regard suit la souris et tourne aux bords de l'écran.
+- Touches lues par position (`e.code`), affichées par `keyName`. M est à une autre place en AZERTY : voir `mapKey`. G et X sont réservées au harpon, B au jeu à pied.
+- `Pirate.lens` : angle, recul, ombres et vue à la barre, remis à zéro par `Desk.plain()`. Vue à la barre (C) : les voiles proches y sont tramées.
+- Écran allégé (`settings.hud` = `simple`) : `Desk.reveal` décide quand chaque élément apparaît. Taille des flottes : `PConfig.line`.
+- Jeu à pied : `Desk` lit `pirate.foot` (`on`, `shoot()`, `tips`).
+- Jamais vérifié : vraie carte graphique, vraie souris, capture dans la page en ligne.
+
 **Ensuite**
 - Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).
