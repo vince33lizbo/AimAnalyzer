@@ -16,6 +16,8 @@ export const WEAPONS: Record<string, WeaponSpec> = Object.fromEntries([
   W({ id: 'g76', name: 'Canon 76 mm', kind: 'gun', cal: 76, v0: 915, rpm: 80, barrels: 1, range: 13000, dmg: 50, pen: 25, blast: 3.5, mrad: 2.4, train: 60, ammo: 500, body: 'g76' }),
   W({ id: 'g57', name: 'Canon 57 mm', kind: 'gun', cal: 57, v0: 1035, rpm: 180, barrels: 1, range: 10000, dmg: 30, pen: 15, blast: 2.6, mrad: 2.8, train: 57, ammo: 1000, body: 'g57' }),
   W({ id: 'mg', name: 'Affût 25 mm', kind: 'mg', cal: 25, v0: 1100, rpm: 200, barrels: 1, range: 2600, dmg: 3.5, pen: 8, blast: 0.8, mrad: 3.5, train: 60, ammo: 1500, body: 'mg' }),
+  W({ id: 'av20', name: 'Canon d’aéronef 20 mm', kind: 'gun', cal: 20, v0: 1030, rpm: 1800, barrels: 1, range: 2600, dmg: 11, pen: 16, blast: 1, mrad: 2.2, train: 0, ammo: 480, body: '' }),
+  W({ id: 'bombe', name: 'Bombe guidée 250 kg', kind: 'gun', cal: 410, v0: 260, rpm: 60, barrels: 1, range: 9000, dmg: 1250, pen: 190, blast: 17, mrad: 0, train: 0, ammo: 6, body: '' }),
   W({ id: 'ciws', name: 'CIWS 20 mm', kind: 'ciws', cal: 20, v0: 1100, rpm: 4500, barrels: 6, range: 1900, dmg: 1.4, pen: 6, mrad: 2.4, train: 115, ammo: 6200, pk: 0.3, body: 'ciws' }),
   W({ id: 'ciws30', name: 'CIWS 30 mm', kind: 'ciws', cal: 30, v0: 1050, rpm: 4200, barrels: 7, range: 2300, dmg: 2.4, pen: 10, mrad: 2.6, train: 100, ammo: 5000, pk: 0.3, body: 'ciws30' }),
   W({ id: 'ram', name: 'SAM courte portée', kind: 'sam', range: 9000, minRange: 400, speed: 780, dmg: 40, blast: 9, ammo: 21, reload: 2.4, salvo: 1, pk: 0.44, body: 'ram' }),

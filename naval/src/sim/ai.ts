@@ -23,7 +23,7 @@ export class FleetAI {
   }
   step(dt: number) {
     if ((this.t -= dt) <= 0) { this.t = 2; for (const [id, g] of this.groups) this.command(id, g); }
-    for (const s of this.w.ships) { const b = s.brain; if (!b || !s.alive || (s.id === this.w.playerId && !this.w.autopilot)) continue; if ((b.think -= dt) <= 0) { b.think = 0.8 + this.w.rng.next() * 0.5; this.think(s, b); } s.autoHeading = b.desired; s.throttle = b.speed; }
+    for (const s of this.w.ships) { const b = s.brain; if (!b || !s.alive || (s.id === this.w.playerId && !this.w.autopilot && !this.w.pilot)) continue; if ((b.think -= dt) <= 0) { b.think = 0.8 + this.w.rng.next() * 0.5; this.think(s, b); } s.autoHeading = b.desired; s.throttle = b.speed; }
   }
   private known(side: number) { return [...this.w.tracks[side].values()].filter(t => (t.kind === 'surface' || t.kind === 'sous-marin') && this.w.ship(t.id)?.alive); }
   /** Commandement : rapport de forces, posture, salve coordonnée « time-on-target ». */
