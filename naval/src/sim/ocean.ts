@@ -111,11 +111,13 @@ export class OceanSim {
   private at(x: number, z: number) { const N = this.N, u = (x / this.L) * N, v = (z / this.L) * N, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, m = N - 1, w = this.w, i0 = i & m, i1 = (i + 1) & m, j0 = (j & m) * N, j1 = ((j + 1) & m) * N; w[0] = j0 + i0; w[1] = j0 + i1; w[2] = j1 + i0; w[3] = j1 + i1; w[4] = (1 - fu) * (1 - fv); w[5] = fu * (1 - fv); w[6] = (1 - fu) * fv; w[7] = fu * fv; }
   private get(b: Float32Array, a: Float32Array) { const w = this.w, m = this.mix, B = b[w[0]] * w[4] + b[w[1]] * w[5] + b[w[2]] * w[6] + b[w[3]] * w[7]; return m === 1 ? B : B * m + (a[w[0]] * w[4] + a[w[1]] * w[5] + a[w[2]] * w[6] + a[w[3]] * w[7]) * (1 - m); }
   shoal(x: number, z: number) { if (!this.depthAt) return 1; const d = this.depthAt(x, z); return d <= 0 ? 0 : sat(d / 28) ** 0.7; }
+  /** Raz de marée : anneau de rayon r, de demi-largeur w et de hauteur a (même forme dans oceanmesh.ts). */
+  pulse: { x: number; z: number; r: number; w: number; a: number } | null = null;
   /** Hauteur de la surface en (x,z) en inversant le déplacement horizontal. */
   height(x: number, z: number, it = 2) {
-    const a = this.shoal(x, z), { A, B } = this; if (a <= 0) return 0; let px = x, pz = z;
+    const a = this.shoal(x, z), { A, B } = this; if (a <= 0) return 0; let px = x, pz = z; const P = this.pulse, q = P ? (Math.hypot(x - P.x, z - P.z) - P.r) / P.w : 9, add = q * q < 9 ? P!.a * Math.exp(-q * q) * a : 0;
     for (let n = 0; n < it; n++) { this.at(px, pz); px = x - this.get(B.ar, A.ar) * CHOP * a; pz = z - this.get(B.br, A.br) * CHOP * a; }
-    this.at(px, pz); return this.get(B.ai, A.ai) * a;
+    this.at(px, pz); return this.get(B.ai, A.ai) * a + add;
   }
 }
 
