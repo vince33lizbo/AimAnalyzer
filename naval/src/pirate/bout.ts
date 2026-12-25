@@ -11,6 +11,7 @@ import { view } from '../ui/view';
 import { Crews } from './crew';
 import type { PConfig, Pirate } from './game';
 import { MenView } from './men';
+import { loadMen } from './troupe';
 import { AI, PWorld } from './sim';
 import { pdeck } from './specs';
 import { paint } from './style';
@@ -28,7 +29,7 @@ const SCENE: PConfig = { ship: 'qar', fight: 'guerre', diff: 1, hour: 10, weathe
 const LEAD = 40;
 /** Grande guerre totale pirate, sans joueur : mêmes flottes, même dessin et mêmes tirs qu'en partie. `beat` rend vrai pour abandonner. */
 export async function pirateBout(g: Game, beat: (p: number) => Promise<boolean>): Promise<Bout | null> {
-  const { env, w, sea, sky } = place(SCENE), me = w.add(SCENE.ship, 0, 'Témoin', 0, 190, 0), old = U.uStyle.value > 0.5; me.guard = 0.1; me.u = 5; me.ai = new AI(1.7, w.rng);
+  await loadMen(); const { env, w, sea, sky } = place(SCENE), me = w.add(SCENE.ship, 0, 'Témoin', 0, 190, 0), old = U.uStyle.value > 0.5; me.guard = 0.1; me.u = 5; me.ai = new AI(1.7, w.rng);
   const host = { c: SCENE, w, p: me, lock: null, foot: null, hud: { say() {}, choose() {} }, board() {} } as unknown as Pirate, war = new Armada(host, SCENE.ship), crews = view.touch ? null : new Crews(w, () => me); if (crews) { crews.diff = SCENE.diff; crews.chief(me); }
   const step = (dt: number) => { env.step(dt); w.advance(dt); crews?.step(dt); war.step(dt); w.notes.length = 0; };
   let t0 = performance.now(); while (w.time < LEAD) { step(1 / 30); w.events.length = 0; if (performance.now() - t0 > 30) { if (await beat(w.time / LEAD)) return null; t0 = performance.now(); } }

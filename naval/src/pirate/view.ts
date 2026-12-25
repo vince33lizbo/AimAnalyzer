@@ -9,6 +9,7 @@ import { TAU, clamp, sat } from '../sim/core';
 import { RopeView } from './rope';
 import { DETAIL } from '../render/shipmodel';
 import { Pennants } from './camp';
+import { Troupe } from './troupe';
 import { Crowd } from './crowd';
 import { PModel } from './model';
 import type { Fallen, PEvent, PShip, PWorld } from './sim';
@@ -18,10 +19,10 @@ const rnd = Math.random, v1 = new THREE.Vector3(), o3 = new THREE.Object3D(); co
 interface Chip { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; s: THREE.Vector3; t: number; wet: boolean }
 interface Tr { x: number; z: number; px: number; pz: number; u: number; t: number }
 export class PView {
-  private tel = matchMedia('(pointer:coarse)').matches; models = new Map<number, PModel>(); private pieces = new Map<Fallen, THREE.Group>(); private balls: THREE.InstancedMesh; private chips: THREE.InstancedMesh; private list: Chip[] = []; private trails = new Map<number, Tr[]>(); /** maquettes complètes : jusqu'à quelle distance ressentie (m) et combien au plus */ reach = this.tel ? { r: 125, max: 5 } : { r: 240, max: 16 }; /** navire visé : maquette complète, donc équipage visible, de deux fois plus loin */ focus: PShip | null = null; private acc = 0; private crowd: Crowd; private pennants: Pennants; ropes: RopeView; private eye = new THREE.Vector3(); /** grossissement : 1 à l'œil nu, plus petit à la longue-vue */ private mag = 1;
+  private tel = matchMedia('(pointer:coarse)').matches; models = new Map<number, PModel>(); private pieces = new Map<Fallen, THREE.Group>(); private balls: THREE.InstancedMesh; private chips: THREE.InstancedMesh; private list: Chip[] = []; private trails = new Map<number, Tr[]>(); /** maquettes complètes : jusqu'à quelle distance ressentie (m) et combien au plus */ reach = this.tel ? { r: 125, max: 5 } : { r: 240, max: 16 }; /** navire visé : maquette complète, donc équipage visible, de deux fois plus loin */ focus: PShip | null = null; private acc = 0; private crowd: Crowd; private pennants: Pennants; /** marins au poste, tous navires réunis */ private troupe: Troupe; ropes: RopeView; private eye = new THREE.Vector3(); /** grossissement : 1 à l'œil nu, plus petit à la longue-vue */ private mag = 1;
   /** navire du joueur : pas de fanion au-dessus de lui */ me: PShip | null = null;
   constructor(public v: WorldView, public w: PWorld, private audio: GameAudio, private wash: (x: number, z: number) => number) {
-    const g = new Geo(); g.sphere(0, 0, 0, 1, W.iron, 10); this.balls = new THREE.InstancedMesh(g.all(), woodMaterial(undefined, true), MAXB); const c = new Geo(); c.obox([0, 0, 0], [0.09, 0, 0.02], [0, 0.03, 0], [0.03, 0, 0.5], { ...W.oak, c: [0.36, 0.22, 0.11], k: 1 }); this.chips = new THREE.InstancedMesh(c.all(), woodMaterial(undefined, true), MAXC); for (const m of [this.balls, this.chips]) { m.frustumCulled = false; m.count = 0; v.root.add(m); } this.crowd = new Crowd(v.root); this.pennants = new Pennants(v.root); this.ropes = new RopeView(v.root, w); this.eye.copy(v.e.cam.position); v.e.shadowInView = true; v.fx.parts.veil = +this.tel; for (const s of w.ships) this.add(s);
+    const g = new Geo(); g.sphere(0, 0, 0, 1, W.iron, 10); this.balls = new THREE.InstancedMesh(g.all(), woodMaterial(undefined, true), MAXB); const c = new Geo(); c.obox([0, 0, 0], [0.09, 0, 0.02], [0, 0.03, 0], [0.03, 0, 0.5], { ...W.oak, c: [0.36, 0.22, 0.11], k: 1 }); this.chips = new THREE.InstancedMesh(c.all(), woodMaterial(undefined, true), MAXC); for (const m of [this.balls, this.chips]) { m.frustumCulled = false; m.count = 0; v.root.add(m); } this.crowd = new Crowd(v.root); this.pennants = new Pennants(v.root); this.troupe = new Troupe(v.root, this.reach.max * 26, this.tel ? 9 : 26, !this.tel); this.ropes = new RopeView(v.root, w); this.eye.copy(v.e.cam.position); v.e.shadowInView = true; v.fx.parts.veil = +this.tel; for (const s of w.ships) this.add(s);
   }
   /** Une maquette détaillée n'est construite que pour le premier navire de chaque modèle, puis pour ceux qu'on voit de près. */
   /** Navire passé dans l'autre camp : maquette refaite à ses nouvelles couleurs, et groupe lointain ouvert s'il manque. */
@@ -64,10 +65,10 @@ export class PView {
   }
   /** Qui est vu de près (maquette complète, en nombre limité), qui est vu groupé, qui est hors champ. */
   private sort(dt: number, t: number) {
-    const w = this.w, C = this.crowd, { r: R, max: MAX } = this.reach, L: { s: PShip; d: number }[] = []; PV.setFromProjectionMatrix(MX.multiplyMatrices(this.v.e.cam.projectionMatrix, this.v.e.cam.matrixWorldInverse)); C.begin();
+    const w = this.w, C = this.crowd, { r: R, max: MAX } = this.reach, L: { s: PShip; d: number }[] = []; PV.setFromProjectionMatrix(MX.multiplyMatrices(this.v.e.cam.projectionMatrix, this.v.e.cam.matrixWorldInverse)); C.begin(); this.troupe.begin(); this.troupe.eye.copy(this.eye);
     for (const s of w.ships) { C.trim(s, dt, w.windTo); SPH.center.copy(s.pos); SPH.center.y += s.masts[0].h * 0.4; SPH.radius = s.spec.L * 0.7 + s.masts[0].h * 0.6; const m = this.models.get(s.id), d = this.far(s.pos); if (!PV.intersectsSphere(SPH) && !s.broken && d > 60) { if (m) m.root.visible = false; continue; } L.push({ s, d: s.broken ? -1 : d * (m?.root.visible ? 0.87 : 1) * (s === this.focus ? 0.5 : 1) }); }
-    L.sort((a, b) => a.d - b.d); const near: PShip[] = []; let made = 0; L.forEach(({ s, d }, i) => { let m = this.models.get(s.id); const close = s.broken || (d < R && i < MAX && (!!m || made++ < 1 || d < 40)); if (!close) { if (m) m.root.visible = false; C.put(s, w.windTo, false); return; } m ??= this.model(s); m.root.visible = true; const y = C.trim(s, 0, w.windTo); m.brace = y.y; m.belly = y.b; m.update(dt, t, w.windTo, this.far(s.pos)); if (!s.broken) near.push(s); });
-    for (const s of near) C.put(s, w.windTo, true); C.end();
+    L.sort((a, b) => a.d - b.d); const near: PShip[] = []; let made = 0; L.forEach(({ s, d }, i) => { let m = this.models.get(s.id); const close = s.broken || (d < R && i < MAX && (!!m || made++ < 1 || d < 40)); if (!close) { if (m) m.root.visible = false; C.put(s, w.windTo, false); return; } m ??= this.model(s); m.root.visible = true; const y = C.trim(s, 0, w.windTo); m.brace = y.y; m.belly = y.b; m.update(dt, t, w.windTo, this.far(s.pos), this.troupe); if (!s.broken) near.push(s); });
+    for (const s of near) C.put(s, w.windTo, true); C.end(); this.troupe.end();
   }
   private ship(s: PShip, cam: THREE.Vector3) {
     const sp = s.spec, fx = this.v.fx, P = fx.parts, D = s.pos.distanceTo(cam); if (D > 1600) return; const E = this.far(s.pos), k = this.share(E), wd = Math.min(1.5, 1 / Math.sqrt(k)); const bx = s.fx * s.u, bz = s.fz * s.u;
@@ -78,7 +79,7 @@ export class PView {
     if (!s.lost && Math.abs(s.u) > 4 && D < 500) for (const q of [-1, 1]) { const f = sp.L * 0.4, p = s.world(q * (hullX(sp, f, 0.3) + 0.3), 0.2, f, v1); P.add({ x: p.x, y: this.wash(p.x, p.z) + 0.2, z: p.z, vx: bx * 0.5 - s.fz * q * 2.6, vy: 1.4 + rnd() * 2, vz: bz * 0.5 + s.fx * q * 2.6, s0: 0.35, s1: 1.9, life: 0.9, kind: K.Spray, c: [0.86, 0.9, 0.93], a: 0.45 * sat(s.u / 9), g: 7, drag: 0.6, wind: 0.4 }); }
     if (U.uLamp.value > 0.03 && !s.lost && sp.L > 28) { const p = s.world(0, pdeck(sp, -sp.L / 2) + 2.1, -sp.L / 2 - 0.3, v1); P.add({ x: p.x, y: p.y, z: p.z, vx: bx, vz: bz, s0: 1.4, s1: 1.4, life: 0.16, kind: K.Glow, c: s.side ? [1, 1.6, 2.6] : [2.8, 0.8, 0.25], a: 0.8, wind: 0, drag: 0 }); }
   }
-  /** Suit la scène quand le moteur d'image est reconstruit. */ move(v: WorldView) { this.v = v; this.crowd.root = v.root; v.e.shadowInView = true; v.fx.parts.veil = +this.tel; }
-  /** Tout ce qui est en bois ou en toile, pour la mesure de fluidité. */ solids() { return [...[...this.models.values()].map(m => m.root), ...this.crowd.meshes(), ...this.pieces.values()]; }
-  dispose() { this.ropes.dispose(); this.v.e.shadowInView = false; for (const m of this.models.values()) m.dispose(); this.crowd.dispose(); this.pennants.dispose(); this.balls.dispose(); this.chips.dispose(); }
+  /** Suit la scène quand le moteur d'image est reconstruit. */ move(v: WorldView) { this.v = v; this.crowd.root = v.root; this.troupe.move(v.root); v.e.shadowInView = true; v.fx.parts.veil = +this.tel; }
+  /** Tout ce qui est en bois ou en toile, pour la mesure de fluidité. */ solids() { return [...[...this.models.values()].map(m => m.root), ...this.crowd.meshes(), ...this.troupe.meshes(), ...this.pieces.values()]; }
+  dispose() { this.ropes.dispose(); this.v.e.shadowInView = false; for (const m of this.models.values()) m.dispose(); this.crowd.dispose(); this.pennants.dispose(); this.troupe.dispose(); this.balls.dispose(); this.chips.dispose(); }
 }

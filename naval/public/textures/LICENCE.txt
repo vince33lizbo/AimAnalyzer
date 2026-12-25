@@ -14,3 +14,6 @@ beton     https://polyhaven.com/a/brushed_concrete
 tissu     https://polyhaven.com/a/rough_linen
 sousbois  https://polyhaven.com/a/forest_leaves_02
 larmee    https://polyhaven.com/a/metal_plate
+
+marins.bin : personnages, perroquet et armes du « Pirate Kit » de Quaternius, CC0 1.0 (domaine public), https://quaternius.com/packs/piratekit.html
+Copie prise dans https://github.com/SGTpepperoni94/quaternius-pirate-kit, puis allégée, recolorée et mise en un fichier par tools/marins.py.
