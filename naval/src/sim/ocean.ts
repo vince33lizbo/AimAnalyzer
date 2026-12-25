@@ -76,49 +76,46 @@ class FFT {
       } }
     for (let i = 0; i < N; i++) { const o = off + i * stride; re[o] = tr[i]; im[o] = ti[i]; }
   }
-  run2(re: Float32Array, im: Float32Array) { const N = this.N; for (let i = 0; i < N; i++) this.run(re, im, i * N, 1); for (let i = 0; i < N; i++) this.run(re, im, i, N); }
+  /** Transformée 2D ; `rows` signale les lignes non nulles du spectre (les autres restent nulles). */
+  run2(re: Float32Array, im: Float32Array, rows?: Uint8Array) { const N = this.N; for (let i = 0; i < N; i++) if (!rows || rows[i]) this.run(re, im, i * N, 1); for (let i = 0; i < N; i++) this.run(re, im, i, N); }
 }
 
+interface Field { ar: Float32Array; ai: Float32Array; br: Float32Array; bi: Float32Array; t: number; stage: number }
 /** Champ de vagues CPU (cascade longue, λ > 21 m) pour la flottabilité. */
 export class OceanSim {
-  N = CASCADES[0].N; L = CASCADES[0].L; sea: SeaState; h0: Float32Array; private fft = new FFT(this.N);
-  private ar: Float32Array; private ai: Float32Array; private br: Float32Array; private bi: Float32Array;
-  private om: Float32Array; time = 0; version = 0; hs = 0;
+  N = CASCADES[0].N; L = CASCADES[0].L; sea: SeaState; h0: Float32Array; private fft = new FFT(this.N); time = 0; version = 0; hs = 0;
+  /** Trois états exacts : avant (A), après (B), en préparation (C). Entre A et B on interpole ; le plus court (λ = 21 m, 3,7 s) varie de moins de 0,7 % de son amplitude entre deux états. */
+  private A: Field; private B: Field; private C: Field; private mix = 1; private H = 2 / 15; private bins = new Int32Array(0); private bx = new Float32Array(0); private bz = new Float32Array(0); private bw = new Float32Array(0); private rows = new Uint8Array(this.N);
   /** Profondeur du fond (m, positive sous l'eau) : atténue les vagues près des côtes. */
   depthAt: ((x: number, z: number) => number) | null = null;
-  constructor(sea: SeaState) {
-    const n = this.N * this.N; this.sea = { ...sea }; this.ar = new Float32Array(n); this.ai = new Float32Array(n); this.br = new Float32Array(n); this.bi = new Float32Array(n);
-    this.om = new Float32Array(n); const dk = TAU / this.L, N = this.N;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.om[j * N + i] = Math.sqrt(G * Math.hypot((i < N / 2 ? i : i - N) * dk, (j < N / 2 ? j : j - N) * dk));
-    this.h0 = buildH0(0, this.sea); this.stats(); this.update(0);
-  }
-  private stats() { let e = 0; for (let i = 0; i < this.h0.length; i += 4) e += 2 * (this.h0[i] ** 2 + this.h0[i + 1] ** 2); this.hs = 4 * Math.sqrt(e); }
-  setSea(s: SeaState) { this.sea = { ...s }; buildH0(0, s, this.h0); this.stats(); this.version++; }
-  update(t: number) {
-    this.time = t; const { N, h0, ar, ai, br, bi, om } = this, dk = TAU / this.L;
-    for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
-      const a = h0[o * 4], b = h0[o * 4 + 1], c = h0[o * 4 + 2], d = h0[o * 4 + 3];
-      if (a === 0 && b === 0 && c === 0 && d === 0) { ar[o] = ai[o] = br[o] = bi[o] = 0; continue; }
-      const cs = Math.cos(om[o] * t), sn = Math.sin(om[o] * t);
-      const hr = a * cs - b * sn + c * cs + d * sn, hi = a * sn + b * cs - c * sn + d * cs;
-      const kx = (i < N / 2 ? i : i - N) * dk, kz = (j < N / 2 ? j : j - N) * dk, ik = 1 / Math.max(Math.hypot(kx, kz), 1e-6);
+  constructor(sea: SeaState) { const n = this.N * this.N, F = (): Field => ({ ar: new Float32Array(n), ai: new Float32Array(n), br: new Float32Array(n), bi: new Float32Array(n), t: 0, stage: 0 }); this.sea = { ...sea }; this.A = F(); this.B = F(); this.C = F(); this.h0 = buildH0(0, this.sea); this.stats(); this.update(0); }
+  /** Hauteurs du dernier état calculé. */
+  get ai() { return this.B.ai; }
+  private stats() { const { N, h0 } = this, dk = TAU / this.L; let e = 0, n = 0; this.rows.fill(0); for (let i = 0; i < h0.length; i += 4) { e += 2 * (h0[i] ** 2 + h0[i + 1] ** 2); if (h0[i] || h0[i + 1] || h0[i + 2] || h0[i + 3]) n++; } this.hs = 4 * Math.sqrt(e); this.bins = new Int32Array(n); this.bx = new Float32Array(n); this.bz = new Float32Array(n); this.bw = new Float32Array(n);
+    for (let o = 0, q = 0; o < N * N; o++) { const c = o * 4; if (!(h0[c] || h0[c + 1] || h0[c + 2] || h0[c + 3])) continue; const i = o % N, j = (o / N) | 0, kx = (i < N / 2 ? i : i - N) * dk, kz = (j < N / 2 ? j : j - N) * dk, k = Math.max(Math.hypot(kx, kz), 1e-6); this.bins[q] = o; this.bx[q] = kx / k; this.bz[q] = kz / k; this.bw[q] = Math.sqrt(G * k); this.rows[j] = 1; q++; } }
+  setSea(s: SeaState) { this.sea = { ...s }; buildH0(0, s, this.h0); this.stats(); this.version++; this.C.stage = 0; }
+  private spectrum(F: Field) { const { ar, ai, br, bi, t } = F, { h0, bins, bx, bz, bw } = this; ar.fill(0); ai.fill(0); br.fill(0); bi.fill(0);
+    for (let q = 0; q < bins.length; q++) { const o = bins[q], a = h0[o * 4], b = h0[o * 4 + 1], c = h0[o * 4 + 2], d = h0[o * 4 + 3], cs = Math.cos(bw[q] * t), sn = Math.sin(bw[q] * t), hr = (a + c) * cs + (d - b) * sn, hi = (a - c) * sn + (b + d) * cs, x = bx[q], z = bz[q];
       // Dx^ = i kx/k h ; paquet A = Dx + i H ; paquet B = Dz
-      const dxr = -hi * kx * ik, dxi = hr * kx * ik, dzr = -hi * kz * ik, dzi = hr * kz * ik;
-      ar[o] = dxr - hi; ai[o] = dxi + hr; br[o] = dzr; bi[o] = dzi;
-    }
-    this.fft.run2(ar, ai); this.fft.run2(br, bi);
-  }
-  private smp(a: Float32Array, x: number, z: number) {
-    const N = this.N, u = (x / this.L) * N, v = (z / this.L) * N, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, m = N - 1;
-    const i0 = i & m, i1 = (i + 1) & m, j0 = (j & m) * N, j1 = ((j + 1) & m) * N;
-    return (a[j0 + i0] * (1 - fu) + a[j0 + i1] * fu) * (1 - fv) + (a[j1 + i0] * (1 - fu) + a[j1 + i1] * fu) * fv;
-  }
+      ar[o] = -hi * x - hi; ai[o] = hr * x + hr; br[o] = -hi * z; bi[o] = hr * z; } }
+  /** Fait avancer un état d'une étape : spectre, puis deux transformées. */
+  private work(F: Field) { if (F.stage === 0) this.spectrum(F); else if (F.stage === 1) this.fft.run2(F.ar, F.ai, this.rows); else if (F.stage === 2) this.fft.run2(F.br, F.bi, this.rows); F.stage++; }
+  private full(F: Field, t: number) { F.t = t; F.stage = 0; while (F.stage < 3) this.work(F); }
+  /** État exact à l'instant t. */
+  update(t: number) { this.time = t; this.full(this.B, t); this.A.t = t - this.H; this.C.t = t + this.H; this.C.stage = 0; this.mix = 1; }
+  /** Avance continue : le calcul d'un état est étalé sur plusieurs pas. */
+  advance(t: number) { this.time = t; const { H } = this; if (t < this.A.t || t > this.B.t + H * 1.5 || this.mix === 1) { this.full(this.A, t); this.full(this.B, t + H); this.C.t = t + 2 * H; this.C.stage = 0; }
+    while (t >= this.B.t) { while (this.C.stage < 3) this.work(this.C); const A = this.A; this.A = this.B; this.B = this.C; this.C = A; A.t = this.B.t + H; A.stage = 0; }
+    const f = (t - this.A.t) / H; if (this.C.stage < 3 && f * 3.2 >= this.C.stage) this.work(this.C); this.mix = Math.min(0.9999, f); }
+  private w: [number, number, number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0, 0, 0];
+  private at(x: number, z: number) { const N = this.N, u = (x / this.L) * N, v = (z / this.L) * N, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, m = N - 1, w = this.w, i0 = i & m, i1 = (i + 1) & m, j0 = (j & m) * N, j1 = ((j + 1) & m) * N; w[0] = j0 + i0; w[1] = j0 + i1; w[2] = j1 + i0; w[3] = j1 + i1; w[4] = (1 - fu) * (1 - fv); w[5] = fu * (1 - fv); w[6] = (1 - fu) * fv; w[7] = fu * fv; }
+  private get(b: Float32Array, a: Float32Array) { const w = this.w, m = this.mix, B = b[w[0]] * w[4] + b[w[1]] * w[5] + b[w[2]] * w[6] + b[w[3]] * w[7]; return m === 1 ? B : B * m + (a[w[0]] * w[4] + a[w[1]] * w[5] + a[w[2]] * w[6] + a[w[3]] * w[7]) * (1 - m); }
   shoal(x: number, z: number) { if (!this.depthAt) return 1; const d = this.depthAt(x, z); return d <= 0 ? 0 : sat(d / 28) ** 0.7; }
   /** Hauteur de la surface en (x,z) en inversant le déplacement horizontal. */
   height(x: number, z: number, it = 2) {
-    const a = this.shoal(x, z); if (a <= 0) return 0; let px = x, pz = z;
-    for (let n = 0; n < it; n++) { const dx = this.smp(this.ar, px, pz), dz = this.smp(this.br, px, pz); px = x - dx * CHOP * a; pz = z - dz * CHOP * a; }
-    return this.smp(this.ai, px, pz) * a;
+    const a = this.shoal(x, z), { A, B } = this; if (a <= 0) return 0; let px = x, pz = z;
+    for (let n = 0; n < it; n++) { this.at(px, pz); px = x - this.get(B.ar, A.ar) * CHOP * a; pz = z - this.get(B.br, A.br) * CHOP * a; }
+    this.at(px, pz); return this.get(B.ai, A.ai) * a;
   }
 }
 

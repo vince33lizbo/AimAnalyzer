@@ -13,3 +13,8 @@ test('la variance spatiale correspond au spectre et la moyenne est nulle', () =>
 });
 test('la houle demandée est obtenue', () => { const o = mk(1, 3); expect(o.hs).toBeGreaterThan(2.2); expect(o.hs).toBeLessThan(3.8); });
 test('coût CPU de la mise à jour', () => { const o = mk(14); for (let i = 0; i < 20; i++) o.update(i); const t = performance.now(); for (let i = 0; i < 50; i++) o.update(i); const ms = (performance.now() - t) / 50; console.log('FFT CPU', ms.toFixed(2), 'ms'); expect(ms).toBeLessThan(25); });
+test('l’avance étalée suit l’état exact', () => {
+  const a = mk(16, 2), b = mk(16, 2); let e2 = 0, h2 = 0, n = 0;
+  for (let i = 1; i < 90; i++) { const t = 10 + i / 30; a.advance(t); if (i % 7) continue; b.update(t); for (let k = 0; k < 60; k++) { const x = k * 37.3, z = k * 91.7, h = b.height(x, z); e2 += (a.height(x, z) - h) ** 2; h2 += h * h; n++; } }
+  console.log('écart relatif', Math.sqrt(e2 / h2).toFixed(4)); expect(Math.sqrt(e2 / h2)).toBeLessThan(0.02);
+});

@@ -66,7 +66,7 @@ export class WorldView {
   private mark(v: SV, l: THREE.Vector3) { const i = v.s.secOf(-l.z); v.fireP[i] = { x: l.x * 0.8, y: Math.max(l.y, deckY(v.s.spec, clamp(-l.z, -v.s.spec.L / 2, v.s.spec.L / 2)) * 0.6), z: l.z }; }
 
   update(dt: number, focus: THREE.Vector3) {
-    const w = this.w, e = this.e, cam = e.cam.position, fx = this.fx, t = w.time, k = e.q.lod; e.wakes.begin(); this.uT += dt; const night = U.uSunDir.value.y < 0.09 && e.sky.elev < 0.09; U.uLamp.value = night ? smooth(0.1, -0.02, e.sky.elev) * 0.42 : w.vis < 6000 ? 0.12 : 0;
+    const w = this.w, e = this.e, cam = e.cam.position, fx = this.fx, t = w.time, base = e.q.lod, /* détail visible : suit la définition calculée et le grossissement optique, pour ne pas dessiner plus fin qu'un pixel */ k = base * clamp(e.inH / 900, 0.55, 1.7) * clamp(0.4663 / Math.tan((e.cam.fov * Math.PI) / 360), 0.8, 8); e.wakes.begin(); this.uT += dt; const night = U.uSunDir.value.y < 0.09 && e.sky.elev < 0.09; U.uLamp.value = night ? smooth(0.1, -0.02, e.sky.elev) * 0.42 : w.vis < 6000 ? 0.12 : 0;
     for (const s of w.ships) if (!this.ships.has(s.id)) this.addShip(s); for (const [id, v] of this.ships) if (!w.ships.includes(v.s)) { v.crew?.dispose(); v.m.dispose(); this.ships.delete(id); }
     for (const v of this.ships.values()) this.shipTick(v, dt, t, cam, k, night);
     // Projectiles
@@ -75,7 +75,7 @@ export class WorldView {
     this.missiles(dt, cam); this.torpedoes(t, cam); this.aircraft(dt, cam); let n = 0; const o = new THREE.Object3D(); for (const m of w.mines) if (!m.dead && n < this.mines.instanceMatrix.count) { o.position.copy(m.pos); o.position.y += 2.4; o.rotation.set(Math.sin(t + m.id) * 0.2, m.id, 0); o.updateMatrix(); this.mines.setMatrixAt(n++, o.matrix); } this.mines.count = n; this.mines.instanceMatrix.needsUpdate = true;
     // Feux de navigation, phares
     if (U.uLamp.value > 0.01) for (const s of w.sites) if (!s.dead && s.pos.distanceTo(cam) < 26000) { const g = (y: number, a: number, r: number, c: [number, number, number]) => fx.parts.add({ x: s.pos.x, y: s.pos.y + y, z: s.pos.z, s0: r, s1: r, life: dt * 1.4 + 0.001, kind: K.Glow, c, a, wind: 0 }); const d = s.pos.distanceTo(cam); if (s.kind === 'phare') { const b = Math.pow(Math.max(0, Math.cos(t * 0.9 - Math.atan2(cam.x - s.pos.x, cam.z - s.pos.z))), 40); g(27, 0.25 + b * 3, 5 + d * 0.004, [9, 7.4, 4.6]); } else if (s.kind === 'plateforme') { g(79, 0.6 + 0.4 * Math.sign(Math.sin(t * 3)), 3 + d * 0.0016, [6, 0.3, 0.2]); fx.parts.add({ x: s.pos.x + 56, y: 60, z: s.pos.z - 32, vy: 9, s0: 1.6, s1: 5, life: 0.8, kind: K.Smoke, c: [0.1, 0.08, 0.06], a: 0.7, heat: 2, wind: 0.6 }); } }
-    this.terr.update(cam, dt, k); this.weather(dt, cam); const wh = (x: number, z: number) => (Math.abs(x - cam.x) + Math.abs(z - cam.z) < 3000 ? w.ocean.height(x, z, 1) : 0); fx.update(dt, cam, wh); fx.tr.end(dt);
+    this.terr.update(cam, dt, base); this.weather(dt, cam); const wh = (x: number, z: number) => (Math.abs(x - cam.x) + Math.abs(z - cam.z) < 3000 ? w.ocean.height(x, z, 1) : 0); fx.update(dt, cam, wh); fx.tr.end(dt);
     for (const d of fx.discs) { const a = d.t / d.life; e.wakes.disc(d.x, d.z, d.r0 + (d.r1 - d.r0) * (1 - (1 - a) ** 2), d.st * (1 - a) * Math.min(1, d.t * 4), d.t, d.amp); }
     if (this.interior && this.interiorShip) this.interior.update(dt, e.post.exposure, this.alarm ? 0.5 + 0.5 * Math.sin(this.uT * 4) : 0);
     this.wakeCenter.copy(focus);

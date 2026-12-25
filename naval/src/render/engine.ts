@@ -8,17 +8,20 @@ import type { SeaState } from '../sim/ocean';
 import { clamp, damp, lerp, smooth } from '../sim/core';
 
 export type Quality = 'bas' | 'moyen' | 'haut' | 'ultra';
-export interface QSet { dpr: number; seg: number; leaf: number; msaa: number; panoW: number; panoH: number; steps: number; tiles: number; shadow: number; refl: number; wake: number; ssao: boolean; parts: number; lod: number; aniso: number }
+/** mp : mégapixels calculés visés ; dpr : densité imposée (essais). */
+export interface QSet { mp: number; dpr?: number; seg: number; leaf: number; msaa: number; panoW: number; panoH: number; steps: number; tiles: number; shadow: number; refl: number; wake: number; ssao: boolean; parts: number; lod: number; aniso: number }
 export const QUALITY: Record<Quality, QSet> = {
-  bas: { dpr: 0.8, seg: 32, leaf: 64, msaa: 0, panoW: 1024, panoH: 256, steps: 28, tiles: 48, shadow: 1024, refl: 0, wake: 512, ssao: false, parts: 2500, lod: 0.5, aniso: 2 },
-  moyen: { dpr: 1, seg: 32, leaf: 32, msaa: 2, panoW: 1536, panoH: 384, steps: 40, tiles: 48, shadow: 2048, refl: 0.35, wake: 1024, ssao: true, parts: 5000, lod: 0.8, aniso: 4 },
-  haut: { dpr: 1.5, seg: 48, leaf: 32, msaa: 4, panoW: 2048, panoH: 512, steps: 56, tiles: 64, shadow: 3072, refl: 0.5, wake: 1024, ssao: true, parts: 8000, lod: 1.2, aniso: 8 },
-  ultra: { dpr: 2, seg: 64, leaf: 32, msaa: 4, panoW: 3072, panoH: 768, steps: 72, tiles: 80, shadow: 4096, refl: 0.75, wake: 2048, ssao: true, parts: 14000, lod: 2, aniso: 16 },
+  bas: { mp: 0.9, seg: 32, leaf: 64, msaa: 0, panoW: 1024, panoH: 256, steps: 28, tiles: 48, shadow: 1024, refl: 0, wake: 512, ssao: false, parts: 2500, lod: 0.5, aniso: 2 },
+  moyen: { mp: 1.5, seg: 32, leaf: 32, msaa: 2, panoW: 1536, panoH: 384, steps: 40, tiles: 48, shadow: 2048, refl: 0.35, wake: 1024, ssao: true, parts: 5000, lod: 0.8, aniso: 4 },
+  haut: { mp: 3.4, seg: 48, leaf: 32, msaa: 4, panoW: 2048, panoH: 512, steps: 56, tiles: 64, shadow: 3072, refl: 0.5, wake: 1024, ssao: true, parts: 8000, lod: 1.2, aniso: 8 },
+  ultra: { mp: 8.3, seg: 64, leaf: 32, msaa: 4, panoW: 3072, panoH: 768, steps: 72, tiles: 80, shadow: 4096, refl: 0.75, wake: 2048, ssao: true, parts: 14000, lod: 2, aniso: 16 },
 };
+/** Paliers d'allègement : d'abord un peu de définition, puis l'occlusion, puis les reflets. La définition ne descend jamais jusqu'au flou. */
+export const LADDER = [{ k: 1, ssao: true, refl: true }, { k: 0.9, ssao: true, refl: true }, { k: 0.8, ssao: false, refl: true }, { k: 0.72, ssao: false, refl: false }, { k: 0.63, ssao: false, refl: false }, { k: 0.55, ssao: false, refl: false }];
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1, 1, 120000); fft: OceanFFT; sky: Sky; ocean: OceanMesh; wakes: WakeMaps; post: Post; q: QSet;
   sun = new THREE.DirectionalLight(0xffffff, 1); /** centre et rayon de la zone couverte par les ombres */ shadowAt = new THREE.Vector3(); shadowR = 140; refRT: THREE.WebGLRenderTarget | null = null; private vcam = new THREE.PerspectiveCamera(); private nTex: THREE.Texture | null = null;
-  /** objets masqués pendant le rendu du reflet */ noReflect: THREE.Object3D[] = []; exposureBias = 1.2; autoExp = 0.2; time = 0; hs = 1;
+  /** objets masqués pendant le rendu du reflet */ noReflect: THREE.Object3D[] = []; exposureBias = 1.2; autoExp = 0.2; time = 0; hs = 1; /** réglage du joueur */ scale = 1; /** allègement automatique : 0 = plein, voir LADDER */ level = 0; inW = 2; inH = 2;
   constructor(public canvas: HTMLCanvasElement, quality: Quality, sea: SeaState, override: Partial<QSet> = {}) {
     this.q = { ...QUALITY[quality], ...override }; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
@@ -35,9 +38,15 @@ export class Engine {
     const a = U.uAmb.value, s = U.uSunCol.value, lum = (a.r * 0.3 + a.g * 0.59 + a.b * 0.11) * 0.9 + (s.r * 0.3 + s.g * 0.59 + s.b * 0.11) * 0.16 * (0.25 + U.uSunDir.value.y); const under = U.uUnder.value > 0.5 ? 3.4 * clamp(1 - this.cam.position.y / 16, 1, 8) : 1;
     const target = clamp(0.62 / Math.pow(Math.max(lum, 0.0009), 0.66), 0.02, 11) * under; this.autoExp = snap ? target : damp(this.autoExp, target, 1.2, dt); this.post.exposure = this.autoExp * this.exposureBias;
   }
-  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, d = Math.min(this.q.dpr, Math.max(devicePixelRatio, this.q.dpr < 1 ? this.q.dpr : 1)); this.r.setPixelRatio(1); const W = Math.max(2, Math.floor(w * d)), H = Math.max(2, Math.floor(h * d)); this.r.setSize(W, H, false); this.post.resize(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.refRT?.dispose(); this.refRT = this.q.refl > 0 ? new THREE.WebGLRenderTarget(Math.floor(W * this.q.refl), Math.floor(H * this.q.refl), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }) : null; }
+  /** Densité de calcul (pixels calculés par pixel CSS) au palier `l`, sans dépasser celle de l'écran. */
+  density(l = this.level) { const css = Math.max(1, (this.canvas.clientWidth || innerWidth) * (this.canvas.clientHeight || innerHeight)), D = this.outDensity(); return clamp((this.q.dpr ?? Math.min(D, Math.sqrt((this.q.mp * 1e6) / css))) * this.scale * LADDER[l].k, 0.25, D * 1.5); }
+  private outDensity() { const css = Math.max(1, (this.canvas.clientWidth || innerWidth) * (this.canvas.clientHeight || innerHeight)); return Math.min(3, devicePixelRatio || 1, Math.sqrt((matchMedia('(pointer:coarse)').matches ? 3.8e6 : 8.5e6) / css)); }
+  resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, D = this.outDensity(), d = this.density(), OW = Math.max(2, Math.round(w * D)), OH = Math.max(2, Math.round(h * D)), W = (this.inW = Math.max(2, Math.round(w * d))), H = (this.inH = Math.max(2, Math.round(h * d))), rf = LADDER[this.level].refl ? this.q.refl : 0; this.post.ssao = this.q.ssao && LADDER[this.level].ssao; this.r.setPixelRatio(1); if (this.canvas.width !== OW || this.canvas.height !== OH) this.r.setSize(OW, OH, false); this.post.resize(W, H, OW, OH); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.refRT?.dispose(); this.refRT = rf > 0 ? new THREE.WebGLRenderTarget(Math.max(2, Math.floor(W * rf)), Math.max(2, Math.floor(H * rf)), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }) : null; }
+  // Durée réelle du travail de la carte graphique, mesurée par barrière de synchronisation (une image sur huit).
+  gpuMs = 0; gpuN = 0; private fence: WebGLSync | null = null; private fenceN = 0;
+  private clock(t0: number) { if (this.fence || ++this.fenceN % 8) return; const gl = this.r.getContext() as WebGL2RenderingContext, f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); if (!f) return; this.fence = f; gl.flush(); const poll = () => { if (this.fence !== f) return; const s = gl.isContextLost() ? gl.WAIT_FAILED : gl.clientWaitSync(f, 0, 0), t = performance.now() - t0; if (s === gl.TIMEOUT_EXPIRED && t < 400) { setTimeout(poll, 2); return; } gl.deleteSync(f); this.fence = null; if (s === gl.WAIT_FAILED) return; this.gpuMs = this.gpuN++ ? this.gpuMs + (t - this.gpuMs) * 0.2 : t; }; setTimeout(poll, 1); }
   render(time: number, dt: number, wakeCenter: THREE.Vector3, wakeNear: number) {
-    const r = this.r, cam = this.cam; r.info.reset(); this.time = time; U.uTime.value = time; cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const t0 = performance.now(), r = this.r, cam = this.cam; r.info.reset(); this.time = time; U.uTime.value = time; cam.updateMatrixWorld(); cam.updateProjectionMatrix();
     this.fft.update(r, time); this.sky.update(time, dt, cam); this.scene.environment = this.sky.env; this.expose(dt);
     const l = this.sun, sd = U.uSunDir.value, sc = U.uSunCol.value, m = Math.max(sc.r, sc.g, sc.b, 1e-4); l.color.setRGB(sc.r / m, sc.g / m, sc.b / m); l.intensity = m; const R = this.shadowR, sh = l.shadow.camera as THREE.OrthographicCamera;
     if (sh.right !== R) { sh.left = sh.bottom = -R; sh.right = sh.top = R; sh.near = 1; sh.far = R * 6; sh.updateProjectionMatrix(); } l.target.position.copy(this.shadowAt); l.position.copy(this.shadowAt).addScaledVector(sd, R * 3); l.target.updateMatrixWorld(); l.updateMatrixWorld();
@@ -47,6 +56,6 @@ export class Engine {
       ou.uRefM.value.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse); const vis = this.noReflect.map(o => o.visible); this.noReflect.forEach(o => (o.visible = false)); r.setClearColor(0, 0); r.setRenderTarget(this.refRT); r.clear(); ou.uRef.value = null; U.uClip.value = 1; r.render(this.scene, v); U.uClip.value = 0; this.noReflect.forEach((o, i) => (o.visible = vis[i])); ou.uRef.value = this.refRT!.texture; r.shadowMap.autoUpdate = false; }
     this.sky.syncDome(cam); this.ocean.update(cam, this.hs); r.setClearColor(0, 1); r.setRenderTarget(this.post.hdr); r.clear();
     const st = l.shadow.map?.depthTexture; ou.uShOn.value = st ? 1 : 0; if (st) { ou.uShT.value = st; ou.uShM.value.copy(l.shadow.matrix); }
-    r.render(this.scene, cam); r.shadowMap.autoUpdate = true; this.post.shafts = 1; this.post.render(r, cam, this.sky.sun, smooth(-0.03, 0.03, this.sky.sun.y) * lerp(1, 0.1, this.sky.params.cover) * (U.uUnder.value > 0.5 ? 0 : 1));
+    r.render(this.scene, cam); r.shadowMap.autoUpdate = true; this.post.shafts = 1; this.post.render(r, cam, this.sky.sun, smooth(-0.03, 0.03, this.sky.sun.y) * lerp(1, 0.1, this.sky.params.cover) * (U.uUnder.value > 0.5 ? 0 : 1)); this.clock(t0);
   }
 }
