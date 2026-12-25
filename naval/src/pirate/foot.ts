@@ -55,7 +55,7 @@ export class Foot {
   /** Avant la simulation des navires : le second garde le cap de la bataille, sauf bord à bord. */
   before() { const p = this.g.p; if (p.ai) { p.ai.order.follow = null; } }
   step(dt: number) {
-    const g = this.g, c = this.crews; if (dt > 0) { this.flag.step(dt); for (const s of g.w.ships) if (c.moored(s)) { s.helm = 0; } this.control(dt); c.step(dt); this.links(); } this.events(); this.hud(dt);
+    const g = this.g, c = this.crews; this.crews.afoot = this.on; if (dt > 0) { this.flag.step(dt); for (const s of g.w.ships) if (c.moored(s)) { s.helm = 0; } this.control(dt); c.step(dt); this.links(); } this.events(); this.hud(dt);
     if (this.on && (!g.p.alive || g.result)) { if (g.result || this.me.ship === g.p || this.me.ship.lost) this.helm(); }
     if (!this.on && !this.chief.down) { this.chief.v = 0; if (dt) this.chief.hp = Math.min(this.chief.max, this.chief.hp + dt * 0.35); }
   }

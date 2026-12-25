@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { TAU, approach, clamp, wrapPi } from '../sim/core';
 import { AI, type PShip, type PWorld } from './sim';
+import { MOW } from './posts';
 import { type PSpec, gunF, hullX, pdeck } from './specs';
 
 /** Réglages du jeu à pied. */
@@ -56,8 +57,8 @@ export function landing(s: PShip, p: THREE.Vector3) {
 
 let ids = 1;
 export class Crews {
-  men: Man[] = []; events: CEvent[] = []; moors: Moor[] = []; /** difficulté 0 à 2 */ diff = 1; private strength = new Map<number, number>(); private wait = new Map<number, number>(); private near = new Map<number, number>(); /** navires rendus : secondes avant la prise */ private prize = new Map<PShip, number>(); private slow = 0;
-  constructor(public w: PWorld, public player: () => PShip) {}
+  men: Man[] = []; events: CEvent[] = []; moors: Moor[] = []; /** difficulté 0 à 2 */ diff = 1; private strength = new Map<number, number>(); private wait = new Map<number, number>(); private near = new Map<number, number>(); /** navires rendus : secondes avant la prise */ private prize = new Map<PShip, number>(); private slow = 0; /** le joueur est à pied : lui aussi peut être fauché */ afoot = false; /** secondes avant la prochaine relève */ private rest = new Map<number, number>();
+  constructor(public w: PWorld, public player: () => PShip) { w.deck = (s, x, y, f, r, max) => this.mow(s, x, y, f, r, max); }
   // ------- Équipages présents -------
   /** Nombre de pirates montrés pour un équipage complet. */
   static size(s: PSpec) { return clamp(Math.round(5 + s.crew * 0.07), 6, 24); }
@@ -92,7 +93,7 @@ export class Crews {
   }
   /** Pertes au canon : des hommes tombent ; hors du combat, la relève monte de la cale. */
   private toll() {
-    for (const s of this.w.ships) { const c = this.strength.get(s.id); if (!c || s.struck || s.lost) continue; const L = this.men.filter(m => m.home === s && !m.down && m.role === 'matelot'), want = Math.ceil((c - 1) * clamp(s.crew / s.spec.crew, 0, 1)); if (L.length > want + 1) { const m = L.find(m => m.ship === s && !m.foe && !m.me && !m.leap); if (m) this.fall(m, false); } else if (L.length < want && !this.men.some(m => m.ship === s && m.side !== s.side && !m.down)) { const m = this.make(s, 1 + Math.floor(this.w.rng.next() * 20), 'matelot'), q = hatches(s.spec)[0]; m.x = q.w + 0.5; m.f = q.f; settle(m, s.spec); } }
+    for (const s of this.w.ships) { const c = this.strength.get(s.id); if (!c || s.struck || s.lost) continue; const L = this.men.filter(m => m.home === s && !m.down && m.role === 'matelot'), want = Math.ceil((c - 1) * clamp(s.crew / s.spec.crew, 0, 1)); if (L.length > want + 1) { const m = L.find(m => m.ship === s && !m.foe && !m.me && !m.leap); if (m) this.fall(m, false); } else if ((this.rest.get(s.id) ?? 0) > 0) this.rest.set(s.id, this.rest.get(s.id)! - 0.5); else if (!this.men.some(m => m.ship === s && m.side !== s.side && !m.down)) { const boss = s !== this.player() && !this.men.some(m => m.home === s && m.role === 'officier' && !m.down); if (!boss && L.length >= want) continue; const m = this.make(s, boss ? 0 : 1 + Math.floor(this.w.rng.next() * 20), boss ? 'officier' : 'matelot'), q = hatches(s.spec)[0]; m.x = q.w + 0.5; m.f = q.f; settle(m, s.spec); } }
   }
   // ------- Navires bord à bord -------
   moored(s: PShip) { return this.moors.some(m => m.a === s || m.b === s); }
@@ -159,6 +160,8 @@ export class Crews {
     if (m.down || m.yield || m.dodge > 0) return; if (m.guard && !shot && Math.abs(wrapPi(Math.atan2(-dx, -df) - m.h)) < 1.2) { this.events.push({ t: 'parade', m, p: this.at(m, undefined, 1.35) }); by.cd = Math.max(by.cd, m.me ? 1.5 : 0.7); by.wind = 0; if (!m.me) m.guard = false; return; }
     m.hp -= n * (m.me ? FOOT.hurt[this.diff] : 1); m.hurt = 1; if (!m.me && m.role === 'matelot') { m.wind = 0; m.aim = 0; m.cd = Math.max(m.cd, 0.5); } if (!m.leap) { const k = m.me ? 0.15 : 0.35; m.x += dx * k; m.f += df * k; settle(m, m.ship.spec); } this.events.push({ t: 'touche', m, p: this.at(m, undefined, 1.2) }); if (!m.foe && by.ship === m.ship) m.foe = by; if (m.hp <= 0) { if (by.side !== m.side) m.home.sunkBy = by.home; this.fall(m, true); }
   }
+  /** Boulet ou mitraille qui passe : les hommes sur son chemin tombent. À la barre, le chef est épargné. -1 : navire sans équipage à pied. */
+  private mow(s: PShip, x: number, y: number, f: number, r: number, max: number) { if (!this.strength.has(s.id)) return -1; let n = 0; for (const m of this.men) { if (n >= max) break; if (m.ship !== s || m.down || m.leap || y < m.y || y > m.y + MOW.h || Math.hypot(m.x - x, m.f - f) > r || (!this.afoot && (m.me || m.role === 'chef'))) continue; this.rest.set(m.home.id, MOW.relief); this.fall(m, false); if (m.home === s) n++; else m.home.kill((m.home.spec.crew / m.home.posts.length) * MOW.cost * m.home.guard, this.w, true); } return n; }
   /** Hors de combat. `toll` : son navire perd la part d'équipage qu'il représentait. */
   private fall(m: Man, toll: boolean) { m.down = 0.001; m.hp = 0; m.wind = 0; m.guard = false; m.leap = null; m.follow = false; this.events.push({ t: 'tombe', m, p: this.at(m) }); if (toll && m.role !== 'chef') m.home.kill((m.home.spec.crew / Crews.size(m.home.spec)) * (m.home === this.player() ? m.home.guard : 1), this.w, true); }
   /** Position dans le monde pendant un saut. */
