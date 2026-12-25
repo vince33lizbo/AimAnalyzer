@@ -8,9 +8,9 @@ export interface Battery { y: number; n: number; f0: number; f1: number; cal: nu
 export interface PSpec {
   id: string; name: string; desc: string; L: number; B: number; T: number; /** hauteur du pont au milieu */ D: number; fc: number; fcF: number; qd: number; qdF: number;
   masts: MastDef[]; guns: Battery[]; crew: number; v: number; turn: number; reload: number; pump: number; teams: number;
-  /** vrai bateau : repères d'histoire, force de 0 à 4, couleurs et pavillon */ real?: string; tier?: number; livery?: { side: Paint; band: Paint; trim: Paint }; flag?: Flag;
+  /** vrai bateau : repères d'histoire, force de 0 à 4, pavillon */ real?: string; tier?: number; flag?: Flag;
 }
-export type Paint = 'tar' | 'oak' | 'dark' | 'red' | 'ochre' | 'cream' | 'navy' | 'gold' | 'inner'; export type Flag = 'pirate' | 'roi' | 'france' | 'angleterre';
+export type Flag = 'pirate' | 'roi' | 'france' | 'angleterre';
 const mast = (name: string, f: number, h: number, w: number, n: 2 | 3, gaff = false): MastDef => ({ name, f, h, r: 0.012 * h + 0.1, gaff, sails: (n === 3 ? [[0.42, 0.3, 1], [0.7, 0.26, 0.82], [0.91, 0.18, 0.6]] : [[0.5, 0.36, 1], [0.86, 0.33, 0.78]]).map(([y, s, k]) => ({ y: y * h, h: s * h, w: w * k })) });
 export const PIRATES: Record<string, PSpec> = {
   cotre: { id: 'cotre', name: 'Cotre', desc: 'Petit, vif, un seul mât. Mieux vaut ne pas le perdre.', L: 22, B: 6.6, T: 2.1, D: 1.7, fc: 0, fcF: 99, qd: 0.7, qdF: -6, masts: [mast('Grand mât', 1.5, 19, 11, 2, true)], guns: [{ y: 2.35, n: 5, f0: -7.6, f1: 6, cal: 9 }], crew: 45, v: 12, turn: 13, reload: 6, pump: 1, teams: 1 },

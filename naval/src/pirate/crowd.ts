@@ -8,7 +8,7 @@ import { DETAIL } from '../render/shipmodel';
 import type { PModel } from './model';
 import type { PShip } from './sim';
 import { pdeck } from './specs';
-import { PAINT_CLOTH, PAINT_WOOD } from './wood';
+import { PAINT_CLOTH, PAINT_WOOD, TATTER } from './wood';
 /** Navires au plus par modèle, trous de coque peints au plus par navire. */
 const CAP = 64, ROWS = 96, HOLES = 16;
 const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uStyle'] as const;
@@ -59,13 +59,14 @@ function clothMat(uMast: Mast3, uTint: { value: THREE.Color }, uMap: { value: TH
  vec3 T=normalize(aB);float an=G<.5?-iA.x:flag?iC.z:0.;
  vec3 objectNormal=turn(normalize(normal+vec3(0.,.25*amp*cos(3.14159*uv.y)/aS.y*3.,0.)+normalize(cross(vec3(0.,1.,0.),T)+vec3(1e-4))*(flag?1.6:3.14159)*amp*cos((flag?9.:3.14159)*uv.x-(flag?uTime*7.-seed:0.))/aS.x),an);`)
       .replace('#include <begin_vertex>', `vec3 M=uMast[int(aX.x+.5)];float top=topOf(aX.x);vec3 q=position+T*amp*bx*by;if(!flag)q.y=mix(position.y*.09+sin(uv.x*24.)*.12,q.y,st);
- vec3 transformed=(G<.5?turn(q+aO,an):turn(q,an)+aO)+vec3(0.,M.y,M.z);bool ok=flag?top>=M.x-.1:G>1.5?top>M.x*.8&&iA.y>.2:mod(floor(iC.x/exp2(aX.z)+.001),2.)>.5;if(!ok)transformed=vec3(0.,M.y,M.z);
+ vec3 transformed=(G<.5?turn(q+aO,an):turn(q,an)+aO)+vec3(0.,M.y,M.z);bool ok=flag?low>.5||top>=M.x-.1:G>1.5?top>M.x*.8&&iA.y>.2:mod(floor(iC.x/exp2(aX.z)+.001),2.)>.5;if(!ok)transformed=vec3(0.,M.y,M.z);
  vS=uv;vI=vec4(G,floor(aX.w*.5),G>1.5?1.:iC.y,sign(iC.w));`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;flat in vec4 vI;uniform vec3 uTint;uniform float uTime,uClip,uWet,uFlash,uStyle;uniform sampler2D uD0,uMap,uMap2,uFlagMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;vec2 dx=dFdx(vS),dy=dFdy(vS);dx.y*=-1.;dy.y*=-1.;vec2 t2=vec2(vS.x,1.-vS.y);vec3 base;
  if(vI.x>2.5){vec4 t=textureGrad(uFlagMap,t2,dx,dy);base=vI.w<0.?vec3(.88,.86,.8):t.rgb*t.rgb;}
  else{if(vI.z<.75){float f=vS.y+(vn2(vec2(vS.x*7.,vI.z*31.))-.5)*.5;if(f>.62+vI.z*.6)discard;}
+  ${TATTER}
   base=uTint*(.78+.4*vn3(vec3(vS*4.,vWp.y*.05)));if(vI.y>.5){vec4 t=vI.y<1.5?textureGrad(uMap,t2,dx,dy):textureGrad(uMap2,t2,dx,dy);base=mix(base,t.rgb*t.rgb,t.a*.92);}
   vec2 p=vS*8.;float uSeed=vI.x*3.;${PAINT_CLOTH}
   float hz=(1.-vI.z)*.55;if(hz>.03&&vn2(vS*vec2(9.,7.)+vI.z*3.)>1.-hz*.6)discard;}
