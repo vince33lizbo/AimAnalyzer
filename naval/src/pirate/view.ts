@@ -6,6 +6,7 @@ import { K } from '../render/fx';
 import { Geo } from '../render/geo';
 import { U } from '../render/glsl';
 import { TAU, clamp, sat } from '../sim/core';
+import { RopeView } from './rope';
 import { Crowd } from './crowd';
 import { PModel } from './model';
 import type { Fallen, PEvent, PShip, PWorld } from './sim';
@@ -15,9 +16,9 @@ const rnd = Math.random, v1 = new THREE.Vector3(), o3 = new THREE.Object3D(); co
 interface Chip { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; s: THREE.Vector3; t: number; wet: boolean }
 interface Tr { x: number; z: number; px: number; pz: number; u: number; t: number }
 export class PView {
-  models = new Map<number, PModel>(); private pieces = new Map<Fallen, THREE.Group>(); private balls: THREE.InstancedMesh; private chips: THREE.InstancedMesh; private list: Chip[] = []; private trails = new Map<number, Tr[]>(); /** maquettes complètes : jusqu'à quelle distance ressentie (m) et combien au plus */ reach = matchMedia('(pointer:coarse)').matches ? { r: 125, max: 5 } : { r: 240, max: 16 }; private acc = 0; private crowd: Crowd; private eye = new THREE.Vector3(); /** grossissement : 1 à l'œil nu, plus petit à la longue-vue */ private mag = 1;
+  models = new Map<number, PModel>(); private pieces = new Map<Fallen, THREE.Group>(); private balls: THREE.InstancedMesh; private chips: THREE.InstancedMesh; private list: Chip[] = []; private trails = new Map<number, Tr[]>(); /** maquettes complètes : jusqu'à quelle distance ressentie (m) et combien au plus */ reach = matchMedia('(pointer:coarse)').matches ? { r: 125, max: 5 } : { r: 240, max: 16 }; private acc = 0; private crowd: Crowd; ropes: RopeView; private eye = new THREE.Vector3(); /** grossissement : 1 à l'œil nu, plus petit à la longue-vue */ private mag = 1;
   constructor(public v: WorldView, public w: PWorld, private audio: GameAudio, private wash: (x: number, z: number) => number) {
-    const g = new Geo(); g.sphere(0, 0, 0, 1, W.iron, 10); this.balls = new THREE.InstancedMesh(g.all(), woodMaterial(undefined, true), MAXB); const c = new Geo(); c.obox([0, 0, 0], [0.09, 0, 0.02], [0, 0.03, 0], [0.03, 0, 0.5], { ...W.oak, c: [0.36, 0.22, 0.11], k: 1 }); this.chips = new THREE.InstancedMesh(c.all(), woodMaterial(undefined, true), MAXC); for (const m of [this.balls, this.chips]) { m.frustumCulled = false; m.count = 0; v.root.add(m); } this.crowd = new Crowd(v.root); this.eye.copy(v.e.cam.position); v.e.shadowInView = true; for (const s of w.ships) this.add(s);
+    const g = new Geo(); g.sphere(0, 0, 0, 1, W.iron, 10); this.balls = new THREE.InstancedMesh(g.all(), woodMaterial(undefined, true), MAXB); const c = new Geo(); c.obox([0, 0, 0], [0.09, 0, 0.02], [0, 0.03, 0], [0.03, 0, 0.5], { ...W.oak, c: [0.36, 0.22, 0.11], k: 1 }); this.chips = new THREE.InstancedMesh(c.all(), woodMaterial(undefined, true), MAXC); for (const m of [this.balls, this.chips]) { m.frustumCulled = false; m.count = 0; v.root.add(m); } this.crowd = new Crowd(v.root); this.ropes = new RopeView(v.root, w); this.eye.copy(v.e.cam.position); v.e.shadowInView = true; for (const s of w.ships) this.add(s);
   }
   /** Une maquette détaillée n'est construite que pour le premier navire de chaque modèle, puis pour ceux qu'on voit de près. */
   add(s: PShip) { this.trails.set(s.id, []); if (!this.crowd.has(s)) this.crowd.open(s, this.model(s)); }
@@ -37,6 +38,7 @@ export class PView {
       case 'pièce': fx.explosion(e.p, 0.34); this.burst(e.p, new THREE.Vector3(0, 1, 0), 14, 12); A.boom(e.p, 0.35); break;
       case 'explosion': { fx.explosion(e.p, 2.4); fx.waterburst(e.p.x, e.p.z, 0.9); for (let i = 0; i < fx.n(30); i++) { const a = rnd() * TAU; P.add({ x: e.p.x + (rnd() - 0.5) * 10, y: e.p.y + 2, z: e.p.z + (rnd() - 0.5) * 10, vx: Math.cos(a) * 8 * rnd(), vy: 10 + rnd() * 30, vz: Math.sin(a) * 8 * rnd(), s0: 4, s1: 16 + rnd() * 12, life: 7 + rnd() * 7, kind: K.Smoke, c: [0.09, 0.08, 0.075], a: 0.9, heat: 1.6, drag: 0.6, wind: 0.5 }); } this.burst(e.p.clone().setY(e.p.y + 3), new THREE.Vector3(0, 1, 0), 170, 46, 2.4); A.boom(e.p, 3); break; }
       case 'choc': A.wood(e.p, 2.6); fx.jolt(e.p, clamp(e.k * 0.14, 0.2, 1)); break;
+      case 'lance': A.wood(e.p, 0.5); break; case 'grappin': A.wood(e.rope.p, 0.9); this.burst(e.rope.p, new THREE.Vector3(0, 1, 0), 6, 5, 0.6); break; case 'corde': A.wood(e.rope.p, 0.7); break;
       case 'coule': A.wood(e.ship.pos, 2); break;
       case 'terre': for (let i = 0; i < 6; i++) P.add({ x: e.p.x, y: e.p.y, z: e.p.z, vx: (rnd() - 0.5) * 7, vy: 4 + rnd() * 7, vz: (rnd() - 0.5) * 7, s0: 0.6, s1: 3, life: 1.6, kind: K.Smoke, c: [0.4, 0.34, 0.24], a: 0.7, g: 6 }); break;
     }
@@ -70,5 +72,5 @@ export class PView {
     if (!s.lost && Math.abs(s.u) > 4 && D < 500) for (const q of [-1, 1]) { const f = sp.L * 0.4, p = s.world(q * (hullX(sp, f, 0.3) + 0.3), 0.2, f, v1); P.add({ x: p.x, y: this.wash(p.x, p.z) + 0.2, z: p.z, vx: bx * 0.5 - s.fz * q * 2.6, vy: 1.4 + rnd() * 2, vz: bz * 0.5 + s.fx * q * 2.6, s0: 0.35, s1: 1.9, life: 0.9, kind: K.Spray, c: [0.86, 0.9, 0.93], a: 0.45 * sat(s.u / 9), g: 7, drag: 0.6, wind: 0.4 }); }
     if (U.uLamp.value > 0.03 && !s.lost && sp.L > 28) { const p = s.world(0, pdeck(sp, -sp.L / 2) + 2.1, -sp.L / 2 - 0.3, v1); P.add({ x: p.x, y: p.y, z: p.z, vx: bx, vz: bz, s0: 1.4, s1: 1.4, life: 0.16, kind: K.Glow, c: [2.6, 1.3, 0.4], a: 0.8, wind: 0, drag: 0 }); }
   }
-  dispose() { this.v.e.shadowInView = false; for (const m of this.models.values()) m.dispose(); this.crowd.dispose(); this.balls.dispose(); this.chips.dispose(); }
+  dispose() { this.ropes.dispose(); this.v.e.shadowInView = false; for (const m of this.models.values()) m.dispose(); this.crowd.dispose(); this.balls.dispose(); this.chips.dispose(); }
 }

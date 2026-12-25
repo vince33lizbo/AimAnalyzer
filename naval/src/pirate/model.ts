@@ -98,6 +98,7 @@ export class PModel {
     for (const m of this.lining) m.visible = s.holes.length > 0 && dist < 400;
     const d = this.u.uDmg.value; const put = (k: number, h = s.holes[k]) => d[k % MAXH].set(h.x, h.y, -h.f, (h.plug >= 1 ? -1 : 1) * h.r * (h.burst ? 1 : 1.5)); for (; this.nh < s.holes.length; this.nh++) put(this.nh); this.u.uDmgN.value = Math.min(MAXH, this.nh); for (let k = Math.max(0, this.nh - MAXH); k < this.nh; k++) if (s.holes[k].plug >= 1 && !this.plugs.has(k)) { this.plugs.set(k, 1); put(k); } this.u.uBurn.value = clamp(s.fire.reduce((a, b) => a + b, 0) * 0.6, 0, 1);
     // gréement
+    if (this.cleared) { this.cleared = false; for (const n of this.masts) for (const f of n.focs) (f.material as THREE.Material).visible = true; }
     const lee = Math.sin(windTo - s.heading) >= 0 ? 1 : -1; if (s.struck && !this.struck) { this.struck = true; this.flagU.uMap.value = art('blanc'); }
     s.masts.forEach((m, i) => { const n = this.masts[i]; n.rig.rotation.y = -this.brace; const cut = m.top < m.h - 0.1; n.u.uHi.value = cut ? m.top : 1e3; n.u.uCord.value = m.top < m.h * 0.42 ? 1 : cut ? 0.5 : 0; for (const q of n.sails) { const S = m.sails[q.j]; q.m.visible = S.ok; if (!S.ok) continue; q.u.uSet.value = q.gaff ? 0.25 + 0.75 * s.set : clamp(s.set * (q.j === 0 && s.sail < 0.9 ? 0.6 : 1) * 1.02, 0.03, 1); q.u.uBelly.value = this.belly * (q.gaff ? lee : 1) * (0.35 + 0.65 * S.k); q.u.uK.value = S.k; for (; q.n < S.holes.length; q.n++) q.u.uH.value[q.n].set(S.holes[q.n].u, S.holes[q.n].v, S.holes[q.n].r, 0); q.u.uHN.value = q.n; } for (const f of n.focs) { f.visible = m.top > m.h * 0.8 && s.set > 0.2; ((f.material as any).userData.b ??= 1); f.scale.x = lee; } if (n.flag) { n.flag.visible = !cut; n.flag.rotation.y = -(windTo - s.heading) + Math.PI; } });
     // pièces : recul ; détruite, elle bascule (ou disparaît dans l'entrepont)
@@ -110,6 +111,9 @@ export class PModel {
     this.masts.forEach((n, mast) => { for (const q of n.sails) sails.push({ g: q.m.geometry, at: q.m.position, mast, kind: q.gaff ? 1 : 0, bit: bit++, low: q.j === 0, map: q.u.uMap.value, flag: null, w: q.u.uSize.value.x, h: q.u.uSize.value.y }); for (const f of n.focs) { f.geometry.computeBoundingBox(); const b = f.geometry.boundingBox!; sails.push({ g: f.geometry, at: f.position, mast, kind: 2, bit: 0, low: false, map: (f.material as THREE.Material).userData.map ?? null, flag: null, w: b.max.z - b.min.z, h: this.s.masts[mast].h * 0.35 }); } if (n.flag) sails.push({ g: n.flag.geometry, at: n.flag.position, mast, kind: 3, bit: 0, low: false, map: null, flag: this.flagU.uMap.value, w: sp.L * 0.075, h: sp.L * 0.05 }); });
     return { hull: lo.hull, poles: lo.poles, yards: lo.yards, sails, tint };
   }
+  /** Visée du joueur : ses voiles se replient à l'image et ses haubans s'effacent, sans rien changer à la marche du bateau. À appeler après `update` ; k de 0 à 1. */
+  clear(k: number) { if (k < 0.02) return; for (const n of this.masts) { for (const q of n.sails) { q.u.uSet.value = Math.min(q.u.uSet.value, 1 - k); if (k > 0.9) q.m.visible = false; } for (const f of n.focs) { (f.material as THREE.Material).visible = k < 0.5; } if (k > 0.5) n.u.uCord.value = 1; } this.cleared = true; }
+  private cleared = false;
   /** Après réparation : la peau et les voiles repartent de l'état de la simulation. */
   refit() { this.nh = 0; this.plugs.clear(); for (const n of this.masts) for (const q of n.sails) q.n = 0; }
   /** Maquette du morceau de mât tombé, avec ses vergues et ses voiles. */
