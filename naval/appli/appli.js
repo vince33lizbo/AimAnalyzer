@@ -7,6 +7,25 @@
   // iOS annonce parfois une mauvaise taille juste après l'ouverture ou une rotation : le jeu se remet en place.
   if (installed) { const again = () => dispatchEvent(new Event('resize')); for (const t of [150, 600, 1500]) setTimeout(again, t); addEventListener('pageshow', () => setTimeout(again, 200)); addEventListener('orientationchange', () => setTimeout(again, 700)); }
 
+  // iPhone verrouillé en portrait : le jeu pivote son image, mais iOS garde sa barre et ses gestes côté portrait.
+  // iOS ignore l'orientation du manifeste et refuse en général le verrouillage ci-dessous : on le tente, puis on explique.
+  if (installed && phone) {
+    const KEY = 'mdf.paysage', seen = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
+    const lock = () => { try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch { /* refusé par iOS */ } };
+    lock(); addEventListener('pointerup', lock, { once: true, capture: true });
+    let tip = null, closed = seen();
+    const look = () => {
+      const turned = app.dataset.rot !== '0' && innerHeight > innerWidth;
+      if (!turned) { tip?.remove(); tip = null; return; } // l'écran est vraiment en paysage
+      if (tip || closed || !window.ui?.menus.visible || window.game?.session || window.pirate?.active || window.pirate?.loading) return;
+      tip = el('div', 'appli-aide appli-tourne'); const card = el('div'), list = el('ol');
+      for (const t of ['Tiens le téléphone droit et glisse le doigt depuis le coin en haut à droite.', 'Touche le cadenas entouré d’une flèche pour l’éteindre.', 'Reviens au jeu et tourne le téléphone.']) list.append(el('li', '', t));
+      const go = el('button', '', 'Continuer comme ça'); go.onclick = () => { closed = true; try { localStorage.setItem(KEY, '1'); } catch { /* sans mémoire */ } tip?.remove(); tip = null; };
+      card.append(el('h2', '', 'Ton iPhone est resté en portrait'), list, go); tip.append(card); app.append(tip);
+    };
+    setTimeout(() => setInterval(look, 400), 1500);
+  }
+
   // Sur ordinateur, la fenêtre de l'appli passe en plein écran au premier clic (le navigateur exige un geste).
   if (installed && fine && !phone) addEventListener('pointerup', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }, { once: true, capture: true });
 
