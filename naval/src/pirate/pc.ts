@@ -87,7 +87,7 @@ export class Desk {
     if (this.foot) return;
     const look = (a: () => number) => { eat(); if (first) { this.goal = a; p.pitch = 0.02; } };
     if (c === 'KeyQ') look(() => p.p.heading - Math.PI / 2); else if (c === 'KeyE') look(() => p.p.heading + Math.PI / 2); else if (c === 'KeyC') { eat(); if (first) { this.helm = !this.helm; if (!this.helm) p.lens.far = Math.max(p.lens.far, 1); } }
-    else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) { p.p.repair = !p.p.repair; p.hud.say(p.p.repair ? 'Équipage aux pompes : rechargement ralenti' : 'Équipage aux canons', 0); } }
+    else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) p.mend(); }
     else if (c === K.relais && p.war) { eat(); if (first) { const L = p.war.choices().slice(0, 4); if (L.length) p.hud.choose(L); else p.hud.say('Aucun autre navire à prendre', 0); } }
   }
   private foe(d: number) { const p = this.p, at = (s: PShip) => s.pos.distanceTo(p.p.pos), T = nextFoe(p.w.ships.filter(s => s.side === 1 && s.alive).sort((a, b) => at(a) - at(b)), p.lock?.alive ? p.lock : null, d); if (!T) return; p.pitch = 0.02; this.goal = () => Math.atan2(T.pos.x - p.p.pos.x, -(T.pos.z - p.p.pos.z)); p.hud.say(`${T.name}, ${Math.round(at(T))} m`, 0); }
