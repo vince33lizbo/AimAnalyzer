@@ -14,6 +14,8 @@
 - Après réunion de l'arme nucléaire : désignation, frappe et nuage au format iPhone ; boutons Contre-missile et Feu sans recouvrement en iPhone paysage, 1100x800 et 1600x900. Aucune erreur.
 - Tir d'un missile antinavire au doigt (choix de l'arme, puis Feu) au format iPhone : le missile part, une cible est désignée d'office.
 - Guerre totale pirate au doigt, au format iPhone : ordres, changement de navire, pause, sortie. Après le troisième gain de fluidité : flotte, avion et nuage nucléaire affichés sans erreur.
+- Bateaux pirates plus résistants : 153 essais sur 153, guerre pirate lancée au format iPhone sans erreur.
+- Nuée de petits bateaux pirates : 153 essais sur 153, bataille affichée au format iPhone sans erreur. En Moyenne, au départ : 288 → 632 ordres de dessin et 0,61 → 0,91 million de triangles par image ; simulation 0,09 → 0,20 ms par pas. À alléger.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
@@ -42,3 +44,10 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - Mer : 395 000 → 105 000 triangles dans la scène du banc (facettes de moins d'un pixel au loin), écume et petites rides lues seulement là où elles se voient, brume calculée une fois au lieu de deux.
 - Coques, îles, arbres, équipages : bruit lu dans une texture au lieu d'être recalculé (`GLSL_NOISE_T`). Même style, mais les taches ne tombent plus aux mêmes endroits.
 - Banc : détail du temps de la carte par élément en Moyenne. `MEASURE_V` périme les anciennes mesures.
+
+## Fluidité du mode pirate en grand nombre (2026-12-25)
+
+- Mêlée de 48 navires (24 par camp), format iPhone 16 Pro en Moyenne, sans carte graphique, même script avant et après (`node tools/perf-pirate.mjs`, `ZOOM=1` pour la longue-vue) : à l'œil nu, 1 182 ordres de dessin par image avant, 266 après, et 1,07 million de triangles avant, 0,67 après ; à la longue-vue, 609 ordres avant, 190 après, et 0,63 million de triangles avant, 0,46 après.
+- `src/pirate/crowd.ts` : les voiliers éloignés d'un même modèle partagent deux ordres de dessin. Mâts brisés, voiles perdues, trous, feu et pavillon amené restent visibles. Le reflet utilise toujours cette version. `PView.reach` règle la distance et le nombre de maquettes complètes (téléphone : 125 m et 5 ; ordinateur : 240 m et 16).
+- Images comparées à 110 m et en mêlée : mêmes couleurs, mêmes silhouettes. Les trous lointains sont peints et non percés.
+- 153 essais réussis, construction correcte. Rien n'a été mesuré sur un vrai téléphone.
