@@ -7,7 +7,7 @@ export const U = {
   uDisp: { value: [null, null, null] as (THREE.Texture | null)[] }, uDeriv: { value: [null, null, null] as (THREE.Texture | null)[] },
   uCasL: { value: new THREE.Vector3(1024, 167, 19) }, uChop: { value: 1.05 }, uMss: { value: 0.03 }, uWindV: { value: new THREE.Vector2(0, 0) },
   uHMap: { value: null as THREE.Texture | null }, uHSize: { value: 1 }, uRain: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector3(1, 0.2, 0) },
-  uLamp: { value: 0 }, uWet: { value: 0 }, uClip: { value: 0 },
+  uLamp: { value: 0 }, uWet: { value: 0 }, uClip: { value: 0 }, uTex: { value: null as THREE.DataArrayTexture | null },
 };
 export const pick = <K extends keyof typeof U>(...k: K[]) => Object.fromEntries(k.map(n => [n, U[n]])) as Pick<typeof U, K>;
 

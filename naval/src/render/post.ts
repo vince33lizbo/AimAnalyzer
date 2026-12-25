@@ -55,8 +55,10 @@ void main(){vec3 e=texture(t,vUv).rgb,b=texture(t,vUv+vec2(0,-1)*px).rgb,d=textu
  vec3 mn=min(min(b,d),min(f,h)),mx=max(max(b,d),max(f,h));vec3 a=min(mn,e)/max(4.*mx,vec3(1e-4)),c=(1.-max(mx,e))/min(4.*mn-4.,vec3(-1e-4));vec3 q=max(-a,c);float w=max(-.1875,min(max(q.r,max(q.g,q.b)),0.))*uS;
  vec3 r=(w*(b+d+f+h)+e)/(4.*w+1.);r+=(h12(gl_FragCoord.xy+fract(uT)*61.)-.5)*.011;o=vec4(r,1.);}`, { t: { value: null }, px: { value: new THREE.Vector2() }, uS: { value: 0.7 }, uT: U.uTime });
   }
+  private sized = '';
   /** w, h : définition de calcul ; ow, oh : définition de l'écran. */
   resize(w: number, h: number, ow = w, oh = h) {
+    /* mêmes tailles : rien à refaire, un changement de palier ne coûte alors aucune saccade */ const key = [w, h, ow, oh, this.samples].join(); if (key === this.sized) return; this.sized = key;
     this.outW = ow; this.outH = oh; if (this.samples) this.fxaa.uniforms.uTh.value.set(0.09, 0.2); else this.fxaa.uniforms.uTh.value.set(0.035, 0.12); this.ldr2?.dispose(); this.big?.dispose(); this.big = null; this.hdr?.dispose(); this.hdr?.depthTexture?.dispose(); this.ao?.dispose(); this.ao2?.dispose(); this.ldr?.dispose(); this.bl.forEach(b => b.dispose());
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.hdr = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: dt });
     const hw = w >> 1, hh = h >> 1; this.ao = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }); this.ao2 = this.ao.clone(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); this.ldr2 = this.ldr.clone(); if (w < ow * 0.985) this.big = new THREE.WebGLRenderTarget(ow, oh, { depthBuffer: false });

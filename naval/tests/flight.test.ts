@@ -12,6 +12,11 @@ function carrier(type: 'chasseur' | 'helico' | 'dronec' | 'drone' = 'chasseur', 
 const run = (w: World, t: number, f?: (t: number) => void, dt = 1 / 30) => { const e = w.time + t; while (w.time < e - 1e-6) { f?.(w.time); w.step(dt); w.events.length = 0; w.logs.length = 0; } };
 /** En l'air directement, à l'altitude et à la vitesse voulues. */
 function aloft(a: Aircraft, y: number, v: number, x = 0, z = -4000, h = 0) { a.state = 'vol'; a.t = 20; a.pos.set(x, y, z); a.heading = h; a.speed = v; a.vel.set(Math.sin(h) * v, 0, -Math.cos(h) * v); a.bank = 0; a.ctl!.sync(); }
+describe('Pilotage : présentation assistée', () => {
+  const pass = (x: number, up: number, assist: boolean) => { const { w, s, a, c } = carrier(); run(w, 1); const d = 2600, f = s.fwd; aloft(a, s.pos.y + 23.6 + d * 0.061 + up, 80, s.pos.x - f.x * (110 + d) - f.z * x, s.pos.z - f.z * (110 + d) + f.x * x, s.heading); c.assist = assist; for (let t = 0; t < 70 && !c.result; t++) run(w, 1, () => { c.thr = a.speed < 76 ? 0.45 : 0.12; }); return c.result; };
+  it('manche lâché, décalé de 60 m et 30 m trop haut : l’assistance ramène dans l’axe et l’appareil se pose', () => { expect(pass(60, 30, true)).toBe('pose'); expect(pass(-60, -20, true)).toBe('pose'); });
+  it('sans assistance, manche lâché, l’appareil ne se pose pas seul', () => { expect(pass(60, 30, false)).not.toBe('pose'); });
+});
 describe('Pilotage : voilure fixe', () => {
   it('catapultage : l’appareil quitte le pont sans toucher l’eau et prend de la vitesse', () => { const { w, a, c } = carrier(); let min = 99; c.thr = 1; run(w, 14, () => { min = Math.min(min, a.pos.y); }); expect(a.state).toBe('vol'); expect(a.dead).toBe(false); expect(min).toBeGreaterThan(10); expect(a.speed).toBeGreaterThan(130); });
   it('manche au neutre : vol en palier stable', () => { const { w, a, c } = carrier(); aloft(a, 600, 220); c.thr = 0.7; run(w, 60); expect(Math.abs(a.pos.y - 600)).toBeLessThan(12); expect(Math.abs(wrapPi(a.heading))).toBeLessThan(0.01); expect(Math.abs(a.bank)).toBeLessThan(0.01); });
