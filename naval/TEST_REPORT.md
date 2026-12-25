@@ -19,6 +19,7 @@
 - Grande bataille pirate réunie (ordinateur, voiles à motifs, mêlée allégée, vue dégagée, collisions, harpons, abordage) : 166 essais sur 166. Au format iPhone, Moyenne, au départ, 48 navires : 632 → 212 ordres de dessin et 0,91 → 0,77 million de triangles ; visée de côté sans voile devant.
 - Même bataille sur ordinateur : souris capturée, et repli quand la page l'interdit ; harpon lancé puis coupé, quitter et reprendre la barre, saut à bord, pont vidé, reddition. La fin de la prise (changement de camp) n'est couverte que par les essais automatiques. Aucune erreur.
 - Style peint et marins fauchés réunis : 171 essais sur 171. Format iPhone, Moyenne, départ de la guerre totale : environ 220 ordres de dessin et 0,77 million de triangles. En 70 s de bataille simulée, 128 marins touchés par des tirs ; ils tombent à leur poste, vus au format iPhone. Vue à la roue et abordage sur ordinateur, flotte, avion et nuage du mode moderne : aucune erreur.
+- Mesure de fluidité pirate réunie : 171 essais sur 171. Mesure lancée au doigt depuis le menu pirate et depuis la pause (format iPhone), puis sur ordinateur : résultat affiché, partie en pause retrouvée intacte. Aucune erreur. Les chiffres obtenus ici, sans carte graphique, ne valent rien.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
