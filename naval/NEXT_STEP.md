@@ -35,6 +35,9 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Vrais navires : `fleet.ts`. Noms, tailles et nombre de canons repris de Wikipédia et de Johnson (1724) ; calibres des pirates, mâtures et tailles du Ranger, du Royal Fortune, du Fancy, du William, du Revenge et des sloops de Rhett sont estimés. Maquettes et pavillons dessinés par le code, aucun modèle récupéré. Les quatre bateaux génériques de `specs.ts` ne servent plus qu'aux tests.
 - Voiles : `sails.ts`, un dessin par navire célèbre, un par camp pour les autres (toile sombre ou rouge : pirates ; toile claire : rois).
 - Chocs : `PWorld.crash` (étrave dans le flanc, frottement, mât brisé, le plus léger souffre le plus). Les boulets touchent aussi les amis ; l'ordinateur retient son tir si un ami est dans l'axe et prévoit les abordages à dix secondes.
+- Carcasses : `PShip.wreck` (hors de combat, encore à la surface) arrête les boulets, même brisée en deux (`solid`, `apart`), pèse trois fois plus au choc. `PWorld.blocked` suit la vraie courbe de trois boulets : le viseur affiche « Angle bloqué par une épave », l'ordinateur attend ou change de cible.
+- Réparer : au combat on colmate (`PATCH` secondes par trou et par équipe, rechargement à 30 %) ; à l'abri (`SAFE` = 260 m sans ennemi à découvert, 8 s sans coup reçu, une île peut cacher) c'est le radoub (`PShip.dock`) : charpente, blessés, canons, voiles, gréement de fortune (`jury`). Un mât abattu ne repousse pas, la fatigue ne descend pas sous 40 % du pire. Moins d'équipage, plus lent.
+- Repli : `AI.away` sous 56 % d'état, au plus un navire sur cinq par camp et deux fois par navire. Les amis visent en priorité ses poursuivants. Carte : cercle vert à l'abri, rouge pointillé sinon, flèche verte pour se dégager, navire en creux = il se replie.
 - Harpons : `rope.ts` (portée, treuil, rupture en haut du fichier) ; `w.hook`, `w.linked`, `w.cut`. Touches G et X, bouton « Harpon » au doigt. Les ennemis proches lancent aussi.
 - Solidité : `LEAK`, `HURT`, `BURST`, `POWDER`, `SINK` en haut de `sim.ts`, et la fatigue de la charpente (`worn`), qui garantit la fin d'un duel. Repères : duel 2 à 4 min, guerre totale 10 à 17 min.
 - Au-delà de 280 m, coque et mâts passent à une version légère (`build(…, true)`).
@@ -58,6 +61,16 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Marins fauchés (téléphone compris) : `posts.ts` tient les postes, partagés par `PWorld.mow` et le dessin ; réglages dans `MOW`. Boulet ou mitraille sur un homme du pont : il tombe, son poste reste vide 20 s, l'équipage perd un quart de ce que cet homme représente. Navires avec équipage à pied : `Crews.mow` par `w.deck`. Le chef est épargné à la barre, pas à pied. Mesuré contre 540f735 : pertes par coup à peu près égales.
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
+
+**Vent et tempête du mode pirate** (branche `naval/meteo`)
+- Règles sans affichage : `src/pirate/weather.ts`. `drive` (vitesse selon l'allure, table `POLAR`, jamais sous 55 %), `tack` (louvoyer : ordinateur et repli), `gage` (avantage du vent), `Weather` (sautes de vent annoncées, cycle des tempêtes). Réglages : `POLAR`, `GAGE`, `GALE`, `PACE`.
+- Guerre totale : une tempête vient toujours, d'abord entre 140 et 220 s, puis revient. Temps « Tempête » : on commence dedans. Petits combats : le vent tourne, mais le temps choisi reste.
+- Avantage du vent : jusqu'à 18 % de dispersion et 8 % de rechargement en moins, pour les deux camps. Tempête : dispersion + 55 %, l'ordinateur ouvre le feu 32 % plus près.
+- Image : `src/pirate/storm.ts`, réglages dans `PEAK`. La mer passe du calme à la tempête par mélange de deux spectres prêts au chargement (`OceanSim.blend`, `OceanFFT.blend`) : même mer pour l'image et la physique, rien à reconstruire en jeu.
+- `Engine.drift` : chemin du vent cumulé. Sans lui, un vent qui tourne ferait bondir nuages, risées et pluie (vent × temps). Nul ailleurs : le mode moderne garde son calcul.
+- Téléphone : 40 % des gouttes, 14 traits de vent au lieu de 30, peu d'embruns, vent de l'image limité à 11,8 m/s pour éviter le motif d'écume coûteux de la mer.
+- Dans la tempête, `PShip.step` retient le roulis d'un bateau peu inondé : sans cela, les chaloupes chaviraient seules.
+- Cadran : `PHud.wind`. Tests : `tests/meteo.test.ts`. Jamais vérifié : fluidité de la tempête sur un vrai téléphone, sons à l'écoute, difficulté ressentie.
 
 **Ensuite**
 - Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
