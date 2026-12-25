@@ -4,7 +4,7 @@ import { MOW, mow, relief, stations } from './posts';
 import * as THREE from 'three';
 import { DEG, G, Rng, TAU, approach, clamp, sat, smooth, wrapPi } from '../sim/core';
 import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './specs';
-import { CORSAIRS, ROYALS, SMALL } from './fleet';
+import { ALL } from './fleet';
 import { type Rope, REACH, cutRopes, gap, harpoon, stepRopes } from './rope';
 
 export type Ammo = 'boulet' | 'ramé' | 'mitraille';
@@ -197,7 +197,7 @@ export interface Land { depth(x: number, z: number): number; empty: boolean }
 export class PWorld {
   ships: PShip[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
   constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
-  add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? [...CORSAIRS, ...ROYALS, ...SMALL].find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
+  add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? ALL.find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
   emit(e: PEvent) { this.events.push(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }

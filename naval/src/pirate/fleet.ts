@@ -31,6 +31,19 @@ const R: Real[] = [
   { id: 'swallow', name: 'HMS Swallow', desc: '50 canons.', real: 'Lancé en 1703, vainqueur de Bartholomew Roberts en 1722.', tier: 3, L: 39.6, B: 10.6, low: [[11, 18], [11, 9]], top: [3, 6], crew: 280, v: 9.6, flag: 'angleterre' },
   { id: 'soleil', name: 'Soleil Royal', desc: '104 canons sur trois ponts.', real: 'Vaisseau amiral de Louis XIV, lancé à Brest en 1669.', tier: 4, L: 61, B: 15.64, T: 6.6, low: [[15, 24], [15, 18], [14, 12]], top: [8, 6], crew: 836, v: 7.4, flag: 'france', col: ['navy', 'ochre', 'gold'] },
 ];
+/** Les géants : la guerre totale où ne combattent que de très grands navires. Côté pirate, les deux premiers ont vraiment été pris par des pirates. */
+const GP: Real[] = [
+  { id: 'cabo', name: 'Nossa Senhora do Cabo', desc: '72 canons. Le géant pris par La Buse.', real: 'Vaisseau portugais capturé avec son trésor en 1721. Ses dimensions sont estimées.', tier: 4, L: 46, B: 12.6, T: 5, low: [[13, 24], [13, 12]], top: [10, 9], crew: 420, v: 8.6, col: ['tar', 'red', 'gold'] },
+  { id: 'ganj', name: 'Ganj-i-Sawai', desc: '62 canons. Le navire au trésor du Grand Moghol.', real: 'Pris par Henry Every en 1695, l’une des plus grosses prises de l’histoire. Ses dimensions sont estimées.', tier: 4, L: 49, B: 13.6, T: 5.2, low: [[12, 18], [12, 12]], top: [7, 9], crew: 600, v: 8.2, col: ['dark', 'ochre', 'gold'] },
+  { id: 'vasa', name: 'Vasa', desc: '64 canons. Lourd de deux ponts de grosses pièces.', real: 'Vaisseau suédois, coulé en 1628 dès sa première sortie, renfloué en 1961. Ici, les pirates l’ont pris.', tier: 4, L: 47.5, B: 11.7, T: 4.8, low: [[12, 24], [12, 24]], top: [8, 6], crew: 445, v: 8.4, col: ['tar', 'red', 'gold'] },
+  { id: 'couronne', name: 'La Couronne', desc: '58 canons, dont d’énormes pièces de 36.', real: 'Grand vaisseau de Richelieu, en service en 1635. Ici, les pirates l’ont pris.', tier: 4, L: 53.5, B: 14.3, T: 5.4, low: [[8, 36], [13, 18]], top: [8, 6], crew: 640, v: 8, col: ['dark', 'red', 'gold'] },
+];
+const GR: Real[] = [
+  { id: 'sovereign', name: 'HMS Sovereign of the Seas', desc: '102 canons.', real: 'Lancé en 1637, couvert de dorures.', tier: 4, L: 51.1, B: 14.2, T: 5.8, low: [[10, 42], [11, 18], [11, 9]], top: [9, 9], crew: 600, v: 7.8, flag: 'angleterre', col: ['tar', 'ochre', 'gold'] },
+  { id: 'victory', name: 'HMS Victory', desc: '104 canons.', real: 'Lancé en 1765, navire de Nelson à Trafalgar. On le visite encore à Portsmouth.', tier: 4, L: 56.7, B: 15.8, T: 6.4, low: [[15, 32], [14, 24], [15, 12]], top: [7, 12], crew: 850, v: 7.8, flag: 'angleterre', col: ['tar', 'ochre', 'cream'] },
+  { id: 'trinidad', name: 'Santísima Trinidad', desc: '112 canons.', real: 'Géant espagnol lancé à La Havane en 1769.', tier: 4, L: 60.1, B: 17, T: 7, low: [[15, 36], [16, 24], [16, 12]], top: [9, 8], crew: 950, v: 7, flag: 'roi', col: ['tar', 'red', 'cream'] },
+  { id: 'ocean', name: 'Océan', desc: '118 canons.', real: 'Trois-ponts français lancé à Brest en 1790.', tier: 4, L: 65.2, B: 16.2, T: 7, low: [[16, 36], [17, 24], [17, 12]], top: [9, 8], crew: 1079, v: 7.6, flag: 'france', col: ['tar', 'cream', 'gold'] },
+];
 /** Petits bateaux armés de l'époque, pour les batailles en grand nombre. Des types courants, pas des navires nommés. */
 const S: Real[] = [
   { id: 'chaloupe', name: 'Chaloupe', desc: '2 canons.', real: 'Embarcation pontée armée d’une pièce par bord.', tier: 0, L: 12, B: 3.8, top: [1, 9], crew: 18, v: 12.6, one: true },
@@ -40,3 +53,6 @@ const S: Real[] = [
 ];
 export const SMALL = S.map(real);
 export const CORSAIRS = P.map(real), ROYALS = R.map(real);
+export const GIANTS = GP.map(real), GIANTS_ROYAL = [ROYALS.find(s => s.id === 'soleil')!, ...GR.map(real)];
+/** Tous les navires, par identifiant. */
+export const ALL = [...CORSAIRS, ...ROYALS, ...SMALL, ...GIANTS, ...GIANTS_ROYAL];
