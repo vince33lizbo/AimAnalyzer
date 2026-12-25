@@ -23,3 +23,5 @@
 - Réunis dans la guerre totale pirate : commandes sur ordinateur, voiles à motifs, mêlée allégée, vue dégagée pour viser, collisions, harpons, pirates à pied et abordage (ordinateur). Bouton Harpon déplacé au-dessus des canons sur ordinateur. Appli installable ajoutée (`appli/`).
 - Réunis : style peint du mode pirate, marins fauchés par les boulets et la mitraille. Vue à la roue adaptée aux marins répartis en plusieurs mailles (`PModel.part`).
 - Réunis : mesure de la fluidité depuis le mode pirate (menu, pause, réglages), fumée des bordées allégée sur téléphone, mâts à l'eau allégés.
+- Accueil simplifié : guerre totale pirate, guerre totale moderne et campagne. Les autres modes sont cachés, leur code reste.
+- Réunis : carcasses qui bloquent boulets et route, réparation lente avec repli, bordée qui pulvérise une chaloupe, galiotes à bombes, mitraille et compteur d'hommes fauchés, couleurs distinctes des deux camps.
