@@ -14,6 +14,7 @@
 - Après réunion de l'arme nucléaire : désignation, frappe et nuage au format iPhone ; boutons Contre-missile et Feu sans recouvrement en iPhone paysage, 1100x800 et 1600x900. Aucune erreur.
 - Tir d'un missile antinavire au doigt (choix de l'arme, puis Feu) au format iPhone : le missile part, une cible est désignée d'office.
 - Guerre totale pirate au doigt, au format iPhone : ordres, changement de navire, pause, sortie. Après le troisième gain de fluidité : flotte, avion et nuage nucléaire affichés sans erreur.
+- Bateaux pirates plus résistants : 153 essais sur 153, guerre pirate lancée au format iPhone sans erreur.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
