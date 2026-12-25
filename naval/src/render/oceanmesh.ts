@@ -102,7 +102,7 @@ export class WakeMaps {
 void main(){float kind=vB.w;float h=0.,f=0.;
  if(kind<.5){float y=abs(vA.x),d=vA.y,B=vA.z,u=vA.w;float age=vB.x,st=vB.y;float n=vn2(vP*.13)*.5+vn2(vP*.41)*.35+vn2(vP*1.3)*.15;float sp=clamp(u/12.,0.,1.6);
   float cw=B*(.42+.14*pow(max(d,0.),.33))*(.75+.5*n);float core=smoothstep(cw,cw*.45,y)*exp(-age/42.)*sp;float edge=exp(-pow((y-cw*.86)/(B*.16+.02*d),2.))*exp(-age/26.)*sp*.55;
-  f=(core*mix(.95,.55,smoothstep(0.,40.,age))+edge)*(.45+.95*n)*st;
+  f=(core*mix(.72,.4,smoothstep(0.,30.,age))+edge*.8)*(.15+1.25*n)*st;
   float k=9.81/max(u*u,6.);float y0=B*.5+d*.31;float env=exp(-pow((y-y0)/(B*.35+d*.075),2.))*exp(-d/420.);float A=.045*u*u*.16*clamp(B/18.,.35,1.4)*st;h=A*env*sin(k*1.25*(d*.6+y*.8)*1.5)*smoothstep(0.,B,d);
   h+=A*.5*exp(-d/160.)*sin(k*d)*smoothstep(y0,y0*.4,y);f+=env*exp(-d/70.)*.75*smoothstep(4.,11.,u)*(.4+n)*st;h-=core*.18;}
  else if(kind<1.5){ // houle d'étrave et clapot le long de la coque : vA=(x/demi-largeur,z/demi-longueur,B,u)
