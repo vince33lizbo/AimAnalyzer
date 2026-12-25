@@ -1,0 +1,9 @@
+Enregistrements sous CC0 1.0 (domaine public) : https://creativecommons.org/publicdomain/zero/1.0/
+Source : paquet npm « game-sound-effects », dont le fichier LICENSE et le README déclarent les sons CC0 1.0.
+Auteurs d'origine selon ce paquet : contributeurs d'OpenGameArt, de Freesound (jeu FSD50K, extraits CC0) et Kenney (kenney.nl).
+Modifications : découpe, filtrage, niveau, conversion mono 32 kHz.
+
+vague1-4 ocean_wave-1..4 | sillage water_flow-3 | pluie rain-1 | vent wind-4 | rotor helicopter-3 | jet airplane-1
+tonnerre thunder-1 | mouette1-3 seagull-2,4,5 | gerbe1-2 splash-3,2 | bulles bubbles-1 | coup1-2 gunshot-2,4 | metal1-2 clang-1,3   (OpenGameArt)
+salle generator-2 | boum1-2 firework-3,1 | douilles casing-3   (Freesound / FSD50K)
+moteur thrusterFire_000 | boum3 explosionCrunch_002   (Kenney)

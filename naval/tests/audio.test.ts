@@ -1,0 +1,3 @@
+import { existsSync, statSync } from 'fs'; import { expect, test } from 'vitest'; import { NAMES, seamless } from '../src/audio/samples';
+test('tous les enregistrements référencés sont livrés avec leur licence', () => { for (const n of NAMES) expect(statSync(`public/sons/${n}.mp3`).size).toBeGreaterThan(1000); expect(existsSync('public/sons/LICENCE.txt')).toBe(true); });
+test('boucle sans claquement au raccord', () => { const r = 32000, x = Float32Array.from({ length: r * 4 }, (_, i) => Math.sin(i * 0.031) * (0.4 + i / (r * 8))); const o = seamless(x, r); let step = 0; for (let i = 1; i < o.length; i++) step = Math.max(step, Math.abs(o[i] - o[i - 1])); expect(Math.abs(o[0] - o[o.length - 1])).toBeLessThan(step * 1.5); });
