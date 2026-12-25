@@ -9,3 +9,5 @@
 - Guerre totale, paysage, image nette, changement de navire, 26 sons enregistrés ; page jouable mise à jour.
 - Branche `naval/pilotage` réunie : pilotage jouable au clavier, à la souris et au doigt, cockpits, sons de vol.
 - Graphismes réunis : textures CC0 Poly Haven, personnages, cabines, avions et arbres détaillés.
+- Équilibrage réuni : fin de guerre nette, ravitaillement, contournement des îles, difficultés étagées.
+- Fluidité, première réunion : réglage propre au téléphone, navires lointains et forêts allégés, veille radar étalée, mesure dans les réglages.
