@@ -7,9 +7,15 @@ const SKIN = [c(0.42, 0.2, 0.11), c(0.2, 0.085, 0.045), c(0.46, 0.26, 0.17)], BO
 /** Allures, répétées sur tout le pont. 0 : capitaine à tricorne ; 1 : gabier rayé à bandana ; 2 : costaud barbu en gilet. */
 export const CREWS = 3;
 const men = new Map<string, THREE.BufferGeometry>();
+/** Même sculpture à gros traits : moins de facettes, menus détails omis. Pour les téléphones. */
+class Rough extends Geo {
+  override tube(a: V3, b: V3, r0: number, r1: number, n: number, m: M, caps = true) { if (Math.max(r0, r1) >= 0.05) super.tube(a, b, r0, r1, Math.min(n, 4), m, caps && r0 > 0.2); }
+  override sphere(x: number, y: number, f: number, r: number, m: M, n = 12, half = false, sy = 1) { if (r >= 0.05) super.sphere(x, y, f, r, m, Math.min(n, r > 0.13 ? 5 : 3), half, sy); }
+  override obox(o: V3, u: V3, v: V3, w: V3, m: M) { if (Math.hypot(...u) * Math.hypot(...v) >= 0.004) super.obox(o, u, v, w, m); }
+}
 /** Un marin debout, regard vers -z, pieds à l'origine. Tête, mains et bottes grossies : elles se lisent de loin. `side` 1 : marine du roi, en bleu et blanc. */
-export function crewman(v: number, side: number): THREE.BufferGeometry {
-  const key = v + '/' + side, old = men.get(key); if (old) return old; const g = new Geo(), king = side === 1, skin = SKIN[v], fat = v === 2 ? 1.25 : v === 1 ? 0.92 : 1.05, B = 1.42;
+export function crewman(v: number, side: number, rough = false): THREE.BufferGeometry {
+  const key = v + '/' + side + rough, old = men.get(key); if (old) return old; const g = rough ? new Rough() : new Geo(), king = side === 1, skin = SKIN[v], fat = v === 2 ? 1.25 : v === 1 ? 0.92 : 1.05, B = 1.42;
   const coat = king ? c(0.03, 0.07, 0.24) : v === 0 ? c(0.3, 0.02, 0.025) : v === 1 ? c(0.42, 0.37, 0.27) : c(0.09, 0.13, 0.05), trou = king ? c(0.42, 0.38, 0.3) : v === 0 ? c(0.05, 0.035, 0.04) : v === 1 ? c(0.05, 0.13, 0.2) : c(0.22, 0.12, 0.05), sash = king ? c(0.42, 0.38, 0.3) : v === 0 ? c(0.4, 0.24, 0.03) : v === 1 ? c(0.4, 0.03, 0.02) : c(0.08, 0.22, 0.24), hair = v === 0 ? c(0.03, 0.015, 0.01) : v === 1 ? c(0.2, 0.07, 0.02) : c(0.26, 0.24, 0.22), dark = c(0.012, 0.01, 0.012);
   for (const q of [-1, 1]) { // jambes arquées, bottes à revers, bras écartés aux grosses mains
     g.tube([q * 0.13 * fat, 0.42, 0], [q * 0.1, 0.8, 0], 0.115, 0.13 * fat, 7, trou); g.tube([q * 0.16 * fat, 0.02, 0.01], [q * 0.135 * fat, 0.44, 0], 0.095, 0.125, 7, LEATHER); g.tube([q * 0.137 * fat, 0.38, 0], [q * 0.133 * fat, 0.47, 0], 0.145, 0.15, 7, tone(LEATHER, 1.35)); g.obox([q * 0.17 * fat, 0.05, -0.08], [0.085, 0, 0], [0, 0.055, 0], [0, 0, 0.17], LEATHER);

@@ -28,7 +28,7 @@ void main(){vec2 u=vUv;if(uUnder>.5)u+=vec2(sin(u.y*18.+uT*1.3),cos(u.x*15.+uT*1
  // étalonnage : ombres froides, hautes lumières chaudes
  float l=dot(c,vec3(.2126,.7152,.0722));c+=mix(vec3(-.006,.002,.012),vec3(.012,.004,-.012),smoothstep(.1,.8,l))*.9;
  // Style peint : couleurs franches, ombres bleutées jamais noires, lumière de miel
- if(uStyle>.5){float m=dot(c,vec3(.2126,.7152,.0722)),st=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(m),c,1.38-.45*st);c=mix(c,c*c*(3.-2.*c),.38);c=mix(vec3(.03,.045,.085),vec3(1.,.985,.94),clamp(c,0.,1.));c+=vec3(.03,.012,-.02)*smoothstep(.35,.9,m);}
+ if(uStyle>.5){float m=dot(c,vec3(.2126,.7152,.0722)),st=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));c=mix(vec3(m),c,mix(.72,1.38-.45*st,smoothstep(.02,.22,m)));c=mix(c,c*c*(3.-2.*c),.38);c=mix(vec3(.03,.045,.085),vec3(1.,.985,.94),clamp(c,0.,1.));c+=vec3(.03,.012,-.02)*smoothstep(.35,.9,m);}
  vec2 v=(vUv-.5)*vec2(uAsp,1.);float r=length(v);c*=1.-(uStyle>.5?.16:.34)*smoothstep(.45,1.15,r);
  if(uView==1){float e=.47;c*=smoothstep(e+.012,e-.01,r);}
  if(uView==2){c=mix(vec3(l),c,.45)*vec3(.92,1.03,1.);c*=.94+.06*sin(vUv.y*900.);}
