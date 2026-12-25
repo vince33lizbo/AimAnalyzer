@@ -31,4 +31,4 @@
 #pir.pc.pur>.lui{right:12px}#pir.pc.pur .croix i{width:0;height:0;box-shadow:none}#pir.pc.pur .croix::before{content:"";position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}#pir.pc.pur.sur .croix::before{background:#ff7a55}#pir.pc.pur.prêt.sur .croix::before{background:var(--or)}
 #pir.pc.pur .anneau{opacity:.8}#pir.pc.pur .anneau.hors{opacity:0}#pir.pc.pur .rep.am{opacity:.6}
 @media (prefers-reduced-motion:reduce){#pir.pc.pur>*{transition:none!important}}
-#pir .pcflotte .deux>div{grid-template-columns:minmax(120px,1fr) 72px}
+#pir .pcflotte .deux>div{grid-template-columns:minmax(156px,1fr) 72px}
