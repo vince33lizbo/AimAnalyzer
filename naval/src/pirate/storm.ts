@@ -10,8 +10,8 @@ import type { SeaState } from '../sim/ocean';
 import type { World } from '../sim/world';
 import { TAU, lerp, sat, smooth } from '../sim/core';
 import type { PWorld } from './sim';
-/** Pleine tempête. `mist` : portée de la brume (m) ; `wind` : vent montré ; `swell` et `len` : hauteur et longueur des grandes vagues. */
-const PEAK = { cover: 0.97, storm: 1, cirrus: 0, vis: 6000, mist: 1500, wind: 19, blow: 11, swell: 7.4, len: 140, /** part de la lumière gardée : un vrai ciel d'orage */ dark: 0.55 };
+/** Pleine tempête. `mist` : portée de la brume (m) ; `wind` : vent montré ; `swell` et `len` : hauteur et longueur des grandes vagues. Plus hautes ou plus courtes, elles cachent trop souvent la cible (mesures dans NEXT_STEP.md). */
+const PEAK = { cover: 0.97, storm: 1, cirrus: 0, vis: 6000, mist: 1500, wind: 19, blow: 11, swell: 5.6, len: 170, /** part de la lumière gardée : un vrai ciel d'orage */ dark: 0.55 };
 /** La mer change de motif d'écume, plus coûteux, au-delà de 12 m/s : le téléphone reste dessous. */
 const LIGHT_WIND = 11.8;
 const rnd = Math.random, v1 = new THREE.Vector3();

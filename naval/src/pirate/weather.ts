@@ -25,6 +25,8 @@ export const point = (off: number) => { const a = Math.abs(wrapPi(off)) / DEG; r
 export type Sky = 'calme' | 'annonce' | 'monte' | 'tempête' | 'retombe';
 /** Ce que la météo change dans le combat. */
 export interface Field { windTo: number; gale: number; rain: number }
+/** Mer assez grosse pour gêner la vue ? Deux seuils, pour que la mâture ne clignote pas quand la mer hésite. `hs` : hauteur des vagues (m). */
+export const heavySea = (was: boolean, hs: number) => hs > (was ? 4.3 : 4.9);
 export class Weather {
   /** direction après la prochaine saute, dès qu'elle est annoncée */ next: number | null = null; sky: Sky = 'calme'; /** messages à montrer */ cues: { msg: string; lvl: 0 | 1 | 2 }[] = [];
   private goal: number; private shift: number; private t: number;

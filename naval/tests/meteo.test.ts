@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { AI, PWorld } from '../src/pirate/sim';
 import { CORSAIRS, ROYALS, SMALL } from '../src/pirate/fleet';
-import { GALE, PACE, Weather, drive, gage, lithe, tack } from '../src/pirate/weather';
+import { GALE, PACE, Weather, drive, gage, heavySea, lithe, tack } from '../src/pirate/weather';
 import { OceanSim, buildH0 } from '../src/sim/ocean';
 import { Rng, wrapPi } from '../src/sim/core';
 const flat = { height: () => 0 }, open = { depth: () => 200, empty: true }, spec = (id: string) => [...CORSAIRS, ...ROYALS, ...SMALL].find(s => s.id === id)!;
-const calm = { wind: 8, windDir: 1, swell: 0.8, swellDir: 1.4, swellLen: 120 }, wild = { ...calm, wind: 11, swell: 7.4, swellLen: 140 };
+const calm = { wind: 8, windDir: 1, swell: 0.8, swellDir: 1.4, swellLen: 120 }, wild = { ...calm, wind: 11, swell: 5.6, swellLen: 170 };
 describe('vent', () => {
   test('on avance à toutes les allures, plus vite le vent dans le dos', () => { for (let a = -Math.PI; a <= Math.PI; a += 0.05) { expect(drive(a)).toBeGreaterThan(0.54); expect(drive(a)).toBeCloseTo(drive(-a), 6); } expect(drive(1)).toBeGreaterThan(1.1); expect(drive(1)).toBeGreaterThan(drive(0)); expect(drive(Math.PI, true)).toBeGreaterThan(drive(Math.PI)); expect(lithe(spec('sloop'))).toBe(true); expect(lithe(spec('soleil'))).toBe(false); });
   test('un vrai bateau file plus vite au largue que face au vent, sans jamais s’arrêter', () => { const go = (h: number) => { const w = new PWorld(flat, open, 1), s = w.add('whydah', 0, 'a', 0, 0, h); w.windTo = 0; for (let i = 0; i < 1800; i++) w.step(1 / 60); return s.u; }; const back = go(0.9), face = go(Math.PI); expect(back).toBeGreaterThan(face * 1.6); expect(face).toBeGreaterThan(4); });
@@ -18,4 +18,5 @@ describe('tempête', () => {
   test('petits combats : le temps choisi reste', () => { const f = { windTo: 1, gale: 0, rain: 0 }, W = new Weather(f, new Rng(5), 0, false, false); for (let t = 0; t < 600; t += 0.1) W.step(0.1); expect(f.gale).toBe(0); });
   test('le passage d’une mer à l’autre arrive exactement à la mer voulue', () => { const o = new OceanSim(calm), hs = o.hs; o.prepare(wild); expect(o.hs).toBeCloseTo(hs, 5); o.blend(1); expect(o.hs).toBeCloseTo(new OceanSim(wild).hs, 5); expect(o.hs).toBeGreaterThan(4); const h = buildH0(0, wild); let gap = 0; for (let i = 0; i < h.length; i++) gap = Math.max(gap, Math.abs(h[i] - o.h0[i])); expect(gap).toBeLessThan(1e-6); });
   test('la mer seule ne coule aucun bateau, même le plus petit', () => { const o = new OceanSim(calm); o.prepare(wild); o.blend(1); const w = new PWorld(o, open, 1); w.windTo = 1; w.gale = 1; const L = [...SMALL, ...CORSAIRS, ...ROYALS]; /* assez loin les uns des autres pour ne pas se heurter */ const S = [0, 1].flatMap(k => L.map((s, i) => { const b = w.add(s.id, 0, s.name, (i % 5) * 900 + k * 5000, Math.floor(i / 5) * 900, i * 1.3 + k * 2); b.helm = (i % 3) - 1; return b; })); let roll = 0; for (let i = 0; i < 60 * 80; i++) { o.advance(w.time); w.step(1 / 60); for (const s of S) roll = Math.max(roll, Math.abs(s.roll)); } expect(S.filter(s => !s.alive).map(s => s.name)).toEqual([]); expect(roll).toBeLessThan(0.8); void GALE; });
+  test('ma mâture s’efface en pleine tempête, revient dès que la mer tombe, et ne clignote pas', () => { const hs = (wind: number, swell: number, swellLen: number) => new OceanSim({ ...calm, wind, swell, swellLen }).hs, rain = hs(13, 1.9, 155); expect(heavySea(false, new OceanSim(wild).hs)).toBe(true); /* même par temps de pluie, elle revient */ expect(heavySea(true, rain)).toBe(false); let on = false, flips = 0; for (let i = 0; i < 400; i++) { const n = heavySea(on, 4.6 + 0.25 * Math.sin(i)); if (n !== on) flips++; on = n; } expect(flips).toBe(0); });
 });

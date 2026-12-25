@@ -70,6 +70,8 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - `Engine.drift` : chemin du vent cumulé. Sans lui, un vent qui tourne ferait bondir nuages, risées et pluie (vent × temps). Nul ailleurs : le mode moderne garde son calcul.
 - Téléphone : 40 % des gouttes, 14 traits de vent au lieu de 30, peu d'embruns, vent de l'image limité à 11,8 m/s pour éviter le motif d'écume coûteux de la mer.
 - Dans la tempête, `PShip.step` retient le roulis d'un bateau peu inondé : sans cela, les chaloupes chaviraient seules.
+- Lisibilité par grosse mer (demande de Vincent) : au-delà de 4,9 m de vagues (`heavySea`, retour sous 4,3 m, donc jamais de clignotement), toute la mâture du joueur s'efface (`PModel.bare`, fondu `uSee`), même sans viser. L'image seule change ; le croquis d'avaries montre toujours les mâts. L'œil monte de 5 m (`LIFT`), ne roule plus avec le bateau, et les repères des trois ennemis les plus proches descendent juste au-dessus de leurs mâts.
+- Pourquoi `PEAK.swell` 5,6 m et `len` 170 m : part du temps où une vague cache la coque visée à 200 m. Houle 7,4 m / 140 m et ancienne caméra : 38 %. 6 m / 180 m : 20 %, et 4 à 7 % avec l'œil monté de 4 à 6 m et stable. Les mâts ennemis ne sont jamais cachés.
 - Cadran : `PHud.wind`. Tests : `tests/meteo.test.ts`. Jamais vérifié : fluidité de la tempête sur un vrai téléphone, sons à l'écoute, difficulté ressentie.
 
 **Ensuite**
