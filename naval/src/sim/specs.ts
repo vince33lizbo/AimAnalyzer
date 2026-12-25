@@ -13,8 +13,8 @@ export const WEAPONS: Record<string, WeaponSpec> = Object.fromEntries([
   W({ id: 'g127', name: 'Canon 127 mm', kind: 'gun', cal: 127, v0: 808, rpm: 20, barrels: 1, range: 19000, dmg: 105, pen: 60, blast: 5.5, mrad: 1.7, train: 30, ammo: 600, body: 'g127' }),
   W({ id: 'g127d', name: 'Tourelle double 127 mm', kind: 'gun', cal: 127, v0: 790, rpm: 28, barrels: 2, range: 15500, dmg: 95, pen: 55, blast: 5.5, mrad: 2.6, train: 25, ammo: 900, body: 'g127d' }),
   W({ id: 'g130d', name: 'Tourelle double 130 mm', kind: 'gun', cal: 130, v0: 850, rpm: 34, barrels: 2, range: 20000, dmg: 105, pen: 62, blast: 5.5, mrad: 2.0, train: 25, ammo: 500, body: 'g130d' }),
-  W({ id: 'g76', name: 'Canon 76 mm', kind: 'gun', cal: 76, v0: 915, rpm: 80, barrels: 1, range: 13000, dmg: 34, pen: 25, blast: 3.5, mrad: 1.8, train: 60, ammo: 500, body: 'g76' }),
-  W({ id: 'g57', name: 'Canon 57 mm', kind: 'gun', cal: 57, v0: 1035, rpm: 180, barrels: 1, range: 10000, dmg: 17, pen: 15, blast: 2.6, mrad: 2.0, train: 57, ammo: 1000, body: 'g57' }),
+  W({ id: 'g76', name: 'Canon 76 mm', kind: 'gun', cal: 76, v0: 915, rpm: 80, barrels: 1, range: 13000, dmg: 55, pen: 25, blast: 3.5, mrad: 1.8, train: 60, ammo: 500, body: 'g76' }),
+  W({ id: 'g57', name: 'Canon 57 mm', kind: 'gun', cal: 57, v0: 1035, rpm: 180, barrels: 1, range: 10000, dmg: 33, pen: 15, blast: 2.6, mrad: 2.0, train: 57, ammo: 1000, body: 'g57' }),
   W({ id: 'mg', name: 'Affût 25 mm', kind: 'mg', cal: 25, v0: 1100, rpm: 200, barrels: 1, range: 2600, dmg: 3.5, pen: 8, blast: 0.8, mrad: 3.5, train: 60, ammo: 1500, body: 'mg' }),
   W({ id: 'ciws', name: 'CIWS 20 mm', kind: 'ciws', cal: 20, v0: 1100, rpm: 4500, barrels: 6, range: 1900, dmg: 1.4, pen: 6, mrad: 2.4, train: 115, ammo: 6200, pk: 0.3, body: 'ciws' }),
   W({ id: 'ciws30', name: 'CIWS 30 mm', kind: 'ciws', cal: 30, v0: 1050, rpm: 4200, barrels: 7, range: 2300, dmg: 2.4, pen: 10, mrad: 2.6, train: 100, ammo: 5000, pk: 0.3, body: 'ciws30' }),
@@ -50,7 +50,7 @@ const H = (h: Partial<Hull>): Hull => ({ rake: 9, flare: 1.4, pw: 1.75, pd: 2.5,
 const FWD: [number, number] = [0, 145], AFT: [number, number] = [180, 145], STB: [number, number] = [90, 95], PRT: [number, number] = [-90, 95];
 
 const LIST: ShipSpec[] = [
-  { id: 'patrouilleur', name: 'Classe Vigie', type: 'Patrouilleur', role: 'Patrouille rapide, harcèlement', L: 62, B: 9.8, T: 2.8, D: 3.9, disp: 780, vmax: 30, tau: 18, turn: 0.9, hp: 950, crew: 32,
+  { id: 'patrouilleur', name: 'Classe Vigie', type: 'Patrouilleur', role: 'Patrouille rapide, harcèlement', L: 62, B: 9.8, T: 2.8, D: 3.9, disp: 780, vmax: 30, tau: 18, turn: 0.9, hp: 760, crew: 32,
     hull: H({ rake: 5, sheer: 1.5, flare: 1.1, tr: 0.82 }), armor: { belt: 8, deck: 6, turret: 6, sup: 5 }, radar: { range: 22000, h: 15 }, sonar: { active: 0, passive: 900 }, noise: 128, rcs: 0.35, fuel: 90, dcTeams: 1, decoys: 6, transport: '10 commandos, 1 embarcation rapide', cost: 180, bridge: { f: 8.5, y: 9.4 },
     mounts: [{ w: 'g57', f: 18, y: 4.5, arc: FWD }, { w: 'mg', f: -4, x: 3.1, y: 6.9, arc: STB }, { w: 'mg', f: -4, x: -3.1, y: 6.9, arc: PRT }, { w: 'ssm', f: -13, y: 4, ammo: 4, arc: [0, 180] }],
     blocks: [{ f0: -9, f1: 13, w: 8.2, y0: 3.9, y1: 6.8, s: 0.5, sf: 1.6, k: 'w' }, { f0: 1, f1: 11, w: 6.8, y0: 6.8, y1: 9.8, s: 0.6, sf: 1.2, sa: 0.5, k: 'b' }],

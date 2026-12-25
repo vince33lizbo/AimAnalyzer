@@ -21,7 +21,7 @@ export class FleetAI {
   }
   step(dt: number) {
     if ((this.t -= dt) <= 0) { this.t = 2; for (const [id, g] of this.groups) this.command(id, g); }
-    for (const s of this.w.ships) { const b = s.brain; if (!b || !s.alive || (s.id === this.w.playerId)) continue; if ((b.think -= dt) <= 0) { b.think = 0.8 + this.w.rng.next() * 0.5; this.think(s, b); } s.autoHeading = b.desired; s.throttle = b.speed; }
+    for (const s of this.w.ships) { const b = s.brain; if (!b || !s.alive || (s.id === this.w.playerId && !this.w.autopilot)) continue; if ((b.think -= dt) <= 0) { b.think = 0.8 + this.w.rng.next() * 0.5; this.think(s, b); } s.autoHeading = b.desired; s.throttle = b.speed; }
   }
   private known(side: number) { return [...this.w.tracks[side].values()].filter(t => (t.kind === 'surface' || t.kind === 'sous-marin') && this.w.ship(t.id)?.alive); }
   /** Commandement : rapport de forces, posture, salve coordonnée « time-on-target ». */
@@ -47,7 +47,7 @@ export class FleetAI {
     // --- Aviation ---
     if (s.spec.air && (b.airT -= 1) <= 0) { b.airT = 9; const n = (m: string) => w.air.filter(a => a.home === s && a.mission === m && !a.dead).length; const aim = bt ?? (g ? { x: g.wx, z: g.wz } : { x: s.pos.x, z: s.pos.z }); if (s.air.drone && n('recon') < 1) w.launchAir(s, 'drone', 'recon', (aim.x + s.pos.x) / 2, (aim.z + s.pos.z) / 2); else if (s.air.helico && n('asm') < (s.spec.id === 'fregate' ? 1 : 2) && (sub || s.spec.sonar.active || n('asm') < 1)) w.launchAir(s, 'helico', 'asm', sub?.x ?? s.pos.x + s.fwd.x * 5000, sub?.z ?? s.pos.z + s.fwd.z * 5000); else if (s.air.chasseur && n('patrouille') < 2) w.launchAir(s, 'chasseur', 'patrouille', s.pos.x, s.pos.z); else if (s.air.chasseur && bt && bt.kind === 'surface' && bt.q > 0.4 && dist2d(bt, s.pos) < 60000 && n('frappe') < 6 && s.air.chasseur > 4) { w.launchAir(s, 'chasseur', 'frappe', bt.x, bt.z, bt.id); b.airT = 2; } else if (s.air.dronec && bt && n('frappe') < 2) w.launchAir(s, 'dronec', 'frappe', bt.x, bt.z, bt.id); }
     // --- Objectif de manœuvre ---
-    let ox = s.pos.x + s.fwd.x * 3000, oz = s.pos.z + s.fwd.z * 3000, want = 0, ref: { x: number; z: number } | null = null, spd = 0.65; const hurt = s.integrity < 0.32 || s.floodAvg > 0.3 || s.fireTotal > 2.2; const civil = s.spec.id === 'transport' || s.spec.id === 'soutien'; const isL = g && g.leader === s.id; b.state = 'transit';
+    let ox = s.pos.x + s.fwd.x * 3000, oz = s.pos.z + s.fwd.z * 3000, want = 0, ref: { x: number; z: number } | null = null, spd = 0.65; const hurt = !g?.hold && s.integrity < 0.24 || s.floodAvg > 0.3 || s.fireTotal > 2.2; const civil = s.spec.id === 'transport' || s.spec.id === 'soutien'; const isL = g && g.leader === s.id; b.state = 'transit';
     const threat = bt && w.ship(bt.id); const flee = b.order === 'repli' || (g?.posture === 'repli' && b.order === 'libre') || (hurt && b.order !== 'tenir' && b.order !== 'attaquer');
     if (flee && T.length) { const c = T.reduce((a, t) => ({ x: a.x + t.x / T.length, z: a.z + t.z / T.length }), { x: 0, z: 0 }); ref = c; want = 60000; spd = 1; b.state = 'repli'; if (hurt && s.smokeT < w.time && bt && dist2d(bt, s.pos) < 16000) { s.smokeT = w.time + 90; w.emit({ t: 'smoke', pos: s.pos.clone(), ship: s.id }); } }
     else if (b.order === 'aller' || b.order === 'tenir') { ox = b.x; oz = b.z; const d = dist2d(b, s.pos); spd = d < 500 ? 0 : clamp(d / 2500, 0.3, 0.9); b.state = d < 500 ? 'en position' : 'en route'; }
