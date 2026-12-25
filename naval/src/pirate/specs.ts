@@ -7,7 +7,7 @@ export interface MastDef { name: string; f: number; h: number; r: number; sails:
 export interface Battery { y: number; n: number; f0: number; f1: number; cal: number }
 export interface PSpec {
   id: string; name: string; desc: string; L: number; B: number; T: number; /** hauteur du pont au milieu */ D: number; fc: number; fcF: number; qd: number; qdF: number;
-  masts: MastDef[]; guns: Battery[]; crew: number; v: number; turn: number; reload: number; pump: number; teams: number;
+  masts: MastDef[]; guns: Battery[]; /** mortiers à bombes sur pivot, au milieu du pont : stations et calibre */ mortars?: { f: number[]; cal: number }; crew: number; v: number; turn: number; reload: number; pump: number; teams: number;
   /** vrai bateau : repères d'histoire, force de 0 à 4, pavillon */ real?: string; tier?: number; flag?: Flag;
 }
 export type Flag = 'pirate' | 'roi' | 'france' | 'angleterre';
