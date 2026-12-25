@@ -1,0 +1,174 @@
+// Mode pirate sur PC, équipages à pied (sans affichage) : pirates sur le pont, combats au sabre et au pistolet,
+// passage d'un navire à l'autre, navires tenus bord à bord, prise d'un navire. Rien de tout cela n'existe sur téléphone.
+// Repère d'un homme : celui de son navire (x tribord, f avant) ; `h` est son cap par rapport à la proue.
+import * as THREE from 'three';
+import { TAU, approach, clamp, wrapPi } from '../sim/core';
+import { AI, type PShip, type PWorld } from './sim';
+import { type PSpec, gunF, hullX, pdeck } from './specs';
+
+/** Réglages du jeu à pied. */
+export const FOOT = {
+  walk: 3.3, run: 5.7, /** portée du sabre, demi-angle du coup */ reach: 2.3, arc: 1.1,
+  /** points de vie */ hp: { matelot: 3, officier: 8, chef: 10 }, sabre: 1.6, pistol: 4, reload: 2.8,
+  /** distance à laquelle on saute d'un navire à l'autre, et portée du grappin lancé à la main */ leap: 9, grapple: 24,
+  /** par difficulté : dégâts reçus par le joueur, adversaires qui l'attaquent en même temps */ hurt: [0.6, 1, 1.35], ring: [1, 2, 3],
+};
+export type Role = 'matelot' | 'officier' | 'chef';
+export interface Leap { from: THREE.Vector3; to: PShip; x: number; f: number; t: number; d: number }
+export interface Man {
+  id: number; ship: PShip; /** navire d'origine */ home: PShip; side: number; role: Role; x: number; f: number; y: number; h: number;
+  hp: number; max: number; musket: boolean; post: { x: number; f: number; h: number }; /** joué par le joueur */ me: boolean; foe: Man | null; seek: number;
+  /** coup préparé : secondes avant qu'il porte */ wind: number; cd: number; aim: number; load: number; guard: boolean; leap: Leap | null; /** secondes depuis la chute */ down: number; yield: boolean; follow: boolean; call: number;
+  /** animation : vitesse, phase de marche, coup donné, coup reçu, recul du pistolet, joie */ v: number; walk: number; swing: number; hurt: number; kick: number; cheer: number; seed: number;
+}
+export type CEvent = { t: 'lame' | 'touche' | 'parade' | 'tombe' | 'saut' | 'pose'; m: Man; p: THREE.Vector3 } | { t: 'pistolet'; m: Man; p: THREE.Vector3; to: THREE.Vector3 } | { t: 'aborde'; from: PShip; to: PShip } | { t: 'grappin'; a: PShip; b: PShip } | { t: 'pris'; ship: PShip };
+/** Deux navires tenus bord à bord. */
+export interface Moor { a: PShip; b: PShip; t: number; idle: number; gap: number }
+
+// ------- Ponts -------
+export const hatches = (s: PSpec) => [{ f: s.L * 0.09, w: s.B * 0.12 + 0.1, l: s.L * 0.035 + 0.1 }, ...(s.L > 28 ? [{ f: -s.L * 0.155, w: s.B * 0.1 + 0.1, l: s.L * 0.025 + 0.1 }] : [])];
+export const wheelF = (s: PSpec) => -s.L * 0.28;
+export function floorY(s: PSpec, x: number, f: number) { const y = pdeck(s, f); for (const q of hatches(s)) if (Math.abs(x) < q.w && Math.abs(f - q.f) < q.l) return y + 0.37; return y; }
+/** Demi-largeur où l'on peut marcher. */
+export const width = (s: PSpec, f: number) => Math.max(0.25, hullX(s, f, pdeck(s, f) + 0.02) - 0.55);
+interface Disc { x: number; f: number; r: number }
+const blocks = new Map<string, Disc[]>();
+/** Mâts, roue, canons, tonneaux et chaloupe : ce que l'on contourne. */
+export function obstacles(s: PSpec): Disc[] {
+  const c = blocks.get(s.id); if (c) return c; const L: Disc[] = s.masts.map(m => ({ x: 0, f: m.f, r: m.r + 0.35 }));
+  for (const b of s.guns) if (b.y > s.D) for (let i = 0; i < b.n; i++) for (const q of [-1, 1]) { const f = gunF(b, i); L.push({ x: q * Math.max(0.6, hullX(s, f, b.y) - 0.6), f, r: 0.62 }); }
+  L.push({ x: 0, f: wheelF(s), r: 0.55 }); for (let i = 0; i < 5; i++) { const f = -s.L * 0.04 - i * 0.75; if (!s.masts.some(m => Math.abs(m.f - f) < 0.9)) L.push({ x: (i % 2 ? 1 : -1) * s.B * 0.1 + 0.2, f, r: 0.5 }); } if (s.L > 28) for (let i = -2; i <= 2; i++) L.push({ x: s.B * 0.2, f: s.L * 0.02 + 1.6 + i * s.L * 0.032, r: 0.95 });
+  blocks.set(s.id, L); return L;
+}
+/** Garde un homme sur le pont et hors des obstacles. */
+export function settle(m: { x: number; f: number }, s: PSpec) {
+  const E = s.L / 2; for (const o of obstacles(s)) { const dx = m.x - o.x, df = m.f - o.f, r = o.r + 0.22, d = Math.hypot(dx, df); if (d < r) { const k = d > 0.01 ? r / d : 0; m.x = o.x + (k ? dx * k : r); m.f = o.f + df * k; } }
+  m.f = clamp(m.f, -E + 0.9, E * 0.8); const w = width(s, m.f); m.x = clamp(m.x, -w, w);
+}
+/** Écart entre deux coques (négatif si elles se touchent), points les plus proches et direction de a vers b. */
+export function between(a: PShip, b: PShip) {
+  let gap = 1e9, nx = 1, nz = 0, fa = 0, fb = 0; const N = 7; for (let p = -N; p <= N; p++) { const u = (p / N) * a.spec.L * 0.46, ra = Math.max(0.6, hullX(a.spec, u, 0.8)), ax = a.pos.x + a.fx * u, az = a.pos.z + a.fz * u; for (let q = -N; q <= N; q++) { const v = (q / N) * b.spec.L * 0.46, dx = b.pos.x + b.fx * v - ax, dz = b.pos.z + b.fz * v - az, d = Math.hypot(dx, dz) || 0.01, g = d - ra - Math.max(0.6, hullX(b.spec, v, 0.8)); if (g < gap) { gap = g; nx = dx / d; nz = dz / d; fa = u; fb = v; } } } return { gap, nx, nz, fa, fb };
+}
+/** Endroit du pont de `s` le plus proche d'un point du monde, et sa distance au bord. */
+export function landing(s: PShip, p: THREE.Vector3) {
+  const l = s.local(p, new THREE.Vector3()), sp = s.spec; let best = { x: 0, f: 0, d: 1e9 }; for (let i = -12; i <= 9; i++) { const f = (i / 12) * sp.L * 0.46, w = width(sp, f), x = clamp(l.x, -w, w), d = Math.hypot(l.x - x, -l.z - f); if (d < best.d) best = { x, f, d }; } const w = width(sp, best.f); return { x: clamp(best.x, -w + 0.5, w - 0.5), f: best.f, d: best.d };
+}
+
+let ids = 1;
+export class Crews {
+  men: Man[] = []; events: CEvent[] = []; moors: Moor[] = []; /** difficulté 0 à 2 */ diff = 1; private strength = new Map<number, number>(); private wait = new Map<number, number>(); private near = new Map<number, number>(); /** navires rendus : secondes avant la prise */ private prize = new Map<PShip, number>(); private slow = 0;
+  constructor(public w: PWorld, public player: () => PShip) {}
+  // ------- Équipages présents -------
+  /** Nombre de pirates montrés pour un équipage complet. */
+  static size(s: PSpec) { return clamp(Math.round(6 + s.crew * 0.07), 8, 24); }
+  private make(s: PShip, i: number, role: Role): Man {
+    const r = this.w.rng, sp = s.spec, g = sp.guns.filter(b => b.y > sp.D), slots: { x: number; f: number; h: number }[] = []; for (const b of g) for (let k = 0; k < b.n; k++) for (const q of [-1, 1]) { const f = gunF(b, k) + 0.75; slots.push({ x: q * Math.max(0.4, width(sp, f) - 1), f, h: (q * Math.PI) / 2 }); }
+    let post = i > 0 && i - 1 < slots.length && i % 2 ? slots[((i - 1) * 7) % slots.length] : { x: r.range(-0.8, 0.8) * width(sp, 0), f: r.range(-0.42, 0.34) * sp.L, h: r.range(0, TAU) }; if (role !== 'matelot') post = { x: role === 'chef' ? 0 : 1, f: wheelF(sp) - 0.95, h: 0 }; const hp = FOOT.hp[role];
+    const m: Man = { id: ids++, ship: s, home: s, side: s.side, role, x: post.x, f: post.f, y: 0, h: post.h, hp, max: hp, musket: role === 'matelot' && i % 4 === 2, post, me: false, foe: null, seek: r.next(), wind: 0, cd: r.range(0.3, 1.2), aim: 0, load: 0, guard: false, leap: null, down: 0, yield: false, follow: false, call: 0, v: 0, walk: r.next() * 6, swing: 0, hurt: 0, kick: 0, cheer: 0, seed: r.next() };
+    settle(m, sp); m.y = floorY(sp, m.x, m.f); this.men.push(m); return m;
+  }
+  /** Hommes debout à bord d'un navire, d'un camp donné. */
+  aboard(s: PShip, side = s.side) { return this.men.filter(m => m.ship === s && m.side === side && !m.down && !m.yield && !m.leap); }
+  manned(s: PShip) { return this.strength.has(s.id); }
+  /** Arme ou désarme les navires selon leur distance. Le chef est ajouté par `chief`. */
+  private muster() {
+    const w = this.w, P = this.player(), L = w.ships.filter(s => !s.lost && !s.broken).map(s => ({ s, d: s.pos.distanceTo(P.pos) })).sort((a, b) => a.d - b.d); let n = 0;
+    for (const { s, d } of L) { const has = this.strength.has(s.id), busy = s === P || this.moored(s); if ((d < (has ? 175 : 140) && n < 6) || busy) { n++; if (!has && !s.struck) { const c = Crews.size(s.spec), k = Math.max(2, Math.ceil(c * clamp(s.crew / s.spec.crew, 0, 1))); this.strength.set(s.id, c); for (let i = 0; i < k; i++) if (i || s !== P) this.make(s, i, i ? 'matelot' : 'officier'); } } else if (has) this.leave(s); }
+    for (const id of [...this.strength.keys()]) if (!w.ships.some(s => s.id === id && !s.lost && !s.broken)) this.strength.delete(id);
+  }
+  private leave(s: PShip) { this.strength.delete(s.id); this.men = this.men.filter(m => m.me || m.role === 'chef' || m.ship !== s); }
+  /** Le chef pirate, incarné par le joueur. */
+  chief(s: PShip) { const old = this.men.find(m => m.role === 'chef'); if (old) { this.seat(old, s); return old; } return this.make(s, 0, 'chef'); }
+  /** Ramène un homme à la barre de `s`. */
+  seat(m: Man, s: PShip) { Object.assign(m, { ship: s, home: s, side: s.side, x: 0, f: wheelF(s.spec) - 0.95, h: 0, leap: null, down: 0, foe: null, wind: 0, guard: false, v: 0, yield: false }); m.post = { x: 0, f: m.f, h: 0 }; m.y = floorY(s.spec, 0, m.f); }
+  at(m: Man, o = new THREE.Vector3(), up = 0) { return m.ship.world(m.x, m.y + up, m.f, o); }
+  // ------- Boucle -------
+  step(dt: number) {
+    if (dt <= 0) return; const w = this.w; if ((this.slow -= dt) < 0) { this.slow = 0.5; this.muster(); this.toll(); this.raid(0.5); }
+    this.hold(dt); for (const m of this.men) this.live(m, dt); this.crowd(); this.surrender(dt);
+    this.men = this.men.filter(m => { if (m.role === 'chef' || m.me) return true; if (m.down > 5) return false; if (m.ship.lost && !m.leap) return m.ship.lostT < 1.5; return w.ships.includes(m.ship); });
+  }
+  /** Pertes au canon : des hommes tombent ; hors du combat, la relève monte de la cale. */
+  private toll() {
+    for (const s of this.w.ships) { const c = this.strength.get(s.id); if (!c || s.struck || s.lost) continue; const L = this.men.filter(m => m.home === s && !m.down && m.role === 'matelot'), want = Math.ceil((c - 1) * clamp(s.crew / s.spec.crew, 0, 1)); if (L.length > want + 1) { const m = L.find(m => m.ship === s && !m.foe && !m.me && !m.leap); if (m) this.fall(m, false); } else if (L.length < want && !this.men.some(m => m.ship === s && m.side !== s.side && !m.down)) { const m = this.make(s, 1 + Math.floor(this.w.rng.next() * 20), 'matelot'), q = hatches(s.spec)[0]; m.x = q.w + 0.5; m.f = q.f; settle(m, s.spec); } }
+  }
+  // ------- Navires bord à bord -------
+  moored(s: PShip) { return this.moors.some(m => m.a === s || m.b === s); }
+  linked(a: PShip, b: PShip) { return this.moors.some(m => (m.a === a && m.b === b) || (m.a === b && m.b === a)); }
+  moor(a: PShip, b: PShip) { if (a === b || this.linked(a, b)) return; this.moors.push({ a, b, t: 0, idle: 0, gap: between(a, b).gap }); this.events.push({ t: 'grappin', a, b }); }
+  free(s: PShip) { this.moors = this.moors.filter(m => m.a !== s && m.b !== s); }
+  /** Navires où l'on peut sauter depuis la position d'un homme. */
+  reachable(m: Man, max = FOOT.leap) { const p = this.at(m), L: { s: PShip; d: number }[] = []; for (const s of this.w.ships) if (s !== m.ship && !s.lost && s.pos.distanceTo(p) < s.spec.L * 0.6 + max + 5) { const d = landing(s, p).d - 0.5; if (d < max) L.push({ s, d }); } return L.sort((a, b) => a.d - b.d); }
+  private hold(dt: number) {
+    for (const m of this.moors) { const { a, b } = m; m.t += dt; const g = between(a, b); m.gap = g.gap; const ma = a.vol, mb = b.vol, ka = mb / (ma + mb), kb = 1 - ka, k = Math.min(1, dt * 1.6), u = (a.u * ma + b.u * mb * Math.sign(Math.cos(a.heading - b.heading) || 1)) / (ma + mb), sg = Math.cos(a.heading - b.heading) >= 0 ? 1 : -1;
+      a.u += (u * 0.6 - a.u) * k; b.u += (u * 0.6 * sg - b.u) * k; a.yaw *= 1 - k; b.yaw *= 1 - k; const pull = clamp(g.gap - 1.1, -0.5, 2.4) * dt; a.pos.x += g.nx * pull * ka; a.pos.z += g.nz * pull * ka; b.pos.x -= g.nx * pull * kb; b.pos.z -= g.nz * pull * kb;
+      const d = wrapPi(b.heading - a.heading - (sg > 0 ? 0 : Math.PI)), t = clamp(d, -0.09 * dt, 0.09 * dt); if (g.gap < 14) { a.heading = (a.heading + t * ka + TAU) % TAU; b.heading = (b.heading - t * kb + TAU) % TAU; }
+      const cross = this.men.some(q => !q.down && ((q.ship === a && q.home === b) || (q.ship === b && q.home === a))); m.idle = cross ? 0 : m.idle + dt; }
+    this.moors = this.moors.filter(m => m.a.pos.y > -3 && m.b.pos.y > -3 && !m.a.lost && !m.b.lost && m.gap < 34 && m.idle < (m.a.side === m.b.side ? 4 : 30));
+  }
+  // ------- Abordages décidés par l'ordinateur -------
+  /** Un navire du roi collé au nôtre envoie ses hommes. */
+  private raid(dt: number) {
+    const P = this.player(); if (!P.alive) return; for (const s of this.w.ships) { if (s.side === P.side || !s.alive || !this.strength.has(s.id)) continue; const wait = (this.wait.get(s.id) ?? 6) - dt; this.wait.set(s.id, wait); if (s.pos.distanceTo(P.pos) > (s.spec.L + P.spec.L) * 0.5 + 12 || between(s, P).gap > 5) { this.near.set(s.id, 0); continue; } const t = (this.near.get(s.id) ?? 0) + dt; this.near.set(s.id, t); if (t < 3 || wait > 0) continue; const L = this.aboard(s).filter(m => m.role === 'matelot' && m.ship === m.home && !m.foe); if (L.length < 4 || this.aboard(P, s.side).length > 5) continue;
+      this.wait.set(s.id, 26 - this.diff * 5); this.moor(P, s); this.events.push({ t: 'aborde', from: s, to: P }); this.send(L, P, 3 + this.diff); }
+  }
+  /** Fait sauter jusqu'à `n` hommes à bord de `to`, l'un après l'autre. */
+  send(L: Man[], to: PShip, n: number) { const c = L.filter(m => m.ship !== to && !m.leap && !m.down).map(m => ({ m, d: this.at(m).distanceTo(to.pos) })).sort((a, b) => a.d - b.d).slice(0, n); c.forEach(({ m }, i) => { m.follow = true; m.call = 0.25 + i * 0.4; m.foe = null; (m as Man & { goal?: PShip }).goal = to; }); return c.length; }
+  /** « Avec moi ! » : les hommes du navire du joueur le rejoignent. */
+  rally(me: Man) { const own = this.men.filter(m => m.side === me.side && m.role === 'matelot' && !m.me && !m.down && !m.leap && m.ship !== me.ship && (m.ship === me.home || this.linked(m.ship, me.ship))), keep = Math.ceil(own.length * 0.3); return this.send(own, me.ship, own.length - keep); }
+  leap(m: Man, to: PShip) { const p = this.at(m), q = landing(to, p), r = this.w.rng, f = clamp(q.f + (m.me ? 0 : r.range(-2.5, 2.5)), -to.spec.L * 0.44, to.spec.L * 0.36), w = width(to.spec, f); m.leap = { from: p, to, x: clamp(q.x, -w + 0.3, w - 0.3), f, t: 0, d: 0.55 + Math.max(0, q.d) * 0.075 }; m.foe = null; m.wind = 0; m.guard = false; this.events.push({ t: 'saut', m, p }); }
+  // ------- Vie d'un homme -------
+  private live(m: Man, dt: number) {
+    const sp = m.ship.spec, w = this.w, r = w.rng; m.swing = Math.max(0, m.swing - dt * 3.2); m.hurt = Math.max(0, m.hurt - dt * 3); m.kick = Math.max(0, m.kick - dt * 3); m.cheer = Math.max(0, m.cheer - dt); m.cd = Math.max(0, m.cd - dt); m.load = Math.max(0, m.load - dt);
+    if (m.down) { m.down += dt; m.v = 0; return; }
+    if (m.leap) { const l = m.leap; l.t += dt / l.d; m.v = 0; if (l.t >= 1) { m.ship = l.to; m.x = l.x; m.f = l.f; m.leap = null; settle(m, l.to.spec); m.y = floorY(l.to.spec, m.x, m.f); if (!m.me) m.h = r.range(-1, 1); this.events.push({ t: 'pose', m, p: this.at(m) }); if (l.to.side !== m.side) this.moor(m.home, l.to); } return; }
+    if (m.me) { m.y = approach(m.y, floorY(sp, m.x, m.f), dt * 6); return; }
+    if (m.yield) { m.v = 0; return; } const x0 = m.x, f0 = m.f; this.think(m, dt); const d = Math.hypot(m.x - x0, m.f - f0) / dt; m.v += (Math.min(d, 6) - m.v) * Math.min(1, dt * 8); m.walk += m.v * dt * 2.1; m.y = approach(m.y, floorY(sp, m.x, m.f), dt * 6);
+  }
+  private think(m: Man, dt: number) {
+    const goal = (m as Man & { goal?: PShip }).goal; if (m.follow && goal) { m.call -= dt; if (goal.lost || goal === m.ship) m.follow = false; else { const q = landing(goal, this.at(m)); if (q.d > FOOT.leap + 14) m.follow = false; else { const l = m.ship.local(goal.world(q.x, 0, q.f, new THREE.Vector3())); const wd = width(m.ship.spec, clamp(-l.z, -m.ship.spec.L * 0.4, m.ship.spec.L * 0.35)); this.walk(m, Math.sign(l.x) * wd, clamp(-l.z, -m.ship.spec.L * 0.42, m.ship.spec.L * 0.36), FOOT.run * 0.9, dt); if (m.call <= 0 && landing(goal, this.at(m)).d < FOOT.leap * 0.75) { m.follow = false; this.leap(m, goal); } return; } } }
+    if ((m.seek -= dt) < 0 || (m.foe && (m.foe.down || m.foe.ship !== m.ship || m.foe.yield))) { m.seek = 0.35 + this.w.rng.next() * 0.3; m.foe = this.pickFoe(m); }
+    const e = m.foe; if (!e) { m.wind = 0; m.aim = 0; if (m.ship !== m.home) { const back = m.home.alive && !m.ship.alive; if (m.ship.side !== m.side && m.ship.alive) { this.walk(m, this.w.rng.range(-1, 1), wheelF(m.ship.spec), FOOT.walk, dt); return; } if (back || m.ship.side === m.side) { const q = landing(m.home, this.at(m)); if (!m.cheer && q.d < FOOT.leap) { this.send([m], m.home, 1); return; } if (q.d > 60) { m.home = m.ship; m.post = { x: m.x, f: m.f, h: m.h }; } } return; }
+      const dx = m.post.x - m.x, df = m.post.f - m.f; if (Math.hypot(dx, df) > 0.7) this.walk(m, m.post.x, m.post.f, FOOT.walk * 0.7, dt); else { m.h += wrapPi(m.post.h - m.h) * Math.min(1, dt * 4); if (m.role === 'matelot' && this.w.rng.chance(dt * 0.03)) { const f = this.w.rng.range(-0.42, 0.34) * m.ship.spec.L; m.post = { x: this.w.rng.range(-0.9, 0.9) * width(m.ship.spec, f), f, h: this.w.rng.range(0, TAU) }; settle({ ...m.post }, m.ship.spec); } } return; }
+    const dx = e.x - m.x, df = e.f - m.f, d = Math.hypot(dx, df) || 0.01; m.h += wrapPi(Math.atan2(dx, df) - m.h) * Math.min(1, dt * 7);
+    // tireur : il met en joue, laisse le temps de réagir, puis fait feu
+    if (m.musket && m.load <= 0 && d > 4 && d < 22) { m.aim += dt; if (m.aim > 1.5) { m.aim = 0; m.load = 7 + this.w.rng.next() * 3; m.kick = 1; const p = this.at(m, undefined, 1.4), hit = !e.guard && this.w.rng.chance(clamp(0.85 - d * 0.03, 0.2, 0.75) * (e.me && e.v > 4 ? 0.45 : 1)); this.events.push({ t: 'pistolet', m, p, to: this.at(e, undefined, hit ? 1.2 : 2.3) }); if (hit) this.damage(e, 2, m, dx / d, df / d, true); } return; } m.aim = 0;
+    if (m.wind > 0) { m.wind -= dt; if (m.wind <= 0) { m.swing = 1; m.cd = 0.9 + this.w.rng.next() * 1.1; this.events.push({ t: 'lame', m, p: this.at(m, undefined, 1.3) }); if (d < 2 && Math.abs(wrapPi(Math.atan2(dx, df) - m.h)) < 0.9) this.damage(e, m.role === 'matelot' ? 1 : 1.6, m, dx / d, df / d); } return; }
+    // au plus quelques adversaires à la fois sur le joueur ; les autres tournent autour
+    const ring = e.me ? this.men.filter(o => o !== m && o.foe === e && !o.down && Math.hypot(o.x - e.x, o.f - e.f) < d).length : 0, wide = e.me && ring >= FOOT.ring[this.diff], want = wide ? 3.6 : 1.45;
+    if (d > want + 0.2) this.walk(m, e.x - (dx / d) * want, e.f - (df / d) * want, d > 5 ? FOOT.run * 0.8 : FOOT.walk * 0.85, dt, false); else if (wide) { const a = Math.atan2(m.x - e.x, m.f - e.f) + (m.seed > 0.5 ? 0.6 : -0.6); this.walk(m, e.x + Math.sin(a) * want, e.f + Math.cos(a) * want, 1.3, dt, false); } else if (m.cd <= 0) m.wind = e.me ? 0.62 - this.diff * 0.07 : 0.4;
+    m.guard = !wide && m.cd > 0.5 && m.seed > 0.55 && d < 2.6;
+  }
+  private pickFoe(m: Man) { let b: Man | null = null, bd = m.ship === m.home ? 16 : 99; for (const o of this.men) { if (o.ship !== m.ship || o.side === m.side || o.down || o.leap || o.yield) continue; let d = Math.hypot(o.x - m.x, o.f - m.f); for (const q of this.men) if (q !== m && q.foe === o && !q.down) d += 1.6; if (o === m.foe) d *= 0.7; if (d < bd) { bd = d; b = o; } } return b; }
+  private walk(m: Man, x: number, f: number, v: number, dt: number, turn = true) { const dx = x - m.x, df = f - m.f, d = Math.hypot(dx, df); if (d < 0.05) return; const k = Math.min(1, (v * dt) / d); m.x += dx * k; m.f += df * k; if (turn) m.h += wrapPi(Math.atan2(dx, df) - m.h) * Math.min(1, dt * 8); settle(m, m.ship.spec); }
+  /** Les hommes ne se traversent pas. */
+  private crowd() { const L = this.men.filter(m => !m.down && !m.leap); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.ship !== b.ship) continue; const dx = b.x - a.x, df = b.f - a.f, d = Math.hypot(dx, df), o = 0.75 - d; if (o <= 0 || d < 0.001) continue; const ka = a.me ? 0.15 : b.me ? 0.85 : 0.5, nx = dx / d, nf = df / d; a.x -= nx * o * ka; a.f -= nf * o * ka; b.x += nx * o * (1 - ka); b.f += nf * o * (1 - ka); settle(a, a.ship.spec); settle(b, b.ship.spec); } }
+  // ------- Coups -------
+  /** Coup de sabre du joueur devant lui. Rend le nombre d'adversaires touchés. */
+  slash(m: Man, k = 1) { m.swing = 1; let n = 0; this.events.push({ t: 'lame', m, p: this.at(m, undefined, 1.3) }); for (const o of this.men) { if (o.ship !== m.ship || o.side === m.side || o.down || o.leap || o.yield) continue; const dx = o.x - m.x, df = o.f - m.f, d = Math.hypot(dx, df); if (d > FOOT.reach || Math.abs(wrapPi(Math.atan2(dx, df) - m.h)) > FOOT.arc) continue; this.damage(o, FOOT.sabre * k, m, dx / (d || 1), df / (d || 1)); if (++n >= 2) break; } return n; }
+  /** Coup de pistolet le long d'une ligne de visée du monde : le premier homme touché, ou null. */
+  shoot(m: Man, o: THREE.Vector3, d: THREE.Vector3, max = 55): Man | null {
+    let b: Man | null = null, bt = max; const p = new THREE.Vector3(), c = new THREE.Vector3(); for (const q of this.men) { if (q.side === m.side || q.down || q.yield || q === m) continue; if (q.leap) this.flight(q, p); else this.at(q, p); p.y += 1; const t = c.copy(p).sub(o).dot(d); if (t < 0.4 || t > bt) continue; c.copy(o).addScaledVector(d, t).sub(p); if (Math.hypot(c.x, c.z) < 0.42 + t * 0.006 && Math.abs(c.y) < 1) { b = q; bt = t; } }
+    m.kick = 1; this.events.push({ t: 'pistolet', m, p: this.at(m, undefined, 1.45), to: o.clone().addScaledVector(d, b ? bt : max) }); if (b) { const l = Math.hypot(d.x, d.z) || 1, h = b.ship.heading, x = d.x / l, z = d.z / l; this.damage(b, FOOT.pistol, m, x * Math.cos(h) + z * Math.sin(h), x * Math.sin(h) - z * Math.cos(h), true); } return b;
+  }
+  damage(m: Man, n: number, by: Man, dx: number, df: number, shot = false) {
+    if (m.down || m.yield) return; if (m.guard && !shot && Math.abs(wrapPi(Math.atan2(-dx, -df) - m.h)) < 1.2) { this.events.push({ t: 'parade', m, p: this.at(m, undefined, 1.35) }); by.cd = Math.max(by.cd, m.me ? 1.5 : 0.7); by.wind = 0; if (!m.me) m.guard = false; return; }
+    m.hp -= n * (m.me ? FOOT.hurt[this.diff] : 1); m.hurt = 1; if (!m.me && m.role === 'matelot') { m.wind = 0; m.aim = 0; m.cd = Math.max(m.cd, 0.5); } if (!m.leap) { const k = m.me ? 0.15 : 0.35; m.x += dx * k; m.f += df * k; settle(m, m.ship.spec); } this.events.push({ t: 'touche', m, p: this.at(m, undefined, 1.2) }); if (!m.foe && by.ship === m.ship) m.foe = by; if (m.hp <= 0) { if (by.side !== m.side) m.home.sunkBy = by.home; this.fall(m, true); }
+  }
+  /** Hors de combat. `toll` : son navire perd la part d'équipage qu'il représentait. */
+  private fall(m: Man, toll: boolean) { m.down = 0.001; m.hp = 0; m.wind = 0; m.guard = false; m.leap = null; m.follow = false; this.events.push({ t: 'tombe', m, p: this.at(m) }); if (toll && m.role !== 'chef') m.home.kill(m.home.spec.crew / Crews.size(m.home.spec), this.w); }
+  /** Position dans le monde pendant un saut. */
+  flight(m: Man, o = new THREE.Vector3()) { const l = m.leap!, t = clamp(l.t, 0, 1), b = l.to.world(l.x, floorY(l.to.spec, l.x, l.f), l.f, new THREE.Vector3()), d = l.from.distanceTo(b); o.lerpVectors(l.from, b, t); o.y += Math.sin(Math.PI * t) * (0.9 + d * 0.16); return o; }
+  // ------- Reddition et prise -------
+  /** Défenseurs restants et force de départ d'un navire. */
+  defence(s: PShip) { return { left: this.aboard(s).length, all: this.strength.get(s.id) ?? 0, captain: this.men.find(m => m.home === s && m.role === 'officier' && !m.down) ?? null }; }
+  private surrender(dt: number) {
+    for (const s of this.w.ships) { if (!this.strength.has(s.id) || s.lost) continue; const inv = this.men.filter(m => m.ship === s && m.side !== s.side && !m.down && !m.leap && !m.yield);
+      if (s.alive && inv.length) { const D = this.defence(s); if (s === this.player()) { if (!D.left) this.strike(s); } else if (D.left === 0 || (!D.captain && D.left <= D.all * 0.45)) this.strike(s); }
+      if (s.struck) { for (const m of this.men) if (m.home === s && !m.yield && !m.down) { m.yield = true; m.wind = 0; m.guard = false; m.foe = null; } if (s.side === 1 && inv.length && !this.prize.has(s)) { this.prize.set(s, 4.5); for (const m of inv) m.cheer = 3.5; } } }
+    for (const [s, t] of this.prize) { if (s.lost) { this.prize.delete(s); continue; } if (t > dt) this.prize.set(s, t - dt); else { this.prize.delete(s); this.take(s); } }
+  }
+  private strike(s: PShip) { s.struck = true; s.sail = 0; this.w.note(s, 'baisse pavillon, son pont est pris', 2); this.w.emit({ t: 'rend', ship: s }); }
+  /** Le navire rendu passe dans la flotte de ses vainqueurs, avec un équipage de prise. */
+  private take(s: PShip) { this.men = this.men.filter(m => m.home !== s || m.side === 0); s.side = 0; s.struck = false; s.crew = Math.max(s.crew, Math.round(s.spec.crew * 0.45)); s.guard = 1; s.lag = 1.4; s.sail = 0.5; s.repair = false; s.ai = new AI(1.9, this.w.rng); this.strength.delete(s.id); this.events.push({ t: 'pris', ship: s }); }
+}
