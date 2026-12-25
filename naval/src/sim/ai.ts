@@ -13,7 +13,7 @@ const isDef = (s: Ship) => s.weapons.reduce((a, w) => a + (w.mod.hp > 0.25 && w.
 /** Plus aucune arme offensive approvisionnée : le navire doit rompre. Un drone d'observation ou un hélicoptère anti-sous-marin ne suffit pas à rester au combat ; un porte-avions garde sa valeur même quand tous ses chasseurs sont en l'air. */
 export const spent = (s: Ship) => !s.spec.air?.chasseur && !s.weapons.some(W => ['gun', 'ssm', 'torp'].includes(W.w.kind) && W.w.id !== 'tl' && W.ammo > 0 && W.mod.hp > 0.25) && !Object.entries(s.air).some(([k, n]) => (n ?? 0) > 0 && (k === 'dronec' || (k === 'helico' && s.spec.id === 'amphibie')));
 /** Part restante des soutes offensives (canons, missiles, torpilles lourdes), 1 = plein ou sans objet. */
-export const stock = (s: Ship) => { let best = 0, n = 0; for (const W of s.weapons) if ((W.w.kind === 'gun' || W.w.kind === 'ssm' || W.w.id === 'th') && W.mod.hp > 0.25) { const c = W.m.ammo ?? W.w.ammo; best = Math.max(best, c ? W.ammo / c : 0); n++; } return n ? best : 1; };
+export const stock = (s: Ship, sansMissiles = false) => { let best = 0, n = 0; for (const W of s.weapons) if ((W.w.kind === 'gun' || (W.w.kind === 'ssm' && !sansMissiles) || W.w.id === 'th') && W.mod.hp > 0.25) { const c = W.m.ammo ?? W.w.ammo; best = Math.max(best, c ? W.ammo / c : 0); n++; } return n ? best : 1; };
 export const power = (s: Ship) => (s.alive ? s.integrity * (Math.sqrt(s.spec.cost) * 0.8 + s.weapons.reduce((a, w) => a + (w.mod.hp > 0.25 && w.ammo > 0 ? (w.w.kind === 'ssm' ? 9 : w.w.kind === 'gun' ? (w.w.cal! > 300 ? 9 : 3) : w.w.kind === 'torp' ? 4 : 2) : 0), 0)) : 0);
 export class FleetAI {
   groups = new Map<number, Group>(); private t = 0; private router: Router | null = null;
