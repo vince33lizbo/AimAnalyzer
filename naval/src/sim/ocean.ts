@@ -93,10 +93,10 @@ export class OceanSim {
   get ai() { return this.B.ai; }
   private stats() { const { N, h0 } = this, dk = TAU / this.L; let e = 0, n = 0; this.rows.fill(0); for (let i = 0; i < h0.length; i += 4) { e += 2 * (h0[i] ** 2 + h0[i + 1] ** 2); if (h0[i] || h0[i + 1] || h0[i + 2] || h0[i + 3]) n++; } this.hs = 4 * Math.sqrt(e); this.bins = new Int32Array(n); this.bx = new Float32Array(n); this.bz = new Float32Array(n); this.bw = new Float32Array(n);
     for (let o = 0, q = 0; o < N * N; o++) { const c = o * 4; if (!(h0[c] || h0[c + 1] || h0[c + 2] || h0[c + 3])) continue; const i = o % N, j = (o / N) | 0, kx = (i < N / 2 ? i : i - N) * dk, kz = (j < N / 2 ? j : j - N) * dk, k = Math.max(Math.hypot(kx, kz), 1e-6); this.bins[q] = o; this.bx[q] = kx / k; this.bz[q] = kz / k; this.bw[q] = Math.sqrt(G * k); this.rows[j] = 1; q++; } }
-  setSea(s: SeaState) { this.sea = { ...s }; buildH0(0, s, this.h0); this.stats(); this.version++; this.C.stage = 0; }
+  setSea(s: SeaState) { this.calm = this.wild = null; this.sea = { ...s }; buildH0(0, s, this.h0); this.stats(); this.version++; this.C.stage = 0; }
   private calm: Float32Array | null = null; private wild: Float32Array | null = null;
   /** Prépare une seconde mer (tempête) : `blend` passe ensuite de l'une à l'autre sans rien reconstruire. */
-  prepare(to: SeaState) { const { h0 } = this; this.calm = h0.slice(); this.wild = buildH0(0, to); for (let i = 0; i < h0.length; i++) h0[i] = (this.calm[i] + this.wild[i]) / 2; this.stats(); this.blend(0); this.update(this.time); }
+  prepare(to: SeaState) { const { h0 } = this; this.calm ??= h0.slice(); /* image refaite en pleine tempête : le calme de départ reste le bon */ this.wild = buildH0(0, to); for (let i = 0; i < h0.length; i++) h0[i] = (this.calm[i] + this.wild[i]) / 2; this.stats(); this.blend(0); this.update(this.time); }
   blend(k: number) { const { h0, calm, wild } = this; if (!calm || !wild) return; let e = 0; for (let i = 0; i < h0.length; i++) { const v = calm[i] + (wild[i] - calm[i]) * k; h0[i] = v; if ((i & 3) < 2) e += v * v; } this.hs = 4 * Math.sqrt(2 * e); }
   private spectrum(F: Field) { const { ar, ai, br, bi, t } = F, { h0, bins, bx, bz, bw } = this; ar.fill(0); ai.fill(0); br.fill(0); bi.fill(0);
     for (let q = 0; q < bins.length; q++) { const o = bins[q], a = h0[o * 4], b = h0[o * 4 + 1], c = h0[o * 4 + 2], d = h0[o * 4 + 3], cs = Math.cos(bw[q] * t), sn = Math.sin(bw[q] * t), hr = (a + c) * cs + (d - b) * sn, hi = (a - c) * sn + (b + d) * cs, x = bx[q], z = bz[q];

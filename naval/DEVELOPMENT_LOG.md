@@ -22,3 +22,4 @@
 - Guerre totale pirate : grands navires et nuée de petits bateaux mêlés, autres combats rangés sous « Petits combats ».
 - Réunis dans la guerre totale pirate : commandes sur ordinateur, voiles à motifs, mêlée allégée, vue dégagée pour viser, collisions, harpons, pirates à pied et abordage (ordinateur). Bouton Harpon déplacé au-dessus des canons sur ordinateur. Appli installable ajoutée (`appli/`).
 - Réunis : style peint du mode pirate, marins fauchés par les boulets et la mitraille. Vue à la roue adaptée aux marins répartis en plusieurs mailles (`PModel.part`).
+- Réunis : mesure de la fluidité depuis le mode pirate (menu, pause, réglages), fumée des bordées allégée sur téléphone, mâts à l'eau allégés.
