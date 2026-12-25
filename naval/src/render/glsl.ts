@@ -39,7 +39,7 @@ uniform float uFog,uUnder;uniform vec3 uWater,uAmb,uSunDir,uSunCol;
 vec3 waterGlow(float y){return uWater*(uAmb*1.25+uSunCol*max(uSunDir.y,0.)*.25)*exp(min(y,0.)*.016);}
 vec3 fogAt(vec3 col,vec3 wp,vec3 cam){
  vec3 v=wp-cam;float d=length(v);v/=max(d,1e-3);
- if(uUnder>.5){vec3 ext=vec3(.055,.021,.016);vec3 g=waterGlow(mix(cam.y,wp.y,.5))*(1.+.8*max(v.y,0.));return mix(g,col*exp(-ext*max(-wp.y,0.)*.35),exp(-ext*d));}
+ if(uUnder>.5){vec3 ext=vec3(.055,.021,.016);vec3 g=waterGlow(mix(cam.y,wp.y,.5*exp(-d*.012)))*(1.+1.2*max(v.y,0.)-.55*max(-v.y,0.));return mix(g,col*exp(-ext*max(-wp.y,0.)*.35),exp(-ext*d));}
  float hz=max(abs(v.y),1e-4)*d/420.;float od=uFog*d*(1.-exp(-hz))/hz*exp(-max(min(cam.y,wp.y),0.)/420.);
  vec3 f=skyAt(normalize(vec3(v.x,max(v.y*.6,0.)+.005,v.z)),3.);
  return mix(f,col,exp(-od));}

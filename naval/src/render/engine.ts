@@ -32,7 +32,7 @@ export class Engine {
   reset(hour: number, p: SkyParams, t: number) { this.sky.params = { ...p }; this.applyWeather(p, hour); this.sky.rebuildNow(t); this.expose(0, true); }
   applyWeather(p: SkyParams, hour: number) { Object.assign(this.sky.params, p); this.sky.setTime(hour); U.uFog.value = 3 / p.vis; }
   private expose(dt: number, snap = false) {
-    const a = U.uAmb.value, s = U.uSunCol.value, lum = (a.r * 0.3 + a.g * 0.59 + a.b * 0.11) * 0.9 + (s.r * 0.3 + s.g * 0.59 + s.b * 0.11) * 0.16 * (0.25 + U.uSunDir.value.y); const under = U.uUnder.value > 0.5 ? 3.2 : 1;
+    const a = U.uAmb.value, s = U.uSunCol.value, lum = (a.r * 0.3 + a.g * 0.59 + a.b * 0.11) * 0.9 + (s.r * 0.3 + s.g * 0.59 + s.b * 0.11) * 0.16 * (0.25 + U.uSunDir.value.y); const under = U.uUnder.value > 0.5 ? 3.4 * clamp(1 - this.cam.position.y / 16, 1, 8) : 1;
     const target = clamp(0.62 / Math.pow(Math.max(lum, 0.0015), 0.66), 0.02, 5.5) * under; this.autoExp = snap ? target : damp(this.autoExp, target, 1.2, dt); this.post.exposure = this.autoExp * this.exposureBias;
   }
   resize() { const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, d = Math.min(this.q.dpr, Math.max(devicePixelRatio, this.q.dpr < 1 ? this.q.dpr : 1)); this.r.setPixelRatio(1); const W = Math.max(2, Math.floor(w * d)), H = Math.max(2, Math.floor(h * d)); this.r.setSize(W, H, false); this.post.resize(W, H); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.refRT?.dispose(); this.refRT = this.q.refl > 0 ? new THREE.WebGLRenderTarget(Math.floor(W * this.q.refl), Math.floor(H * this.q.refl), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }) : null; }

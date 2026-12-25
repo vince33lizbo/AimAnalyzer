@@ -22,7 +22,7 @@ export const WEAPONS: Record<string, WeaponSpec> = Object.fromEntries([
   W({ id: 'sam', name: 'SAM zone', kind: 'sam', range: 34000, minRange: 1500, speed: 1150, dmg: 75, blast: 12, ammo: 32, reload: 3.2, salvo: 1, pk: 0.44, body: 'vls' }),
   W({ id: 'essm', name: 'SAM moyenne portée', kind: 'sam', range: 18000, minRange: 800, speed: 1000, dmg: 50, blast: 10, ammo: 32, reload: 3.0, salvo: 1, pk: 0.42, body: 'vls' }),
   W({ id: 'ssm', name: 'Missile antinavire', kind: 'ssm', range: 38000, minRange: 2500, speed: 285, dmg: 1050, pen: 160, blast: 15, ammo: 8, reload: 3, alt: 7, body: 'can4' }),
-  W({ id: 'ssmh', name: 'Missile antinavire lourd supersonique', kind: 'ssm', range: 46000, minRange: 4000, speed: 640, dmg: 2100, pen: 260, blast: 20, ammo: 16, reload: 4, alt: 14, body: 'slant' }),
+  W({ id: 'ssmh', name: 'Missile antinavire lourd supersonique', kind: 'ssm', range: 46000, minRange: 4000, speed: 640, dmg: 1750, pen: 260, blast: 20, ammo: 16, reload: 4, alt: 14, body: 'slant' }),
   W({ id: 'ssmv', name: 'Missile antinavire (VLS)', kind: 'ssm', range: 38000, minRange: 3500, speed: 285, dmg: 1050, pen: 160, blast: 15, ammo: 16, reload: 3, alt: 7, body: 'vls' }),
   W({ id: 'ssms', name: 'Missile antinavire (tube)', kind: 'ssm', range: 32000, minRange: 4000, speed: 285, dmg: 950, pen: 150, blast: 15, ammo: 8, reload: 9, alt: 7, body: 'tube' }),
   W({ id: 'asroc', name: 'Missile-torpille ASM', kind: 'asroc', range: 13000, minRange: 1200, speed: 320, dmg: 700, ammo: 8, reload: 8, body: 'vls' }),
