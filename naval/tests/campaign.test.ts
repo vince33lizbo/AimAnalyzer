@@ -1,0 +1,23 @@
+// Campagne jouée par des pilotes automatiques simples. Par défaut : m4 (discrétion). Étude : BOT=m3 SEED=2 DIFF=2 SHIP=0 npx vitest run tests/campaign.test.ts --disableConsoleIntercept
+import { expect, test } from 'vitest'; import '../src/game/campaign'; import { MISSIONS, Session } from '../src/game/session'; import { UPGRADES } from '../src/game/profile';
+const env = process.env, id = env.BOT ?? 'm4';
+export function play(id: string, seed: number, diff: number, ship: number, maxT = 3600, wall = 48000) {
+  const m = MISSIONS.find(m => m.id === id)!, prof = { up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])) } as any;
+  const S = new Session({ mode: 'campagne', mission: id, map: m.map, hour: m.hour, weather: m.weather, seed, diff: diff as any, ship: m.ships[ship], allies: [], enemies: [] }, prof), w = S.w, t0 = Date.now(); w.oceanEvery = 15; w.autopilot = id !== 'm4'; if (S.player.brain) S.player.brain.order = 'libre'; if (id === 'm1') S.player.pos.set(-7000, 0, 7700); let last = 0;
+  for (let i = 0; i < maxT * 8 && S.endT < 1 && Date.now() - t0 < wall; i++) {
+    S.step(1 / 8); w.events.length = 0; const p = S.player, b = p.brain; if (i % 8) continue; const tr = [...w.tracks[0].values()], surf = tr.some(t => t.kind === 'surface' && w.ship(t.id)?.alive);
+    if (id === 'm4') { const T = ['t1', 't2', 't3'].map(k => S.ship(k)!).filter(s => s?.alive).sort((a, b) => a.pos.distanceTo(p.pos) - b.pos.distanceTo(p.pos))[0]; if (!T) continue; const d = T.pos.distanceTo(p.pos), thr = tr.find(q => q.kind === 'torpille'), esc = Math.min(1e9, ...['e1', 'e2', 'e3'].map(k => S.ship(k)).filter(s => s?.alive).map(s => s!.pos.distanceTo(p.pos)));
+      p.autoHeading = thr ? Math.atan2(p.pos.x - thr.x, thr.z - p.pos.z) : Math.atan2(T.pos.x + 1500 - p.pos.x, p.pos.z - T.pos.z - 1500); p.throttle = thr ? 0.3 : d > 6000 ? 0.4 : 0.2; p.depthCmd = thr ? 130 : w.layer + 20; if (d < 4200 && w.torps.filter(o => o.from === p.id && !o.dead).length < 4 && (esc > 2500 || d < 2000) && w.time - last > 12) { const W = p.weapons.find(W => W.w.kind === 'torp' && !w.canLaunch(p, W, T.id)); if (W) { w.launch(p, W, T.id); last = w.time; } } continue; }
+    if (!b) continue; if (id === 'm2') { b.order = 'aller'; b.x = -400; b.z = -9300; }
+    if (id === 'm3') { const c = S.ship('t1'), sb = tr.find(t => t.kind === 'sous-marin'); b.order = 'aller'; b.x = 0; b.z = (c?.pos.z ?? 0) - 1500; if (w.time > 20 && i % 400 === 0) w.launchAir(p, 'helico', 'asm', sb?.x ?? 1500 * Math.sin(w.time), sb?.z ?? b.z - 5500); if (i % 200 === 0) w.ping(p); }
+    if (id === 'm6') { const T = w.sites.find(s => !s.dead && s.side === 1 && s.kind === 'batterie') ?? w.sites.find(s => !s.dead && s.side === 1 && s.kind === 'depot'); for (const s of w.ships) if (s.side === 0 && s.brain) { if (T && !surf) { s.brain.order = 'attaquer'; s.brain.target = T.id; } else s.brain.order = 'libre'; } }
+  }
+  console.log('##', id, 'tirage', seed, 'diff', diff, 't', Math.round(w.time), 'coque', S.player.integrity.toFixed(2), JSON.stringify(S.result), S.objectives.map(o => o.id + ':' + o.state).join(' '), 'pertes', w.stats.lost.join('/'), env.BOT ? w.ships.filter(s => s.alive).map(s => `\n#  ${s.side} ${s.spec.id} (${(s.pos.x / 1000).toFixed(1)},${(s.pos.z / 1000).toFixed(1)}) ${Math.round(s.integrity * 100)}% ${s.brain?.state}/${s.brain?.order} u${s.u.toFixed(1)} tgt ${w.ship(s.targetId)?.spec.id ?? '-'} mun ${s.weapons.filter(W => ['gun', 'ssm', 'torp'].includes(W.w.kind)).map(W => W.w.id + ':' + W.ammo).join(' ')} échoué ${s.grounded.toFixed(1)}`).join('') : ''); return S;
+}
+test('mission jouée par pilote automatique', () => { const S = play(id, +(env.SEED ?? 1), +(env.DIFF ?? 1), +(env.SHIP ?? 0)); if (!env.BOT) expect(S.result?.win).toBe(true); }, 60000);
+
+test('panne sèche : ravitaillement à la mer hors menace, refusé près d’un ennemi armé', () => {
+  const mk = () => new Session({ mode: 'bataille', map: 'ocean', hour: 12, weather: 'clair', seed: 3, diff: 1, ship: 'destroyer', allies: [], enemies: ['fregate'] } as any, { up: Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0])) } as any), dry = (S: Session) => { for (const W of S.player.weapons) if (W.w.kind === 'gun' || W.w.kind === 'ssm') W.ammo = 0; }, gun = (S: Session) => S.player.weapons.find(W => W.w.kind === 'gun')!.ammo;
+  const A = mk(), e = A.w.ships.find(s => s.side)!; dry(A); e.pos.set(A.player.pos.x + 60000, 0, A.player.pos.z); for (const W of e.weapons) W.ammo = 0; for (let i = 0; i < 90 * 8; i++) A.step(1 / 8); expect(gun(A)).toBeGreaterThan(100);
+  const B = mk(), f = B.w.ships.find(s => s.side)!; dry(B); f.pos.set(B.player.pos.x + 6000, 0, B.player.pos.z); for (let i = 0; i < 40 * 8; i++) B.step(1 / 8); expect(gun(B)).toBe(0);
+});
