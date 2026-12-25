@@ -12,3 +12,4 @@
 - Équilibrage réuni : fin de guerre nette, ravitaillement, contournement des îles, difficultés étagées.
 - Fluidité, première réunion : réglage propre au téléphone, navires lointains et forêts allégés, veille radar étalée, mesure dans les réglages.
 - Pilotage arcade réuni : looping, tonneau, hélicoptère refait, tirs partant de la bouche, écran allégé.
+- Réunis : deuxième gain de fluidité (vol), flottes rapprochées et navires plus vifs.
