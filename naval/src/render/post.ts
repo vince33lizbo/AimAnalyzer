@@ -6,7 +6,7 @@ export class Post {
   hdr!: THREE.WebGLRenderTarget; private bl: THREE.WebGLRenderTarget[] = []; private ao!: THREE.WebGLRenderTarget; private ao2!: THREE.WebGLRenderTarget; private ldr!: THREE.WebGLRenderTarget; private ldr2!: THREE.WebGLRenderTarget; private big: THREE.WebGLRenderTarget | null = null; private q = new FullScreenQuad();
   private down: THREE.ShaderMaterial; private up: THREE.ShaderMaterial; private aoM: THREE.ShaderMaterial; private aoB: THREE.ShaderMaterial; private comp: THREE.ShaderMaterial; private fxaa: THREE.ShaderMaterial; private easu: THREE.ShaderMaterial; private rcas: THREE.ShaderMaterial; private outW = 2; private outH = 2; /** accentuation, 0 à 1 */ sharp = 0.7;
   exposure = 0.2; ssao = true; view = 0; hit = 0; fade = 1; shafts = 1; levels = 6;
-  constructor(private samples: number) {
+  constructor(public samples: number) {
     this.down = fsMat(`out vec4 o;uniform sampler2D t;uniform vec2 px;uniform float th;void main(){vec3 c=texture(t,vUv).rgb*.5;for(int i=0;i<4;i++){vec2 s=vec2(i&1,i>>1)*2.-1.;c+=texture(t,vUv+s*px).rgb*.125;}if(th>0.){c=min(c,vec3(th*60.));float l=max(c.r,max(c.g,c.b));c*=smoothstep(th*.6,th*2.5,l);}o=vec4(c,1);}`, { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 0 } });
     this.up = fsMat(`out vec4 o;uniform sampler2D t;uniform vec2 px;void main(){vec3 c=texture(t,vUv).rgb*.25;for(int i=0;i<8;i++){float a=float(i)*.785398;c+=texture(t,vUv+vec2(cos(a),sin(a))*px*1.4).rgb*.09375;}o=vec4(c,1);}`, { t: { value: null }, px: { value: new THREE.Vector2() } }, { blending: THREE.AdditiveBlending, transparent: true });
     this.aoM = fsMat(GLSL_NOISE + `out vec4 o;uniform highp sampler2D uD;uniform mat4 uIP;uniform vec2 px;uniform float uPy;
@@ -57,7 +57,7 @@ void main(){vec3 e=texture(t,vUv).rgb,b=texture(t,vUv+vec2(0,-1)*px).rgb,d=textu
   }
   /** w, h : définition de calcul ; ow, oh : définition de l'écran. */
   resize(w: number, h: number, ow = w, oh = h) {
-    this.outW = ow; this.outH = oh; this.ldr2?.dispose(); this.big?.dispose(); this.big = null; this.hdr?.dispose(); this.hdr?.depthTexture?.dispose(); this.ao?.dispose(); this.ao2?.dispose(); this.ldr?.dispose(); this.bl.forEach(b => b.dispose());
+    this.outW = ow; this.outH = oh; if (this.samples) this.fxaa.uniforms.uTh.value.set(0.09, 0.2); else this.fxaa.uniforms.uTh.value.set(0.035, 0.12); this.ldr2?.dispose(); this.big?.dispose(); this.big = null; this.hdr?.dispose(); this.hdr?.depthTexture?.dispose(); this.ao?.dispose(); this.ao2?.dispose(); this.ldr?.dispose(); this.bl.forEach(b => b.dispose());
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.hdr = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: dt });
     const hw = w >> 1, hh = h >> 1; this.ao = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }); this.ao2 = this.ao.clone(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); this.ldr2 = this.ldr.clone(); if (w < ow * 0.985) this.big = new THREE.WebGLRenderTarget(ow, oh, { depthBuffer: false });
     this.bl = []; for (let i = 0, a = hw, b = hh; i < this.levels && a > 4 && b > 4; i++, a >>= 1, b >>= 1) this.bl.push(new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false }));

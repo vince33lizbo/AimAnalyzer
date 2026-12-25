@@ -6,7 +6,7 @@ const p = new URLSearchParams(location.search), n = (k: string, d: number) => +(
 const sea = { wind: n('wind', 7), windDir: 1, swell: n('swell', 0.6), swellDir: 0.6, swellLen: 160 };
 const e = new Engine(document.getElementById('c') as HTMLCanvasElement, 'moyen', sea, { panoW: 1024, panoH: 256, refl: 0.5, msaa: n('msaa', 2), tiles: 8, shadow: 2048 });
 e.reset(n('h', 10), { cover: n('cover', 0.4), storm: n('storm', 0), vis: n('vis', 40000), cirrus: 0.5 }, 0);
-const s = SHIPS[p.get('s') ?? 'destroyer'] ?? SHIP_LIST[0], m = new ShipModel(s, n('side', 0), '614', 'Vauban'); e.scene.add(m.root); m.root.position.y = n('dy', 0); m.lod(n('lod', 100), 1); m.sync();
+const s = SHIPS[p.get('s') ?? 'destroyer'] ?? SHIP_LIST[0], m = new ShipModel(s, n('side', 0), '614', 'Vauban'); e.scene.add(m.root); m.root.position.y = n('dy', 0); m.lod(n('lod', 100), 1, 1000); m.sync();
 const az = n('az', 40) * Math.PI / 180, el = n('el', 10) * Math.PI / 180, d = n('d', 1) * s.L, tf = n('tf', 0), ty = n('ty', 9), tx = n('tx', 0); e.cam.fov = n('fov', 40); e.cam.position.set(tx + Math.sin(az) * Math.cos(el) * d, ty + Math.sin(el) * d, -tf - Math.cos(az) * Math.cos(el) * d); e.cam.lookAt(tx, ty, -tf); e.shadowAt.set(0, 5, -tf * 0); e.shadowR = s.L * 0.62;
 if (p.get('noo')) e.ocean.mesh.visible = false; if (p.get('notier')) m.tiers[+p.get('notier')!]!.visible = false;
 let t = 60; const u = n('u', 12);

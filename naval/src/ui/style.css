@@ -97,3 +97,5 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Fenêtre basse */
 @container (min-height:481px) and (max-height:640px) and (min-width:601px){#arm{padding:4px}#arm .w{margin-top:2px;padding:3px 7px}#arm .seg{margin-top:3px}#arm .seg button{padding:4px 5px}#hud #fire{margin-top:3px;padding:8px}#top{z-index:1}}
+#bench{position:absolute;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:24px}#bench>div{display:grid;gap:8px;min-width:min(420px,90%);padding:16px 18px;background:var(--panel);border:1px solid var(--line)}#bench .b{height:3px;background:var(--line)}#bench .b b{display:block;height:100%;width:0;background:var(--amb)}
+#app:has(#bench) #hud,#app:has(#bench) #map{visibility:hidden}
