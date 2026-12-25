@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Mer de fer",
+  "short_name": "Mer de fer",
+  "description": "Batailles navales en 3D : grande guerre pirate et marine moderne.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#071016",
+  "theme_color": "#071016",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
