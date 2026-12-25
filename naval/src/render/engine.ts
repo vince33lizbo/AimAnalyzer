@@ -18,7 +18,7 @@ export const QUALITY: Record<Quality, QSet> = {
 export class Engine {
   r: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(50, 1, 1, 120000); fft: OceanFFT; sky: Sky; ocean: OceanMesh; wakes: WakeMaps; post: Post; q: QSet;
   sun = new THREE.DirectionalLight(0xffffff, 1); /** centre et rayon de la zone couverte par les ombres */ shadowAt = new THREE.Vector3(); shadowR = 140; refRT: THREE.WebGLRenderTarget | null = null; private vcam = new THREE.PerspectiveCamera(); private nTex: THREE.Texture | null = null;
-  /** objets masqués pendant le rendu du reflet */ noReflect: THREE.Object3D[] = []; exposureBias = 1; autoExp = 0.2; time = 0; hs = 1;
+  /** objets masqués pendant le rendu du reflet */ noReflect: THREE.Object3D[] = []; exposureBias = 1.2; autoExp = 0.2; time = 0; hs = 1;
   constructor(public canvas: HTMLCanvasElement, quality: Quality, sea: SeaState, override: Partial<QSet> = {}) {
     this.q = { ...QUALITY[quality], ...override }; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
