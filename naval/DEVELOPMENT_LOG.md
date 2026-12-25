@@ -14,3 +14,5 @@
 - Pilotage arcade réuni : looping, tonneau, hélicoptère refait, tirs partant de la bouche, écran allégé.
 - Réunis : deuxième gain de fluidité (vol), flottes rapprochées et navires plus vifs.
 - Réunis : missiles lisibles, contre-missile déclenché par le joueur, silhouettes et lunette ; mode pirate avec destruction localisée.
+- Arme nucléaire : jauge de combat, choix de la cible, champignon, souffle, raz de marée, caméra de frappe et ralenti.
+- Arme nucléaire réunie ; bouton Contre-missile écarté du bouton Feu sur ordinateur et tablette.

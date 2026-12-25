@@ -13,6 +13,13 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Tirs : une traînée ne part jamais de derrière la bouche (`Tr.age` dans `fx.ts`) et suit la vitesse du tireur. Avions, hélicoptère et navires. Le canon de l'hélicoptère est sur une tourelle stabilisée (`lay()`).
 - Écran allégé par défaut (`settings.hud` : `simple` ou `complet`). Le haut et le centre restent libres pour les alertes de missile. Au toucher, on change d'arme en appuyant sur l'arme affichée.
 
+**Arme nucléaire** (branche `naval/nucleaire`)
+- Réservée au joueur. `src/sim/nuke.ts` : jauge, vol, souffle, dégâts, vague ; tous les réglages sont dans `NUKE`. `src/game/nuke.ts` : nombre par mode (`STOCK`), choix de la cible, caméra de frappe, ralenti. `src/render/nuke.ts` : nuage. `src/ui/nuke.ts` : bouton, panneau, cercles.
+- Bouton rond jaune ou touche K, puis « Autre cible » et « Lancer ». Le missile ne peut pas être intercepté : à revoir avec le système antimissile si l'ennemi en reçoit un jour.
+- Le nuage est un seul maillage, créé avec la scène et donc préparé au chargement : aucun programme graphique n'est compilé pendant le combat.
+- La vague (`ocean.pulse`) est commune au dessin et à la physique : elle soulève vraiment les navires.
+- Jamais vérifié : sons à l'écoute, vrai téléphone.
+
 **Missiles et tirs lointains** (branche `naval/missiles`)
 - `src/game/defense.ts` : menaces qui visent le joueur, contre-missiles (`World.counter`, touche W en AZERTY), leurres, bilan. Zones de tir : `REACH`, `GREEN`, `LATE` (secondes avant l'impact).
 - `src/game/shots.ts` : suivi du missile et choix du point d'impact, lunette verrouillée (`GameCam.lock`), comptes rendus. `src/ui/combat.ts` : alerte, flèches, silhouettes, boutons, et missiles en approche pendant le vol (`CombatHud.air`).
@@ -27,8 +34,8 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Pas encore fait : abordage, sauvegarde, commandes pirate modifiables dans les réglages.
 
 **Ensuite**
-- Demandes de Vincent du 2026-12-25, à répartir entre les branches : bombe nucléaire. Fait : provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
-- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate).
+- Demandes de Vincent du 2026-12-25, toutes réunies : bombe nucléaire, provenance des missiles, contre-missile, tir de loin (silhouettes, lunette, caméra du missile), mode pirate, flottes plus proches, loopings, hélicoptère, tirs qui partent de l'arme, écran allégé.
+- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).
 - Fluidité, prioritaire : saccades signalées sur iPhone 16 Pro. Relever « Mesurer la fluidité » (Réglages) sur ce téléphone.
 

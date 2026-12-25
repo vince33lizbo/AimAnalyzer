@@ -7,6 +7,7 @@ import { Ship, type WeaponState, newId } from './ship';
 import { type AirType, SHIPS, WEAPONS, type WeaponSpec } from './specs';
 import { Aircraft } from './air';
 import { FleetAI } from './ai';
+import { Nukes } from './nuke';
 
 export type SimEvent = { t: string; pos: THREE.Vector3; ship?: number; dir?: THREE.Vector3; [k: string]: any };
 /** Auteur d'un tir à créditer (aéronef piloté par le joueur). */
@@ -38,6 +39,8 @@ const segDist2 = (a: THREE.Vector3, b: THREE.Vector3, p: THREE.Vector3) => { con
 /** Avancement d'un tour de rôle : temps restant, éléments du tour, rang du prochain. */
 interface Round<T> { t: number; L: T[]; i: number }
 export class World {
+  /** Arme nucléaire du joueur (inactive tant que `st.max` vaut 0). */
+  nukes = new Nukes(this);
   time = 0; rng: Rng; ocean: OceanSim; terrain: Terrain; ships: Ship[] = []; shells: Shell[] = []; missiles: Missile[] = []; torps: Torpedo[] = []; mines: Mine[] = []; decoys: Decoy[] = []; air: Aircraft[] = []; sites: Site[] = []; private vampT = -99; private rams = new Map<string, number>(); private torpT = -99; events: SimEvent[] = []; logs: { t: number; msg: string; lvl: number; ship: number }[] = []; tracks: [Map<number, Track>, Map<number, Track>] = [new Map(), new Map()];
   vis: number; rain: number; storm: number; hour: number; skill: number; sim: boolean; dcRate = [1, 1]; fuelRate = 0.00004; ai: FleetAI; playerId = 0; private byId = new Map<number, any>(); layer = 70; stats = { shots: [0, 0], hits: [0, 0], missiles: [0, 0], intercept: [0, 0], lost: [0, 0], tonnage: [0, 0] }; oceanEvery = 1; autopilot = false; dayRate = 1; private tick = 0; accuracy = [1, 1]; samBonus = [1, 1]; /** facteur de dégâts global (guerre totale : engagements plus meurtriers) */ fatal = 1; /** aéronef piloté par le joueur ; son navire passe alors au second */ pilot: Aircraft | null = null; /** le joueur a quitté la passerelle : son second mène le navire */ away = false; smokes: { x: number; z: number; r: number; t: number }[] = [];
   /** le joueur tient lui-même la défense de son navire */ hands = false;
@@ -58,7 +61,7 @@ export class World {
     this.time += dt; this.hour = (this.hour + (dt * this.dayRate) / 3600) % 24; if (this.oceanEvery === 1) this.ocean.advance(this.time); else if (this.tick++ % this.oceanEvery === 0) this.ocean.update(this.time); const n = this.ships.length;
     for (const s of this.ships) { s.step(dt, this); if (s.alive) this.weaponsTick(s, dt); } for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) this.collide(this.ships[i], this.ships[j], dt);
     if (this.ships.some(s => s.gone)) { for (const s of this.ships) if (s.gone) { for (const t of this.tracks) t.delete(s.id); } this.ships = this.ships.filter(s => !s.gone || s.id === this.playerId); }
-    for (const s of this.shells) this.shellTick(s, dt); this.shells = this.shells.filter(s => s.t >= 0); for (const m of this.missiles) this.missileTick(m, dt); for (const t of this.torps) this.torpTick(t, dt); for (const a of this.air) a.step(dt, this);
+    for (const s of this.shells) this.shellTick(s, dt); this.shells = this.shells.filter(s => s.t >= 0); for (const m of this.missiles) this.missileTick(m, dt); for (const t of this.torps) this.torpTick(t, dt); for (const a of this.air) a.step(dt, this); this.nukes.step(dt);
     if (this.missiles.some(m => m.dead)) { this.missiles = this.missiles.filter(m => { if (m.dead) { this.byId.delete(m.id); this.tracks.forEach(t => t.delete(m.id)); } return !m.dead; }); } if (this.torps.some(m => m.dead)) this.torps = this.torps.filter(m => { if (m.dead) { this.byId.delete(m.id); this.tracks.forEach(t => t.delete(m.id)); } return !m.dead; }); if (this.air.some(a => a.gone)) this.air = this.air.filter(a => { if (a.gone) { this.byId.delete(a.id); this.tracks.forEach(t => t.delete(a.id)); } return !a.gone; });
     for (const c of this.smokes) { c.t -= dt; c.r = Math.min(95, c.r + dt * 3.2); c.x += Math.sin(this.ocean.sea.windDir) * this.ocean.sea.wind * 0.5 * dt; c.z -= Math.cos(this.ocean.sea.windDir) * this.ocean.sea.wind * 0.5 * dt; } if (this.smokes.length) this.smokes = this.smokes.filter(c => c.t > 0);
     for (const d of this.decoys) { d.t -= dt; d.pos.addScaledVector(d.vel, dt); d.vel.multiplyScalar(1 - dt * 0.6); if (d.kind === 'chaff') d.vel.y -= dt * 0.9; } this.decoys = this.decoys.filter(d => d.t > 0);

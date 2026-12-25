@@ -80,7 +80,7 @@ export class Defense {
 
   after(real: number, dt: number, ev: SimEvent[]) {
     const g = this.g, w = g.w, p = g.p; for (const n of this.notices) n.t -= real; this.notices = this.notices.filter(n => n.t > 0);
-    w.hands = !!p && p.alive && !w.away && !w.autopilot; if (!p || w.away) { this.threats = []; return; }
+    w.hands = !!p && p.alive && !w.away && !w.autopilot && !g.nuke.cine; /* pendant la caméra de frappe nucléaire, l'équipage et l'escorte défendent seuls le navire */ if (!p || w.away) { this.threats = []; return; }
     if (this.ship !== p.id) { this.ship = p.id; this.streak = 0; this.held.clear(); }
     const c = this.bin(p), max = capacity(p); if (c.n < max && (c.t += dt) >= RELOAD) { c.t = 0; c.n++; }
     for (const e of ev) {

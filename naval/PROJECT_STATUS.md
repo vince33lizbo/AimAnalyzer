@@ -12,7 +12,7 @@ Version jouable de bout en bout. Les 18 phases ont été parcourues ; ce tableau
 | 7 IA | Escadres, salves coordonnées, repli, évitement | L'IA alliée est meilleure avec des ordres |
 | 9 Sous-marins | Immersion, couche, sonars, leurres, batterie, périscope | |
 | 10 Équipages | Marins animés, postes intérieurs | Personnages et cabines détaillés, restent procéduraux |
-| 11 et 12 Monde, contenu | 6 cartes, 8 missions, guerre totale (12, 22 ou 32 navires par camp, renforts), changement de navire, mode pirate (voiliers), escarmouche, bataille, survie, commandement, simulation, progression | |
+| 11 et 12 Monde, contenu | 6 cartes, 8 missions, guerre totale (12, 22 ou 32 navires par camp, renforts), changement de navire, mode pirate (voiliers), arme nucléaire, escarmouche, bataille, survie, commandement, simulation, progression | |
 | 13 Rendu avancé | Volumétrie, ombres, occlusion, 4 qualités | |
 | 14 Audio | Synthèse spatialisée et 26 enregistrements CC0 | Non écouté par un humain |
 | 15 Interface | Menus, HUD, carte, réglages, tactile, toujours en paysage | |
