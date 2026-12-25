@@ -76,9 +76,9 @@ export class Session {
   /** Le ravitailleur répare et réarme les alliés proches et lents. */
   /** Ravitaillement à la mer : évite la panne sèche. Loin de toute menace armée connue, soixante secondes de transfert. */
   private replenish(dt: number) {
-    const w = this.w, p = this.player, f = this.flags; if (!p?.alive || this.c.mode === 'simulation' || this.c.mode === 'survie' || (f.rav ?? 0) >= 4 || stock(p) > 0.04) { this.ravT = 0; return; }
+    const w = this.w, p = this.player, f = this.flags; if (!p?.alive || this.c.mode === 'simulation' || this.c.mode === 'survie' || (f.rav ?? 0) >= 4 || stock(p, w.pace > 1) > 0.04 /* en arcade les missiles reviennent seuls : seuls les obus et torpilles comptent */) { this.ravT = 0; return; }
     const danger = [...w.tracks[0].values()].some(t => { const e = w.ship(t.id); return !!e?.alive && !spent(e) && dist2d(t, p.pos) < 8000; }) || w.sites.some(s => s.side === 1 && s.kind === 'batterie' && !s.dead && s.ammo > 0 && dist2d(s.pos, p.pos) < 20000), deep = p.isSub && p.depth > 16;
-    if (!f.ravA) { f.ravA = 1; this.radio('Second Ruiz', p.isSub ? 'Tubes vides. Un ravitailleur peut nous rejoindre à l’immersion périscopique, loin de toute menace.' : 'Soutes vides, commandant. L’hélicoptère cargo nous rejoindra dès que nous serons à plus de huit kilomètres d’un ennemi armé.'); }
+    if (!f.ravA) { f.ravA = 1; this.radio('Second Ruiz', p.isSub ? 'Tubes vides. Un ravitailleur peut nous rejoindre à l’immersion périscopique, loin de toute menace.' : 'Plus d’obus, commandant. L’hélicoptère cargo nous rejoindra dès que nous serons à plus de huit kilomètres d’un ennemi armé.'); }
     if (danger || deep) { this.ravT = 0; return; } if (!this.ravT) this.radio('Central', 'Ravitaillement en approche. Une minute de transfert.'); if ((this.ravT += dt) < 60) return;
     this.ravT = 0; f.rav = (f.rav ?? 0) + 1; f.ravA = 0; for (const s of w.ships) if (s.side === 0 && s.alive && dist2d(s.pos, p.pos) < 6000) for (const W of s.weapons) { const c = W.m.ammo ?? W.w.ammo ?? 0; W.ammo = Math.max(W.ammo, Math.ceil(c * (W.w.kind === 'ssm' ? 0.25 : W.w.id === 'th' ? 0.4 : 0.5))); } this.radio('Second Ruiz', 'Transfert terminé. Soutes à moitié pleines, on y retourne.');
   }
