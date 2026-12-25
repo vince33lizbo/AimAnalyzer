@@ -9,9 +9,9 @@ export const W = {
   deck: colr(0.36, 0.25, 0.145, 0.82, 2), hold: colr(0.09, 0.06, 0.038, 0.9, 2), gold: colr(0.75, 0.47, 0.11, 0.38, 3), black: colr(0.012, 0.011, 0.01, 0.8, 3), lamp: colr(1, 0.62, 0.22, 0.5, 4), rope: colr(0.075, 0.058, 0.04, 0.95, 5), stay: colr(0.075, 0.058, 0.04, 0.95, 8), spar: colr(0.32, 0.19, 0.09, 0.7, 6), sparD: colr(0.07, 0.045, 0.03, 0.75, 6), iron: colr(0.028, 0.03, 0.033, 0.45, 7), glass: colr(0.03, 0.035, 0.04, 0.12, 9),
 } satisfies Record<string, M>;
 export const MAXH = 32;
-export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; uInv: { value: THREE.Matrix4 } }
+export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; uInv: { value: THREE.Matrix4 } }
 /** uLo, uHi : tranche visible d'un mât (hauteur au-dessus du pont). uCord : 1 = plus de haubans ni d'étais, 0,5 = plus d'étais. */
-export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uInv: { value: new THREE.Matrix4() }, ...o });
+export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uInv: { value: new THREE.Matrix4() }, ...o });
 const ENV = ['uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex'] as const;
 const sea = { get value() { return U.uDisp.value[0]; } };
 const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float path=gUnd/max(V.y,.22)+gUnd*.5;vec3 T=exp(-vec3(.42,.12,.095)*path);gl_FragColor.rgb=mix(waterGlow(0.),gl_FragColor.rgb*.8,T);}
@@ -23,10 +23,11 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;')
       .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uTime,uClip,uWet,uLamp,uFlash;uniform sampler2D uD0;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uTime,uClip,uWet,uLamp,uFlash;uniform sampler2D uD0;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
  {float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
+ if(uLining>.5&&(gK!=1.||abs(vLN.y)>.8))discard;
  if(gK==5.&&uCord>.75)discard;if(gK==8.&&uCord>.25)discard;
  if(abs(uBreak)>.5){float j=(vn3(vL*.8)-.5)*3.4+(vn3(vL*vec3(4.,4.,.6))-.5)*2.2;if(uBreak*(vL.z-j)>0.)discard;}
  vec3 base=vColor.rgb*vColor.rgb;gR=vM.x;gN=vec2(0);gGlow=0.;vec3 a=abs(vLN);
@@ -39,8 +40,9 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
  float rim=0.,patchd=0.;if(gK==1.||gK==2.||gK==3.||gK==9.)for(int i=0;i<${MAXH};i++){if(i>=uDmgN)break;vec4 d=uDmg[i];vec3 v=(vL-d.xyz)*vec3(1.,1.,.62);float r=length(v)/abs(d.w);if(r>2.4)continue;float pl=h11(floor(vL.y*3.75)+float(i)*7.);float q=r+(pl-.5)*.75+(vn3(vL*vec3(6.,9.,1.6)+float(i))-.5)*.5;
   if(d.w>0.){if(q<.78)discard;rim=max(rim,smoothstep(1.3,.85,q));}else if(max(abs(v.y),abs(v.z))<abs(d.w)*1.35)patchd=1.;}
  base=mix(base,vec3(.46,.29,.14)*(.5+n1),rim*.85);if(patchd>.5){float pk=fract(vL.y*2.3+vL.z*.25);base=vec3(.42,.28,.15)*(.65+.5*h11(floor(vL.y*2.3+vL.z*.25)))*(1.-.7*smoothstep(.42,.5,abs(pk-.5)));}
- gGlow=rim*uBurn;base=mix(base,vec3(.012),clamp(uBurn*.8*smoothstep(.4,.75,n1),0.,.8)*step(gK,3.5));
+ gGlow=rim*uBurn*.3*smoothstep(1.,2.5,vWp.y);base=mix(base,vec3(.012),clamp(uBurn*.8*smoothstep(.4,.75,n1),0.,.8)*step(gK,3.5));
  vec2 wuv=vWp.xz/1024.;float sy=textureLod(uD0,wuv,0.).y;gUnd=sy-vWp.y;float wet=max(smoothstep(1.7,.1,vWp.y-sy+(n1-.5)*1.4),uWet*.6);base*=1.-.42*wet;gR=mix(gR,gR*.4+.04,wet*.8);
+ if(uLining>.5)base=vec3(.016,.011,.008)*(.5+n1);
  diffuseColor.rgb=base;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7?.7:0.;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bumpN(normal,-vViewPosition,gDx,gDy,gN);')
@@ -66,7 +68,7 @@ export function sailMaterial(u: SailU) {
       .replace('void main() {', 'vec3 tangentU(vec3 n,vec3 t){return normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4));}\nvoid main() {')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed;uniform sampler2D uD0,uMap;${GLSL_NOISE}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
-      .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;vec2 p=vS*uSize;float edge=0.;
+      .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&uFlag<.5&&h11(dot(floor(gl_FragCoord.xy),vec2(1.,57.)))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
  for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float a=atan(d.y,d.x);float r=length(d)/h.z+(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
  if(uFlag<.5&&uK<.75){float f=vS.y+(vn2(vec2(p.x*1.1,uSeed))-.5)*.5+(vn2(vec2(p.x*5.,uSeed))-.5)*.14;if(f>.62+uK*.6)discard;}
  vec3 base=uTint;float seam=abs(fract(p.x/1.1)-.5);base*=1.-.16*smoothstep(.465,.49,seam)*(1.-uFlag);base*=.78+.4*fbm3(vec3(p*.35,uSeed));base*=1.-.22*smoothstep(.03,.0,abs(vS.y-.33))*(1.-uFlag)*step(.2,fract(p.x*.9));
