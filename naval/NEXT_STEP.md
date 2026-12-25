@@ -11,11 +11,12 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Assistance : manche lâché derrière le porte-avions, l'appareil tient l'axe et la pente ; la vitesse reste au joueur.
 
 **Ensuite**
-- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes).
+- Demandes de Vincent du 2026-12-25, à répartir entre les branches : jeu plus arcade que réaliste, provenance des missiles lisible, vrai système antimissile, flottes plus proches, loopings en avion, bombe nucléaire.
+- Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).
 - Mesure de fluidité intégrée.
 
-**Travaux en parallèle**, un sujet par branche : `naval/pilotage`, `naval/graphismes`, `naval/fluidite`, `naval/equilibrage`. Elles sont réunies dans `claude/eloquent-cerf-ojvhh2`, puis la page est mise à jour. Ne rien envoyer sur `main` : chaque envoi y publie une version d'Aim Analyzer.
+**Travaux en parallèle**, un sujet par branche : `naval/pilotage`, `naval/graphismes`, `naval/fluidite`, `naval/equilibrage`, `naval/missiles`, `naval/nucleaire`. Elles sont réunies dans `claude/eloquent-cerf-ojvhh2`, puis la page est mise à jour. Ne rien envoyer sur `main` : chaque envoi y publie une version d'Aim Analyzer.
 
 **Essais** : `npm test`. Pilotage essayé dans Chromium, au doigt (paysage et téléphone tenu droit), à la souris et au clavier.
 Jamais vérifié : fluidité sur une vraie carte graphique ou un vrai téléphone, écoute des sons.
