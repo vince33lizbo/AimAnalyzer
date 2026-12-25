@@ -60,15 +60,15 @@ void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
  vec3 R=reflect(-V,N);R.y=abs(R.y);R=normalize(R+vec3(0,al*.35+.004,0));float sh=shadow(vW);
  float rl=clamp(log2(1.+al*42.),0.,6.);vec3 refl=skyAt(R,rl);
  if(uRefOn>.5){vec4 q=uRefM*vec4(vW.x,0.,vW.z,1.);if(q.w>0.){vec2 ru=q.xy/q.w*.5+.5;ru+=N.xz*vec2(-.25,.0)*min(1.,60./dist)+vec2(0.,-(abs(s.x)+abs(s.y))*.12*min(1.,80./dist));if(all(greaterThan(ru,vec2(.002)))&&all(lessThan(ru,vec2(.998)))){vec4 t=textureLod(uRef,ru,clamp(al*9.,0.,4.));refl=refl*(1.-t.a)+t.rgb;}}}
- vec3 H=normalize(V+uSunDir);float nh=max(dot(N,H),0.),nl=max(dot(N,uSunDir),0.),vh=max(dot(V,H),0.);float dd=nh*nh*(al2-1.)+1.;float D=al2/(3.14159*dd*dd);float G=.5/max(nl*sqrt(nv*nv*(1.-al2)+al2)+nv*sqrt(nl*nl*(1.-al2)+al2),1e-4);if(art){foam*=1.45;refl/=1.+dot(refl,vec3(.33))/(dot(uAmb,vec3(.33))*7.);}
- vec3 spec=uSunCol*min(D*G*(.02+.98*pow(1.-vh,5.))*nl,art?2.5:260.)*sh;
+ vec3 H=normalize(V+uSunDir);float nh=max(dot(N,H),0.),nl=max(dot(N,uSunDir),0.),vh=max(dot(V,H),0.);float dd=nh*nh*(al2-1.)+1.;float D=al2/(3.14159*dd*dd);float G=.5/max(nl*sqrt(nv*nv*(1.-al2)+al2)+nv*sqrt(nl*nl*(1.-al2)+al2),1e-4);if(art){foam*=1.45;refl/=1.+dot(refl,vec3(.33))/(dot(uAmb,vec3(.33))*3.);}
+ float gl=min(D*G*(.02+.98*pow(1.-vh,5.))*nl,260.);if(art)gl=.05*smoothstep(.25,.6,gl)+.12*smoothstep(1.2,2.4,gl)+.5*smoothstep(5.,14.,gl); /* reflet du soleil en touches franches */ vec3 spec=uSunCol*gl*sh;
  // Diffusion volumique : crêtes translucides à contre-jour
  float hgt=vW.y;float crest=clamp(hgt*.22+.35,0.,1.6);vec3 tint=vec3(.35,1.,.86);float back=pow(max(dot(V,-normalize(vec3(uSunDir.x,uSunDir.y*.4,uSunDir.z))),0.),4.);
  vec3 body=uWater*(uAmb*1.25+uSunCol*(max(uSunDir.y,0.)*.24+.07*nl)*mix(.55,1.,sh))+uWater*tint*uSunCol*crest*(back*2.2+.07)*(1.-.6*max(uSunDir.y,0.))*pow(1.-max(N.y,0.)*.45,1.)*sh;
  float shallow=vSh<1e3?exp(-max(vSh,0.)*.13):0.;body=mix(body,vec3(.05,.21,.2)*(uAmb*1.2+uSunCol*max(uSunDir.y,0.)*.3),shallow*.75);
  // Style peint : bleu profond vu d'en haut, turquoise lumineux dans les crêtes et la lumière rasante, lagon clair sur les hauts-fonds
- if(art){F*=.62;float sl=max(uSunDir.y,0.);vec3 li=uAmb*1.25+uSunCol*(sl*.26+.07*nl)*mix(.5,1.,sh);
-  float k=clamp(.1+hgt*.42+(1.-nv)*.3+(1.-N.y)*4.5,0.,1.);k*=k*(3.-2.*k);body=mix(vec3(.003,.036,.075),vec3(.012,.2,.215),k)*li;
+ if(art){F*=.52;float sl=max(uSunDir.y,0.);vec3 li=uAmb*1.25+uSunCol*(sl*.26+.07*nl)*mix(.5,1.,sh);
+  float k=clamp(.2+hgt*.42+(1.-nv)*.3+(1.-N.y)*4.5,0.,1.);k*=k*(3.-2.*k);body=mix(vec3(.004,.065,.12),vec3(.02,.42,.42),k)*li;
   body+=vec3(.02,.34,.27)*uSunCol*sh*clamp(hgt*.34+.12,0.,1.)*(1.-N.y*.72)*(.1+1.3*back);
   float lag=vSh<1e3?exp(-max(vSh,0.)*.085):0.;body=mix(body,vec3(.075,.47,.42)*li,lag*.9);}
  // Écume
@@ -77,7 +77,7 @@ void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
  float t1=textureGrad(uFoam,p/27.,gx/27.,gy/27.).r,t2=textureGrad(uFoam,p/9.3+.37,gx/9.3,gy/9.3).r,t3=textureGrad(uFoam,p/70.,gx/70.,gy/70.).g;float pat=mix(t1*.62+t2*.42,.52,smoothstep(300.,2600.,dist)*.6);
  if(wv0>12.){float wv=length(uWindV);vec2 wd=uWindV/max(wv,.1);mat2 wm=mat2(wd.x,-wd.y,wd.y,wd.x);vec2 q=wm*p,qx=wm*gx,qy=wm*gy,ka=vec2(310.,17.),kb=vec2(120.,6.5);float st=textureGrad(uFoam,q/ka+t3*.12,qx/ka,qy/ka).g*.6+textureGrad(uFoam,q/kb,qx/kb,qy/kb).g*.4;foam+=smoothstep(12.,26.,wv)*smoothstep(.5,.78,st)*.5*at;}
  float shore=vSh<1e3?smoothstep(3.6,0.,vSh+sin(uTime*.55+t3*9.+p.x*.02)*1.1)*.9:0.;
- float fm=clamp(foam*mix(.75,1.2,t3),0.,1.);cv=smoothstep(1.-fm,1.-fm+.42,pat+.06);float wk=clamp(wf*1.15,0.,1.4)+shore;cv=max(cv,smoothstep(1.02-wk,1.55-wk,pat+.3));cv*=clamp(fm*3.+wk*3.,0.,1.);if(art)cv=smoothstep(.2,.58,cv);}
+ float fm=clamp(foam*mix(.75,1.2,t3),0.,1.);cv=smoothstep(1.-fm,1.-fm+.42,pat+.06);float wk=clamp(wf*1.15,0.,1.4)+shore;cv=max(cv,smoothstep(1.02-wk,1.55-wk,pat+.3));cv*=clamp(fm*3.+wk*3.,0.,1.);if(art)cv=smoothstep(.2,.7,cv);}
  vec3 foamC=vec3(.86,.9,.92)*(uAmb*1.05+uSunCol*(.31*max(dot(normalize(N+vec3(0,.6,0)),uSunDir),0.)+.05)*mix(.35,1.,sh));
  float aer=clamp(max(wf*.8,foam*.35),0.,.55);body=mix(body,vec3(.10,.30,.31)*(uAmb+uSunCol*max(uSunDir.y,0.)*.25),aer*.55);if(art)body=mix(body,vec3(.09,.5,.46)*(uAmb+uSunCol*max(uSunDir.y,0.)*.25),aer*.8); // bulles sous la surface
  vec3 col=mix(body,refl,F);float a=1.-(1.-F)*.82*mix(1.,0.,clamp(cv+aer,0.,1.))*(1.-smoothstep(90.,600.,dist));

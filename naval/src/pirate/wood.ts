@@ -52,7 +52,7 @@ ${PAINT_WOOD}
  vec2 wuv=vWp.xz/1024.;float sy=textureLod(uD0,wuv,0.).y;gUnd=sy-vWp.y;float wet=max(smoothstep(1.7,.1,vWp.y-sy+(n1-.5)*1.4),uWet*.6);base*=1.-.42*wet;gR=mix(gR,gR*.4+.04,wet*.8);
  if(uLining>.5)base=vec3(.016,.011,.008)*(.5+n1);
  diffuseColor.rgb=base;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7?.7:0.;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7&&vColor.r>vColor.b*1.8?.7:0.;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal=bumpN(normal,-vViewPosition,gDx,gDy,gN);')
       .replace('#include <emissivemap_fragment>', `if(gK==4.)totalEmissiveRadiance+=vColor.rgb*vColor.rgb*(.4+uLamp*14.);if(gK==9.)totalEmissiveRadiance+=vec3(1.,.45,.13)*(.02+uLamp*1.6);totalEmissiveRadiance+=vec3(8.,1.8,.25)*gGlow*(.4+.8*vn3(vL*4.+uTime));totalEmissiveRadiance+=diffuseColor.rgb*uFlash*1.5;`)
       .replace('#include <opaque_fragment>', `outgoingLight=totalDiffuse+totalSpecular+totalEmissiveRadiance;\n#include <opaque_fragment>\n${TAIL}`); finish(s);

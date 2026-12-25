@@ -40,7 +40,7 @@ ${PAINT_WOOD}
  if(gK<3.5)for(int i=0;i<${HOLES};i++){if(float(i)>=vHo.y)break;vec4 d=texelFetch(uHoles,ivec2(i,int(vHo.x)),0);vec3 v=(vL-d.xyz)*vec3(1.,1.,.62);float r=length(v)/abs(d.w)+(vn3(vL*2.3)-.5)*.6;if(r<1.3){if(d.w>0.){base=mix(vec3(.012,.009,.007),vec3(.46,.29,.14)*(.5+n1),smoothstep(.78,.95,r));gGlow=max(gGlow,(1.3-r)*vBu*.3*smoothstep(1.,2.5,vWp.y));}else base=vec3(.42,.28,.15)*(.65+.5*n1);}}
  base=mix(base,vec3(.012),clamp(vBu*.8*smoothstep(.4,.75,n1),0.,.8)*step(gK,3.5));
  float sy=textureLod(uD0,vWp.xz/1024.,0.).y;gUnd=sy-vWp.y;float wet=max(smoothstep(1.7,.1,vWp.y-sy+(n1-.5)*1.4),uWet*.6);base*=1.-.42*wet;gR=mix(gR,gR*.4+.04,wet*.8);diffuseColor.rgb=base;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7?.7:0.;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7&&vColor.r>vColor.b*1.8?.7:0.;')
       .replace('#include <emissivemap_fragment>', 'if(gK==4.)totalEmissiveRadiance+=vColor.rgb*vColor.rgb*(.4+uLamp*14.);if(gK==9.)totalEmissiveRadiance+=vec3(1.,.45,.13)*(.02+uLamp*1.6);totalEmissiveRadiance+=vec3(8.,1.8,.25)*gGlow+diffuseColor.rgb*uFlash*1.5;')
       .replace('#include <opaque_fragment>', `outgoingLight=totalDiffuse+totalSpecular+totalEmissiveRadiance;\n#include <opaque_fragment>\n${TAIL}`));
   };
