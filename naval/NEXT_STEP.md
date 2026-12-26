@@ -159,3 +159,9 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/brulots.ts` : un lougre sans équipage (`PShip.fuse`) lancé du bord regardé, vers le navire désigné, sinon droit devant. Il explose au premier navire touché, ami compris, incendie tout à moins de `FIRE.r` mètres et saute sur place si on le met en pièces. Il ne compte dans aucune flotte (`Armada.up`, `Tally.out`, `Tally.point`).
 - Bouton « Brûlot », touche N. Quatre par camp ; le roi lance les siens (`KING`, par difficulté), les pirates aussi quand on regarde.
 - Statistiques : `Rec.fires`, `Rec.burnt`, et `oops.burnt` au tableau de la honte. Un incendie de brûlot est maîtrisé après `FIRE.burn` secondes. Tests : `tests/brulots.test.ts`.
+
+## Forteresse (2026-12-26)
+- `src/pirate/fort.ts` (règles) et `fortview.ts` (image, un seul maillage d'environ 2 400 triangles, refait à chaque brèche). Place et camp en paramètres : `new Fort(w, x, z, side, diff)` et `rock(x, z)` à donner au `Terrain`. En guerre totale : `site` dans `bout.ts`, sur un flanc, choix « Lieu » du menu (`PConfig.fort`).
+- Le fort n'est pas un navire : `PWorld.forts`, et un `PShip` factice (`Fort.crew`) sert de tireur et de fiche de statistiques. Le joueur le vise comme un point du monde (`Fort.pick`, `target()` dans `game.ts`).
+- Un pan de mur cède, puis les coups passent au donjon ; `FORT.open` brèches ou donjon à zéro : tout tombe, et la poudre donne deux brûlots. Sous ses canons on n'est pas à l'abri.
+- Mesure sans joueur (graines 4 à 7) : le roi gagne avec ou sans fort et brûlots ; le fort coule 0 à 5 navires. Les alliés l'usent à peine : l'abattre revient au joueur. Tests : `tests/fort.test.ts`.

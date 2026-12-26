@@ -52,6 +52,7 @@ export class PView {
       case 'choc': A.wood(e.p, 2.6); fx.jolt(e.p, clamp(e.k * 0.14, 0.2, 1)); break;
       case 'lance': A.wood(e.p, 0.5); break; case 'grappin': A.wood(e.rope.p, 0.9); this.burst(e.rope.p, new THREE.Vector3(0, 1, 0), 6, 5, 0.6); break; case 'corde': A.wood(e.rope.p, 0.7); break;
       case 'coule': A.wood(e.ship.pos, 2); break;
+      case 'pierre': case 'brèche': { const big = e.t === 'brèche', k = big ? 3 : e.k, D = this.far(e.p); if (big) { this.burst(e.p, new THREE.Vector3(0, 1, 0), 26, 16, 1.6); A.boom(e.p, 0.8); fx.jolt(e.p, 0.5); } else if (k > 0.3) A.wood(e.p, k * 0.7); for (let i = 0; i < Math.max(1, Math.round(fx.n(big ? 22 : 5) * this.share(D))); i++) P.add({ x: e.p.x + (rnd() - 0.5) * 3 * k, y: e.p.y + (rnd() - 0.5) * 2 * k, z: e.p.z + (rnd() - 0.5) * 3 * k, vx: (rnd() - 0.5) * 9, vy: 1 + rnd() * 5, vz: (rnd() - 0.5) * 9, s0: 0.7, s1: 3 + k * 2.4, life: 1.4 + rnd() * (big ? 3.5 : 1.2), kind: K.Smoke, c: [0.56, 0.5, 0.41], a: 0.7, drag: 2, wind: 0.6 }); break; }
       case 'terre': for (let i = 0; i < 6; i++) P.add({ x: e.p.x, y: e.p.y, z: e.p.z, vx: (rnd() - 0.5) * 7, vy: 4 + rnd() * 7, vz: (rnd() - 0.5) * 7, s0: 0.6, s1: 3, life: 1.6, kind: K.Smoke, c: [0.4, 0.34, 0.24], a: 0.7, g: 6 }); break;
     }
   }
