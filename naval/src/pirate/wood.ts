@@ -9,9 +9,9 @@ export const W = {
   deck: colr(0.36, 0.25, 0.145, 0.82, 2), hold: colr(0.09, 0.06, 0.038, 0.9, 2), gold: colr(0.75, 0.47, 0.11, 0.38, 3), black: colr(0.012, 0.011, 0.01, 0.8, 3), lamp: colr(1, 0.62, 0.22, 0.5, 4), lampR: colr(1, 0.34, 0.1, 0.5, 4), lampB: colr(0.62, 0.86, 1, 0.5, 4), rope: colr(0.075, 0.058, 0.04, 0.95, 5), stay: colr(0.075, 0.058, 0.04, 0.95, 8), spar: colr(0.32, 0.19, 0.09, 0.7, 6), sparD: colr(0.07, 0.045, 0.03, 0.75, 6), sparK: colr(0.1, 0.045, 0.03, 0.75, 6), sparW: colr(0.52, 0.42, 0.27, 0.7, 6), iron: colr(0.028, 0.03, 0.033, 0.45, 7), glass: colr(0.03, 0.035, 0.04, 0.12, 9),
 } satisfies Record<string, M>;
 export const MAXH = 32;
-export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; uInv: { value: THREE.Matrix4 } }
+export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; /** 1 = visible, 0 = effacé (mâture du joueur par grosse mer) */ uSee: { value: number }; uInv: { value: THREE.Matrix4 } }
 /** uLo, uHi : tranche visible d'un mât (hauteur au-dessus du pont). uCord : 1 = plus de haubans ni d'étais, 0,5 = plus d'étais. */
-export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uInv: { value: new THREE.Matrix4() }, ...o });
+export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uSee: { value: 1 }, uInv: { value: new THREE.Matrix4() }, ...o });
 const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex', 'uStyle'] as const;
 /** Peinture du bois : coups de brosse dans le sens des planches, bois miel, creux prune. Attend `uv`, `n1`, `base`, `gK`. */
 export const PAINT_WOOD = ` if(uStyle>.5&&gK!=4.&&gK!=9.){
@@ -32,10 +32,11 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;')
       .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uSee,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
  {float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
+ if(uSee<1.&&h11(dot(floor(gl_FragCoord.xy),vec2(1.,57.)))>=uSee)discard;
  if(uLining>.5&&(gK!=1.||abs(vLN.y)>.8))discard;
  if(gK==5.&&uCord>.75)discard;if(gK==8.&&uCord>.25)discard;
  if(abs(uBreak)>.5){float j=(vn3(vL*.8)-.5)*3.4+(vn3(vL*vec3(4.,4.,.6))-.5)*2.2;if(uBreak*(vL.z-j)>0.)discard;}
