@@ -32,3 +32,5 @@
 - Image enrichie de la bataille pirate sur ordinateur : lumière, ombres, vie en mer et sur les îles, recharge canon par canon, son ample.
 
 - 2026-12-26 : réunion de naval/spectateur bb2d95a, naval/meteo d187233, naval/pirate 3e129e4 et naval/pc 8dbb6ef. Tir maintenu sur PC : feu roulant dès qu'une pièce porte, sinon bordée hors de l'axe quand tout est chargé. Nouveau fichier `dist/assets/riche-*.js` à publier à chaque version, en retirant l'ancien.
+
+- 2026-12-26 : réunion de naval/moderne 5a92534 (retours de Vincent sur le mode moderne) et naval/pirate 2eb9c79 (texte des blessés).
