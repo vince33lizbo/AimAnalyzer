@@ -37,3 +37,4 @@
 #pir.pc>.harpon:not(.on){display:none}#pir.apied.pc>.harpon{bottom:124px}
 /* Vent : au-dessus de la barre, toujours visible car il décide de la vitesse */
 #pir.pc>.vent{zoom:var(--z);left:22px;bottom:148px}#pir.pc .vent canvas{width:84px!important;height:84px!important}
+#pir .pieces{position:absolute;left:50%;top:calc(50% + 46px*var(--z));transform:translateX(-50%);display:flex;gap:2px;pointer-events:none;zoom:var(--z);opacity:.85}#pir .pieces[hidden]{display:none}#pir .pieces i{width:3px;height:11px;border-radius:1px;background:linear-gradient(to top,rgba(255,236,200,.8) calc(var(--k,0)*100%),rgba(20,14,10,.45) 0)}#pir .pieces i.ok{background:#f0c469;box-shadow:0 0 4px rgba(240,196,105,.7)}#pir .pieces i.hs{background:rgba(200,50,40,.75)}#pir.fini .pieces{display:none}

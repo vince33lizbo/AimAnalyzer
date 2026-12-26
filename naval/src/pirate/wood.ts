@@ -36,7 +36,7 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
  {float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
- if(uSee<1.&&h11(dot(floor(gl_FragCoord.xy),vec2(1.,57.)))>=uSee)discard;
+ if(uSee<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=uSee)discard;
  if(uLining>.5&&(gK!=1.||abs(vLN.y)>.8))discard;
  if(gK==5.&&uCord>.75)discard;if(gK==8.&&uCord>.25)discard;
  if(abs(uBreak)>.5){float j=(vn3(vL*.8)-.5)*3.4+(vn3(vL*vec3(4.,4.,.6))-.5)*2.2;if(uBreak*(vL.z-j)>0.)discard;}
@@ -79,7 +79,7 @@ export function sailMaterial(u: SailU) {
       .replace('void main() {', 'vec3 tangentU(vec3 n,vec3 t){return normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4));}\nvoid main() {')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
-      .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&h11(dot(floor(gl_FragCoord.xy),vec2(1.,57.)))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
+      .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
  for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float a=atan(d.y,d.x);float r=length(d)/h.z+(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
  if(uFlag<.5&&uK<.75){float f=vS.y+(vn2(vec2(p.x*1.1,uSeed))-.5)*.5+(vn2(vec2(p.x*5.,uSeed))-.5)*.14;if(f>.62+uK*.6)discard;}
  if(uFlag<.5)${TATTER}

@@ -6,7 +6,7 @@ import { view } from '../ui/view';
 import { AI, type PShip } from './sim';
 import type { PSpec } from './specs';
 /** Bateaux en ligne par camp, grands et petits mêlés, sur téléphone et sur ordinateur ; les autres attendent en réserve. */
-export const LINE = 24, LINE_PC = 24;
+export const LINE = 24, LINE_PC = 32;
 /** Bataille de géants : moins de navires, mais les plus gros de l'époque. */
 export const LINE_G = 11, LINE_G_PC = 13; /** les vaisseaux du roi, plus puissants, sont moins nombreux */ const KING = 0.73;
 export type Order = 'attaque' | 'suivre' | 'cible';
