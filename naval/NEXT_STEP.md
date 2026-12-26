@@ -173,3 +173,11 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Le fort n'est pas un navire : `PWorld.forts`, et un `PShip` factice (`Fort.crew`) sert de tireur et de fiche de statistiques. Le joueur le vise comme un point du monde (`Fort.pick`, `target()` dans `game.ts`).
 - Un pan de mur cède, puis les coups passent au donjon ; `FORT.open` brèches ou donjon à zéro : tout tombe, et la poudre donne deux brûlots. Sous ses canons on n'est pas à l'abri.
 - Mesure sans joueur (graines 4 à 7) : le roi gagne avec ou sans fort et brûlots ; le fort coule 0 à 5 navires. Les alliés l'usent à peine : l'abattre revient au joueur. Tests : `tests/fort.test.ts`.
+
+## Objectifs de la guerre totale pirate (2026-12-26)
+
+- Demande de Vincent : chaque guerre totale est liée à un objectif, avec un scénario. Tout est dans `pirate/quest.ts` : `draw` tire l'objectif (jamais deux fois de suite le même, ou choisi au menu, ligne « Objectif »), `Quest` place ce qu'il faut autour des deux flottes entières, donne des consignes à une partie des navires, et décide de la fin.
+- Six objectifs : piller le convoi, rentrer le butin, couler l'amiral, sauver un des nôtres, briser le blocus, tenir la passe. Pas de trahison : Vincent a écarté la mutinerie.
+- Temps limité de 4 min 30 à 5 min 30 (`QUESTS[..].limit`) pour qu'il reste des survivants dans les deux camps. Au bout du temps, l'objectif tranche. `quest.reward` : 0 si perdu, de 0,6 à 1 si gagné, lu par l'équipage et l'île (`saga.ts`).
+- Écran : scénario au début, ligne d'avancée et temps restant sous le compte des flottes, repère doré sur le navire de l'objectif et cercle doré sur la carte.
+- Équilibre, ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 4 ou 5 batailles par objectif : blocus 3 gagnées sur 4, butin 3 sur 4, sauvetage 3 sur 4, passe 4 sur 5, amiral 2 sur 4. Convoi : 1 sur 5 quand il fallait trois marchands ; il en faut deux maintenant (trois en Commandant), 3 des 5 mêmes batailles en avaient pris deux, les deux autres rejouées sont restées perdues. Peu de batailles, à ajuster après l'avis de Vincent.
