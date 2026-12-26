@@ -23,7 +23,7 @@ vec3 agx(vec3 c){const mat3 I=mat3(.842479062253094,.0423282422610123,.042375654
  const mat3 O=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);return clamp(O*c,0.,1.);}
 void main(){vec2 u=vUv;if(uUnder>.5)u+=vec2(sin(u.y*18.+uT*1.3),cos(u.x*15.+uT*1.1))*.0012;
  vec3 c=texture(t,u).rgb;if(uAO>.5)c*=mix(1.,texture(a,u).r,.9);vec3 bl=texture(b,u).rgb;c+=bl*.055;
- if(uSh>0.&&uSP.z>0.){vec2 d=(uSP.xy-u);vec3 s=vec3(0);float w=1.;for(int i=0;i<20;i++){vec2 q=u+d*float(i)/20.;s+=texture(b,q).rgb*w;w*=.93;}if(uStyle>.5)s*=.25;float fo=exp(-dot(d*vec2(uAsp,1.),d*vec2(uAsp,1.))*3.);c+=s*.006*uSh*fo;}
+ if(uSh>0.&&uSP.z>0.){vec2 d=(uSP.xy-u);vec3 s=vec3(0);float w=1.;if(uStyle>.5){for(int i=0;i<8;i++){s+=texture(b,u+d*(float(i)+.4)/8.).rgb*w;w*=.834;}s*=.61;}else for(int i=0;i<20;i++){vec2 q=u+d*float(i)/20.;s+=texture(b,q).rgb*w;w*=.93;}float fo=exp(-dot(d*vec2(uAsp,1.),d*vec2(uAsp,1.))*3.);c+=s*.006*uSh*fo;}
  c*=uE;c=agx(c);
  // étalonnage : ombres froides, hautes lumières chaudes
  float l=dot(c,vec3(.2126,.7152,.0722));c+=mix(vec3(-.006,.002,.012),vec3(.012,.004,-.012),smoothstep(.1,.8,l))*.9;
@@ -44,7 +44,7 @@ void tap(inout vec3 C,inout float W,vec2 f,vec2 d,vec2 l,float lob,float clp,vec
 void dirn(inout vec2 D,inout float L,float w,float a,float b,float c,float d,float e){float dc=d-c,cb=c-b,lx=max(abs(dc),abs(cb)),dx=d-b;D.x+=dx*w;lx=lx>0.?clamp(abs(dx)/lx,0.,1.):0.;L+=lx*lx*w;float ec=e-c,ca=c-a,ly=max(abs(ec),abs(ca)),dy=e-a;D.y+=dy*w;ly=ly>0.?clamp(abs(dy)/ly,0.,1.):0.;L+=ly*ly*w;}
 void main(){vec2 pp=vUv*uIn-.5,fp=floor(pp);pp-=fp;ivec2 q=ivec2(fp);
  vec3 f=F(q),g=F(q+ivec2(1,0)),j=F(q+ivec2(0,1)),k=F(q+ivec2(1,1));vec3 mn=min(min(f,g),min(j,k)),mx=max(max(f,g),max(j,k));vec3 df=mx-mn;
- if(max(df.r,max(df.g,df.b))<.012){o=vec4(mix(mix(f,g,pp.x),mix(j,k,pp.x),pp.y),1.);return;}
+ if(max(df.r,max(df.g,df.b))<.02){o=vec4(mix(mix(f,g,pp.x),mix(j,k,pp.x),pp.y),1.);return;}
  vec3 b=F(q+ivec2(0,-1)),c=F(q+ivec2(1,-1)),e=F(q+ivec2(-1,0)),h=F(q+ivec2(2,0)),i=F(q+ivec2(-1,1)),l=F(q+ivec2(2,1)),n=F(q+ivec2(0,2)),r=F(q+ivec2(1,2));
  float bL=Y(b),cL=Y(c),eL=Y(e),fL=Y(f),gL=Y(g),hL=Y(h),iL=Y(i),jL=Y(j),kL=Y(k),lL=Y(l),nL=Y(n),rL=Y(r);vec2 D=vec2(0);float L=0.;
  dirn(D,L,(1.-pp.x)*(1.-pp.y),bL,eL,fL,gL,jL);dirn(D,L,pp.x*(1.-pp.y),cL,fL,gL,hL,kL);dirn(D,L,(1.-pp.x)*pp.y,fL,iL,jL,kL,nL);dirn(D,L,pp.x*pp.y,gL,jL,kL,lL,rL);
@@ -60,9 +60,9 @@ void main(){vec3 e=texture(t,vUv).rgb,b=texture(t,vUv+vec2(0,-1)*px).rgb,d=textu
   private sized = '';
   /** w, h : définition de calcul ; ow, oh : définition de l'écran. */
   resize(w: number, h: number, ow = w, oh = h) {
-    /* mêmes tailles : rien à refaire, un changement de palier ne coûte alors aucune saccade */ const key = [w, h, ow, oh, this.samples].join(); if (key === this.sized) return; this.sized = key;
+    /* mêmes tailles : rien à refaire, un changement de palier ne coûte alors aucune saccade */ const key = [w, h, ow, oh, this.samples, this.ssao].join(); if (key === this.sized) return; this.sized = key;
     this.outW = ow; this.outH = oh; if (this.samples) this.fxaa.uniforms.uTh.value.set(0.09, 0.2); else this.fxaa.uniforms.uTh.value.set(0.035, 0.12); this.ldr2?.dispose(); this.big?.dispose(); this.big = null; this.hdr?.dispose(); this.hdr?.depthTexture?.dispose(); this.ao?.dispose(); this.ao2?.dispose(); this.ldr?.dispose(); this.bl.forEach(b => b.dispose());
-    const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.hdr = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples, depthTexture: dt });
+    /* la profondeur n'est recopiée que si l'ombrage de contact la lit */ this.hdr = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples, ...(this.ssao ? { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) } : { resolveDepthBuffer: false }) });
     const hw = w >> 1, hh = h >> 1; this.ao = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false }); this.ao2 = this.ao.clone(); this.ldr = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false }); this.ldr2 = this.ldr.clone(); if (w < ow * 0.985) this.big = new THREE.WebGLRenderTarget(ow, oh, { depthBuffer: false });
     this.bl = []; for (let i = 0, a = hw, b = hh; i < this.levels && a > 4 && b > 4; i++, a >>= 1, b >>= 1) this.bl.push(new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false }));
   }
