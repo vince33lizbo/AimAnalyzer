@@ -10,9 +10,9 @@ const hit = (id: string, d: number, a: number) => { const { w, p, e, L } = duel(
 test('missile du joueur en arcade : part et touche même de près, dans toutes les directions', () => {
   const out: string[] = []; for (const id of ['fregate', 'destroyer', 'croiseur', 'cuirasse', 'sna']) for (const d of [800, 1300, 2200, 3200, 5000, 8000]) for (const a of [0.1, 1.5, -2.6]) { const r = hit(id, d, a); if (r !== 'touché') out.push(`${id} ${d} ${a} ${r}`); } expect(out).toEqual([]);
 });
-test('portée minimale : inchangée pour les autres navires et en simulation', () => {
-  const { w, p, e, L } = duel('destroyer', 1500); expect(w.canLaunch(p, L[0], e.id)).toBe(''); w.hands = false; expect(w.canLaunch(p, L[0], e.id)).toBe('trop proche'); w.hands = true; w.pace = 1; expect(w.canLaunch(p, L[0], e.id)).toBe('trop proche');
+test('portée minimale : plus longue pour les autres navires, inchangée en simulation', () => {
+  const { w, p, e, L } = duel('destroyer', 1300); expect(w.canLaunch(p, L[0], e.id)).toBe(''); w.hands = false; expect(w.canLaunch(p, L[0], e.id)).toBe('trop proche'); w.hands = true; w.pace = 1; expect(w.canLaunch(p, L[0], e.id)).toBe('trop proche');
 });
-test('soutes vides : un missile revient, sans dépasser la dotation', () => {
-  const { w, p, L } = duel('destroyer', 6000), max = L[0].ammo; w.step(DT); expect(L[0].ammo).toBe(max); L[0].ammo = 0; for (let t = 0; t < 19; t += DT) w.step(DT); expect(L[0].ammo).toBe(1); w.hands = false; for (let t = 0; t < 19; t += DT) w.step(DT); expect(L[0].ammo).toBe(1); void p;
+test('munitions infinies pour le joueur en arcade, pas en simulation', () => {
+  const { w, p, L } = duel('destroyer', 6000), max = L[0].ammo; for (const W of p.weapons) W.ammo = 0; p.chaff = 0; w.step(DT); expect(L[0].ammo).toBe(max); expect(p.chaff).toBeGreaterThan(0); expect(p.weapons.every(W => W.ammo > 0)).toBe(true); w.pace = 1; L[0].ammo = 0; for (let t = 0; t < 19; t += DT) w.step(DT); expect(L[0].ammo).toBe(0);
 });

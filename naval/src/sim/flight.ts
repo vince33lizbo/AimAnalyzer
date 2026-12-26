@@ -6,10 +6,11 @@ import { type AirType, WEAPONS } from './specs';
 import type { Aircraft } from './air';
 import { type Ship, newId } from './ship';
 import { type Missile, Site, type Track, type World, shellK } from './world';
-export type Arm = 'canon' | 'asm' | 'leger' | 'bombe' | 'aam' | 'torp';
+export type Arm = 'canon' | 'asm' | 'leger' | 'bombe' | 'aam' | 'torp' | 'nuke';
 export const ARMS: Record<Arm, { name: string; short: string; range: number }> = {
   canon: { name: 'Canon', short: 'Canon', range: 2200 }, asm: { name: 'Missiles antinavires', short: 'Antinavire', range: 26000 }, leger: { name: 'Missiles légers', short: 'Léger', range: 9000 },
   bombe: { name: 'Bombes guidées', short: 'Bombes', range: 9000 }, aam: { name: 'Missiles air-air', short: 'Air-air', range: 14000 }, torp: { name: 'Torpilles', short: 'Torpilles', range: 5000 },
+  nuke: { name: 'Bombe nucléaire', short: 'Nucléaire', range: 20000 },
 };
 export interface Load { id: string; name: string; desc: string; arms: Partial<Record<Arm, number>> }
 export const LOADS: Record<AirType, Load[]> = {
@@ -22,17 +23,22 @@ export const LOADS: Record<AirType, Load[]> = {
     { id: 'asm', name: 'Chasse aux sous-marins', desc: '3 torpilles, sonar trempé, mitrailleuse', arms: { torp: 3, canon: 600 } }],
   dronec: [{ id: 'dronec', name: 'Frappe', desc: '2 missiles antinavires, 2 bombes guidées', arms: { asm: 2, bombe: 2 } }],
   drone: [{ id: 'recon', name: 'Reconnaissance', desc: 'Sans arme. Tout ce qu’il voit, la flotte le voit.', arms: {} }],
+  bombardier: [{ id: 'nuke', name: 'Bombe nucléaire', desc: 'Une bombe. Survolez l’ennemi et larguez-la vous-même.', arms: { nuke: 1 } }],
 };
 interface Perf { vs: number; vmax: number; thrust: number; ind: number; nmax: number; roll: number; bank: number }
 /** vs : vitesse de décrochage à 1 g ; ind : traînée induite ; nmax : facteur de charge limite. */
 export const PERF: Partial<Record<AirType, Perf>> = {
-  chasseur: { vs: 58, vmax: 345, thrust: 10.8, ind: 5200, nmax: 7.5, roll: 3.3, bank: 80 * DEG }, dronec: { vs: 46, vmax: 215, thrust: 6, ind: 2600, nmax: 4.5, roll: 2, bank: 70 * DEG }, drone: { vs: 25, vmax: 82, thrust: 2.4, ind: 420, nmax: 3, roll: 1.5, bank: 55 * DEG },
+  chasseur: { vs: 58, vmax: 345, thrust: 10.8, ind: 5200, nmax: 7.5, roll: 3.3, bank: 80 * DEG }, dronec: { vs: 46, vmax: 215, thrust: 6, ind: 2600, nmax: 4.5, roll: 2, bank: 70 * DEG }, drone: { vs: 25, vmax: 82, thrust: 2.4, ind: 420, nmax: 3, roll: 1.5, bank: 55 * DEG }, bombardier: { vs: 55, vmax: 260, thrust: 6, ind: 4200, nmax: 3, roll: 1.2, bank: 60 * DEG },
 };
 /** Pilotage arcade. q : cabrage (rad/s), turn : virage à plat (rad/s), roll : roulis (rad/s), slow : vitesse gaz coupés. */
 const ARC: Partial<Record<AirType, { q: number; turn: number; roll: number; slow: number }>> = {
-  chasseur: { q: 1.02, turn: 0.62, roll: 4.4, slow: 70 }, dronec: { q: 0.98, turn: 0.62, roll: 3.8, slow: 56 }, drone: { q: 0.95, turn: 0.6, roll: 3, slow: 30 },
+  chasseur: { q: 1.02, turn: 0.62, roll: 4.4, slow: 70 }, dronec: { q: 0.98, turn: 0.62, roll: 3.8, slow: 56 }, drone: { q: 0.95, turn: 0.6, roll: 3, slow: 30 }, bombardier: { q: 0.6, turn: 0.4, roll: 2, slow: 90 },
 };
 export type Trick = 'looping' | 'tonneau';
+/** Munitions infinies de l'arcade : secondes entre deux tirs, qui remplacent la dotation comme limite. */
+const PAUSE: Partial<Record<Arm, number>> = { asm: 3, leger: 1.3, bombe: 0.9, aam: 1.4, torp: 5 };
+/** Mitrailleuse d'arcade : écart au nez (rad) que le canon rattrape seul, puis écart au-delà duquel les balles partent tout droit. */
+const SWING = 0.7, BLIND = 1.7;
 const HMAX: Partial<Record<AirType, number>> = { helico: 80, drone: 42 };
 const U = new THREE.Vector3(), R = new THREE.Vector3(), A = new THREE.Vector3(), L = new THREE.Vector3(), Q = new THREE.Vector3(), M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ');
 const YAX = new THREE.Vector3(0, 1, 0), ZAX = new THREE.Vector3(0, 0, 1), SQ = new THREE.Quaternion();
@@ -48,8 +54,11 @@ export class Flight {
   /** Commandes : manche (x à droite, y à cabrer), gaz 0 à 1, montée/descente (hélicoptère), détente. */
   x = 0; y = 0; thr = 0.8; climb = 0; trigger = false; assist = true; auto = false; dip = false; arm: Arm; target = 0; arms: Partial<Record<Arm, number>>; flares: number; flareT = -99; fuel = 1; dir = new THREE.Vector3(0, 0, -1); n = 1; aoa = 0; stall = false; pull = false; gear = true; cd = 0; hitT = -99; shots = 0; result: '' | 'pose' | 'perdu' = ''; deck: Ship | null = null; note = ''; noteT = -99; /** palmarès du vol */ hits = 0; planes = 0; ships = 0; markT = -99; markWhat = ''; private victims = new Map<number, number>(); private free = 0; private up0 = new THREE.Vector3(0, 1, 0); private om = 0; private hold: number | null = null; private acc = 0; private aimT = 0; private init = false; readonly full: number;
   /** Pilotage arcade : virages et boucles courts, pas de décrochage, figures. */
-  arcade = false; /** dessus de l'appareil, sans la rotation du tonneau */ up = new THREE.Vector3(0, 1, 0); trick: { k: Trick; dir: number; t: number; a: number } | null = null; spin = 0; trickT = -99;
-  constructor(public a: Aircraft, load?: Load) { this.arms = load ? { ...load.arms } : a.type === 'helico' ? { torp: a.torp, canon: 400 } : a.type === 'chasseur' ? { asm: a.ssm, aam: a.aam, canon: 400 } : a.type === 'dronec' ? { asm: a.ssm } : {}; this.arm = (Object.keys(this.arms)[0] as Arm) ?? 'canon'; this.flares = a.type === 'chasseur' ? 16 : a.type === 'helico' ? 12 : 0; a.hp = 100; this.full = 100; a.mission = 'patrouille'; }
+  /** Répit après le décollage (s), en arcade : ni missile ni obus ne blessent l'appareil. */
+  grace = 8;
+  arcade = false; /** pendant la caméra de frappe nucléaire, l'appareil ne risque rien */ safe = false; /** dessus de l'appareil, sans la rotation du tonneau */ up = new THREE.Vector3(0, 1, 0); trick: { k: Trick; dir: number; t: number; a: number } | null = null; spin = 0; trickT = -99;
+  constructor(public a: Aircraft, load?: Load) { this.arms = load ? { ...load.arms } : a.type === 'helico' ? { torp: a.torp, canon: 400 } : a.type === 'chasseur' ? { asm: a.ssm, aam: a.aam, canon: 400 } : a.type === 'dronec' ? { asm: a.ssm } : {}; this.arm = (Object.keys(this.arms)[0] as Arm) ?? 'canon'; this.flares = a.type === 'chasseur' || a.type === 'bombardier' ? 16 : a.type === 'helico' ? 12 : 0; this.stock = { ...this.arms }; a.hp = 100; this.full = 100; a.mission = 'patrouille'; }
+  /** dotation, rendue en permanence en arcade */ private stock: Partial<Record<Arm, number>>;
   get list() { return Object.keys(this.arms) as Arm[]; } get heli() { return this.a.vtol; } get ab() { return !this.heli && this.thr > 0.9 && this.fuel > 0 && this.a.type === 'chasseur'; } get kmh() { return Math.hypot(this.a.vel.x, this.a.vel.y, this.a.vel.z) * 3.6; }
   /** Axe de l'appareil (canon, viseur). */
   nose(out = new THREE.Vector3()) { return out.set(0, 0, -1).applyQuaternion(this.a.quat); }
@@ -63,7 +72,7 @@ export class Flight {
   /** Ce navire coule-t-il après avoir été touché par cet appareil (moins de deux minutes avant) ? */
   sunk(id: number, w: World) { const t = this.victims.get(id); if (t === undefined || w.time - t > 120 || w.ship(id)?.side === this.a.side) return false; this.victims.delete(id); this.ships++; return true; }
   step(dt: number, w: World) {
-    const a = this.a; if (!this.init) this.sync(); if (this.cd > 0) this.cd -= dt; this.fuel = Math.max(0, this.fuel - (dt * (0.3 + this.thr * 0.7 + (this.ab ? 1.6 : 0))) / a.spec.endu); Q.copy(a.pos);
+    const a = this.a; if (w.pace > 1) { this.grace -= dt; for (const k of this.list) if (k !== 'nuke') this.arms[k] = this.stock[k]; this.flares = Math.max(this.flares, a.type === 'helico' ? 12 : a.type === 'chasseur' || a.type === 'bombardier' ? 16 : 0); this.fuel = 1; if (w.time - this.hitT > 5) a.hp = Math.min(100, a.hp + 1.5 * dt); /* répit : l'appareil se remet doucement */ } if (!this.init) this.sync(); if (this.cd > 0) this.cd -= dt; this.fuel = Math.max(0, this.fuel - (dt * (0.3 + this.thr * 0.7 + (this.ab ? 1.6 : 0))) / a.spec.endu); Q.copy(a.pos);
     this.figure(dt, w); if (this.heli) { if (this.trick?.k === 'looping') this.heliLoop(dt); else this.rotor(dt, w); } else if (this.arcade) this.arc(dt, w); else this.wing(dt, w); if (this.spin) a.quat.multiply(SQ.setFromAxisAngle(ZAX, -this.spin));
     if (this.contact(w, Q)) return; this.gun(dt, w); if ((this.aimT -= dt) < 0) { this.aimT = 0.4; if (!this.valid(w)) this.pick(w); } a.torp = this.arms.torp ?? 0; a.ssm = this.arms.asm ?? 0; a.aam = this.arms.aam ?? 0;
   }
@@ -162,12 +171,15 @@ export class Flight {
   select(k: Arm, w: World) { if (this.arms[k] === undefined) return; this.arm = k; if (!this.valid(w)) this.pick(w); }
   /** Pourquoi l'arme choisie ne peut pas partir ('' = prête). */
   block(w: World): string {
-    const a = this.a, k = this.arm; if (a.state === 'pont') return 'encore sur le pont'; if (!(this.arms[k]! > 0)) return 'plus de munitions'; if (k === 'canon' || k === 'bombe') return ''; if (this.cd > 0) return 'rechargement'; const t = this.targets(w).find(t => t.id === this.target);
+    const a = this.a, k = this.arm; if (a.state === 'pont') return 'encore sur le pont'; if (!(this.arms[k]! > 0)) return 'plus de munitions'; if (k === 'nuke') return w.nukes.busy ? 'une explosion est en cours' : ''; if (k === 'canon' || (k === 'bombe' && this.cd <= 0)) return ''; if (this.cd > 0) return 'rechargement'; const t = this.targets(w).find(t => t.id === this.target);
     if (k === 'torp') return a.pos.y > 160 ? 'descendez sous 160 mètres' : a.speed > 90 ? 'ralentissez' : ''; if (!t) return 'aucune cible désignée'; if (t.d > ARMS[k].range) return 'hors de portée'; if (t.d < (k === 'aam' ? 350 : 700)) return 'trop près'; if (t.off > (k === 'aam' ? 1.05 : 0.95)) return 'cible hors du secteur avant'; if (k !== 'aam' && a.pos.y < 18) return 'trop bas'; return '';
   }
   /** Tire un missile, une bombe ou une torpille. Renvoie l'empêchement éventuel. */
   shoot(w: World): string {
-    const a = this.a, k = this.arm, e = this.block(w); if (e) return e; if (k === 'canon') return ''; this.arms[k]!--; this.shots++; const t = this.targets(w).find(t => t.id === this.target), o = a.pos.clone().addScaledVector(A.set(0, -1.6, 0).applyQuaternion(a.quat), 1), f = this.nose(new THREE.Vector3()), V = Math.max(a.speed, 40);
+    const a = this.a, k = this.arm, e = this.block(w); if (e) return e; if (k === 'canon') return ''; if (k === 'nuke') { const m = w.nukes.drop(a, this.target); if (!m) this.arms.nuke = 0; return m; } const done = this.release(w, k); if (w.pace > 1) this.cd = PAUSE[k] ?? this.cd; return done;
+  }
+  private release(w: World, k: Arm): string {
+    const a = this.a; this.arms[k]!--; this.shots++; const t = this.targets(w).find(t => t.id === this.target), o = a.pos.clone().addScaledVector(A.set(0, -1.6, 0).applyQuaternion(a.quat), 1), f = this.nose(new THREE.Vector3()), V = Math.max(a.speed, 40);
     if (k === 'bombe') { const h = this.homing(w); this.cd = 0.35; w.shells.push({ pos: o.clone(), prev: o.clone(), vel: a.vel.clone(), k: BOMBK, w: WEAPONS.bombe, from: a.home.id, side: a.side, t: 0, id: newId(), tracer: false, guide: h, by: this }); w.emit({ t: 'drop', pos: o }); return ''; }
     if (k === 'torp') { this.cd = 3; const s = t && t.d < 6000 ? t : null; const T = w.addTorp(WEAPONS.tl, o, a.heading, a.side, a.home.id, s?.id ?? 0, s?.x ?? a.pos.x + f.x * 1800, s?.z ?? a.pos.z + f.z * 1800); T.seekAt = 0; T.by = this; w.emit({ t: 'drop', pos: o }); return ''; }
     if (k === 'aam') { this.cd = 0.8; const m = w.spawnMissile({ ...WEAPONS.ram, id: 'aam', range: 14000, pk: 0.8, dmg: 60, body: '' }, o, f, a.side, a.home.id, t!.id, t!.x, t!.z); m.t = 1.2; m.speed = V + 60; m.by = this; w.emit({ t: 'launch', pos: o.clone(), dir: f, kind: 'sam', ship: 0 }); return ''; }
@@ -179,19 +191,20 @@ export class Flight {
   muzzle(out: THREE.Vector3) { const a = this.a; return this.heli ? out.copy(GUN).applyQuaternion(a.quat).add(a.pos).addScaledVector(this.aim, 1.7) : out.set(0, -0.3, -9.4).applyQuaternion(a.quat).add(a.pos); }
   /** L'hélicoptère garde sa tourelle sur la cible, ou vers l'avant : elle ne suit ni le tangage ni les secousses. */
   private lay(dt: number, w: World) {
-    const a = this.a, f = this.aim; this.aim0.copy(f); if (!this.heli) { this.nose(f); const l = this.arcade ? this.lead(w) : null; if (l) { l.sub(a.pos).normalize(); if (l.angleTo(f) < 0.075) f.copy(l); } if (!this.aimed) { this.aimed = true; this.aim0.copy(f); } return; }
+    const a = this.a, f = this.aim; this.aim0.copy(f); if (!this.heli) { this.nose(f); const l = w.pace > 1 ? this.lead(w) : null; if (l) { l.sub(a.pos).normalize(); const q = l.angleTo(f); if (q < SWING) f.copy(l); else if (q < BLIND) f.lerp(l, SWING / q).normalize(); } if (!this.aimed) { this.aimed = true; this.aim0.copy(f); } return; }
     let yaw = 0, el = -clamp((a.pos.y - 4) / 750, 0.03, 0.5); const l = this.lead(w), e = l ?? (this.arm === 'canon' ? w.ent(this.target)?.pos : null); if (e && e.distanceTo(a.pos) < 3200) { A.copy(e).sub(a.pos); const y = wrapPi(Math.atan2(A.x, -A.z) - a.heading), p = Math.atan2(A.y, Math.hypot(A.x, A.z)); if (Math.abs(y) < 1.9) { yaw = y; el = p; } }
     // Débattement : jamais au-dessus du nez ni à travers la cellule
     el = clamp(el, -1.1, a.pitch * Math.cos(yaw) + 0.05); const h = a.heading + yaw, c = Math.cos(el); U.set(Math.sin(h) * c, Math.sin(el), -Math.cos(h) * c); if (!this.aimed) { this.aimed = true; f.copy(U); this.aim0.copy(U); return; }
     // Pointage : par le cap, pour ne jamais balayer l'appareil
     const h0 = Math.atan2(f.x, -f.z), e0 = Math.asin(clamp(f.y, -1, 1)), m = 4.5 * dt, r0 = clamp(wrapPi(h0 - a.heading), -1.95, 1.95), r1 = r0 + clamp(yaw - r0, -m, m), e1 = Math.min(e0 + clamp(el - e0, -m, m), a.pitch * Math.cos(r1) + 0.05), c1 = Math.cos(e1), h1 = a.heading + r1; f.set(Math.sin(h1) * c1, Math.sin(e1), -Math.cos(h1) * c1);
   }
+  private pickT = -9; private shot = 0;
   private gun(dt: number, w: World) {
-    this.lay(dt, w); const a = this.a, S = WEAPONS.av20; if (!(this.trigger && this.arm === 'canon' && (this.arms.canon ?? 0) > 0)) { this.acc = 0; return; } const T0 = this.acc; this.acc += dt * 30; const mz = this.muzzle(new THREE.Vector3()), n = Math.floor(this.acc);
+    this.lay(dt, w); const a = this.a, S = WEAPONS.av20; if (!(this.trigger && this.arm === 'canon' && (this.arms.canon ?? 0) > 0)) { this.acc = 0; return; } if (w.pace > 1 && !w.ent(this.target) && w.time - this.pickT > 0.4) { this.pickT = w.time; this.pick(w); } const T0 = this.acc; this.acc += dt * 30; const mz = this.muzzle(new THREE.Vector3()), n = Math.floor(this.acc), home = w.pace > 1 && this.lead(w) ? this.target : 0;
     for (let i = 1; i <= n && this.arms.canon! > 0; i++) {
       // Instant du départ dans le pas : la balle a déjà parcouru `age` seconde depuis la bouche, dans la direction pointée à cet instant
       this.arms.canon!--; const age = dt * (1 - clamp((i - T0) / (dt * 30), 0, 1)), v = this.aim.clone().lerp(this.aim0, dt > 0 ? age / dt : 0).normalize(), dir = v.clone(); v.x += w.rng.gauss() * 0.0018; v.y += w.rng.gauss() * 0.0018; v.z += w.rng.gauss() * 0.0018; v.normalize().multiplyScalar(S.v0!); const o = mz.clone().addScaledVector(v, age); v.add(a.vel);
-      w.shells.push({ pos: o, prev: mz.clone(), vel: v, k: shellK(20) * 0.55, w: S, from: a.home.id, side: a.side, t: age, id: newId(), tracer: this.arms.canon! % 2 === 0, by: this }); if (this.arms.canon! % 3 === 0) w.emit({ t: 'rafale', pos: mz.clone(), dir, id: a.id }); w.stats.shots[a.side]++;
+      w.shells.push({ pos: o, prev: mz.clone(), vel: v, k: shellK(20) * 0.55, w: S, from: a.home.id, side: a.side, t: age, id: newId(), tracer: this.shot++ % 2 === 0, by: this, seek: home }); if (this.shot % 3 === 0) w.emit({ t: 'rafale', pos: mz.clone(), dir, id: a.id }); w.stats.shots[a.side]++;
     }
     this.acc -= n;
   }
@@ -200,7 +213,7 @@ export class Flight {
   /** Navire que la bombe peut encore rejoindre : la cible désignée si elle est près du point d'impact, sinon le plus proche. */
   homing(w: World): number { const i = this.impact(w), far = (e: any, id: number) => { const v = e.vel ?? { x: 0, z: 0 }; return Math.hypot(e.pos.x + v.x * i.t - i.x, e.pos.z + v.z * i.t - i.z) - (id === this.target ? 260 : 0); }; let b = 0, bd = 420; for (const t of this.targets(w, 'bombe')) { const e = w.ent(t.id); if (!e) continue; const d = far(e, t.id); if (d < bd) { bd = d; b = t.id; } } return b; }
   /** But futur pour le canon : direction à viser, ou null hors de portée. */
-  lead(w: World): THREE.Vector3 | null { const a = this.a, e = w.ent(this.target); if (!e || e instanceof Site || this.arm !== 'canon') return null; const d = e.pos.distanceTo(a.pos); if (d > 2600) return null; const v = e.vel ?? { x: 0, y: 0, z: 0 }; let t = d / WEAPONS.av20.v0!; const p = new THREE.Vector3(); for (let i = 0; i < 3; i++) { p.set(e.pos.x + (v.x - a.vel.x) * t, e.pos.y + ((v.y ?? 0) - a.vel.y) * t + 0.5 * G * t * t + (e.spec?.D ? e.spec.D * 0.6 : 0), e.pos.z + (v.z - a.vel.z) * t); t = p.distanceTo(a.pos) / WEAPONS.av20.v0!; } return p; }
+  lead(w: World): THREE.Vector3 | null { const a = this.a, e = w.ent(this.target); if (!e || e.dead || e.gone || (e instanceof Site && w.pace <= 1) || this.arm !== 'canon') return null; const d = e.pos.distanceTo(a.pos); if (d > 2600) return null; const v = e.vel ?? { x: 0, y: 0, z: 0 }; let t = d / WEAPONS.av20.v0!; const p = new THREE.Vector3(); for (let i = 0; i < 3; i++) { p.set(e.pos.x + (v.x - a.vel.x) * t, e.pos.y + ((v.y ?? 0) - a.vel.y) * t + 0.5 * G * t * t + (e.spec?.D ? e.spec.D * 0.6 : e instanceof Site ? 6 : 0), e.pos.z + (v.z - a.vel.z) * t); t = p.distanceTo(a.pos) / WEAPONS.av20.v0!; } return p; }
 }
 /** Tourelle de l'hélicoptère, sous le nez. */
 export const GUN = new THREE.Vector3(0, -1.25, -4.5);

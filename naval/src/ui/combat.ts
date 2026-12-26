@@ -1,7 +1,7 @@
 // Lecture du combat : d'où viennent les missiles, quand les abattre, où frappent nos tirs, silhouettes des navires lointains.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
-import { GREEN, LATE, REACH, type Threat, type Zone } from '../game/defense';
+import { FLY, GREEN, LATE, REACH, type Threat, type Zone } from '../game/defense';
 import { type ShipSpec, deckY } from '../sim/specs';
 import type { Ship } from '../sim/ship';
 import type { Missile } from '../sim/world';
@@ -38,14 +38,14 @@ export class CombatHud {
   }
   /** Mise à jour des boutons (dix fois par seconde). */
   update(root: HTMLElement) {
-    const g = this.g, p = g.p, D = g.defense, on = !!p?.alive && !g.w.away && !g.pilot.a, T = on ? D.threats.filter(t => t.tti < (t.kind === 'torpille' ? 60 : 26)) : [], sub = !!p?.submerged, M = T.filter(t => t.kind === 'missile'), ride = on && g.shots.watching;
-    this.el.hidden = !T.length; this.banner.hidden = !T.length; root.classList.toggle('alert', !!T.length); root.classList.toggle('mcam', ride);
+    const g = this.g, p = g.p, D = g.defense, fly = !!g.pilot.c && !g.pilot.a!.dead && !g.nuke.cine, on = !!p?.alive && !g.w.away && !g.pilot.a, T = fly ? D.threats : on ? D.threats.filter(t => t.tti < (t.kind === 'torpille' ? 60 : 26)) : [], sub = !fly && !!p?.submerged, M = T.filter(t => t.kind === 'missile'), ride = on && g.shots.watching;
+    this.el.hidden = !T.length; this.banner.hidden = fly || !T.length; this.dec.hidden = fly; root.classList.toggle('alert', !fly && !!T.length); root.classList.toggle('mcam', ride);
     this.ride.hidden = !on || (!ride && !g.shots.mine.length); if (!this.ride.hidden) txt(this.ride, ride ? 'Revenir au navire' : 'Suivre le missile');
-    if (!T.length || !p) return;
+    if (!T.length || (!p && !fly)) return;
     const c = D.charges(), n = D.next(), z = n?.zone; this.cm.hidden = sub || !M.length; this.cm.className = !c.n ? 'vide' : z ?? 'loin';
     txt(this.cmA, 'Contre-missile'); txt(this.cmB, !c.n ? 'Recharge' : !n ? (M.some(t => t.engaged) ? 'En chasse' : 'Trop loin') : z === 'parfait' ? 'MAINTENANT !' : z === 'tot' ? 'Attendez le vert' : 'Vite !');
     const pips = '●'.repeat(c.n) + '○'.repeat(c.max - c.n); txt(this.cmP, pips);
-    const torp = sub || !M.length; txt(this.decN, String(torp ? p.noisemakers : p.chaff)); this.dec.className = p.chaffCd > g.w.time ? 'vide' : T[0].tti < (torp ? 60 : 11) ? 'tot' : '';
+    if (fly || !p) return; const torp = sub || !M.length; txt(this.decN, String(torp ? p.noisemakers : p.chaff)); this.dec.className = p.chaffCd > g.w.time ? 'vide' : T[0].tti < (torp ? 60 : 11) ? 'tot' : '';
     const t0 = T[0], r = wrapPi(bearing(p.pos.x, p.pos.z, t0.m.pos.x, t0.m.pos.z) - g.cam.azimuth), where = Math.abs(r) < 0.6 ? 'devant vous' : Math.abs(r) > 2.4 ? 'derrière vous' : r > 0 ? 'sur votre droite' : 'sur votre gauche', k = M.length || T.length;
     txt(this.banner, `${k > 1 ? `${k} ` : ''}${k > 1 ? (M.length ? 'missiles' : 'torpilles') : M.length ? 'Missile' : 'Torpille'} ${where} · ${Math.max(1, Math.ceil(t0.tti))} s`);
   }
@@ -129,15 +129,18 @@ export class CombatHud {
     T(fmtR(d), q.x, q.y - R - 8, COL.amb, 'center', 14); if (d < 7000) T(S.part(m), q.x, q.y + R + 18, '#fff', 'center', 14); if (d > 900) T('Glissez pour choisir où frapper', W / 2, H - 32, COL.txt, 'center', 13);
   }
 
+  /** En vol : « Intercepté ! », « Manqué ! ». */
+  airNotes(c: CanvasRenderingContext2D, W: number, H: number, T: Text) { for (const n of this.g.defense.notices) { c.globalAlpha = sat(n.t * 2.5); T(n.text, W / 2, H * 0.37, n.tone === 'bon' ? GREENC : n.tone === 'mal' ? RED : COL.txt, 'center', n.big ? 26 : 14); } c.globalAlpha = 1; }
   /** En vol : missiles qui visent l'appareil. Peu d'éléments, gros et contrastés. */
   air(c: CanvasRenderingContext2D, W: number, H: number, T: Text, now: number, L: Missile[], pos: THREE.Vector3, advice: string) {
     if (!L.length) return; const cam = this.g.engine.cam; I.copy(cam.matrixWorldInverse); c.save(); const d0 = L[0].pos.distanceTo(pos), t0 = d0 / Math.max(200, L[0].speed), a0 = B.copy(L[0].pos).sub(cam.position).transformDirection(I).clone();
     this.glow(c, W, H, a0.z < -0.5 && Math.abs(a0.x) < 0.5 ? 0 : a0.z > 0.8 ? Math.PI : a0.x > 0 ? 1.5 : -1.5, (0.2 + 0.3 * sat(1 - t0 / 8)) * (0.7 + 0.3 * Math.sin(now * 12)));
     L.slice(0, 3).forEach((m, i) => {
-      const s = m.pos.distanceTo(pos) / Math.max(200, m.speed), lab = `${Math.max(1, Math.ceil(s))} s`, q = this.pt(m.pos, W, H), col = s < 4 ? '#ffd23a' : RED;
-      if (q && q.x > 14 && q.x < W - 14 && q.y > 14 && q.y < H - 14) { this.streak(c, m, W, H, 'rgba(255,90,40,.95)', 0.7); c.strokeStyle = col; c.lineWidth = i ? 2 : 3; c.beginPath(); c.arc(q.x, q.y, i ? 13 : 20, 0, TAU); c.stroke(); T(lab, q.x, q.y - 27, col, 'center', 16); }
+      const th = this.g.defense.threats.find(t => t.id === m.id), s = th?.tti ?? m.pos.distanceTo(pos) / Math.max(200, m.speed), lab = `${Math.max(1, Math.ceil(s))} s`, q = this.pt(m.pos, W, H), col = th ? HUE[th.zone] : RED;
+      if (q && q.x > 14 && q.x < W - 14 && q.y > 14 && q.y < H - 14) { this.streak(c, m, W, H, 'rgba(255,90,40,.95)', 0.7); c.strokeStyle = col; c.lineWidth = i ? 2 : 3; c.beginPath(); if (th?.engaged) c.setLineDash([4, 4]); c.arc(q.x, q.y, i ? 13 : 20, 0, TAU); c.stroke(); c.setLineDash([]); if (!i && th && !th.engaged) { /* cercle qui se resserre jusqu'au bon moment, comme à bord */ const z = th.zone === 'parfait'; c.lineWidth = z ? 5 : 2; c.beginPath(); c.arc(q.x, q.y, 20 + (z ? 5 + 2 * Math.sin(now * 14) : 34 * sat((s - FLY.green) / (FLY.reach - FLY.green))), 0, TAU); c.stroke(); } T(lab, q.x, q.y - 27, col, 'center', 16); }
       else { const v = B.copy(m.pos).sub(cam.position).transformDirection(I); this.arrow(c, W, H, Math.atan2(v.x, v.y), col, lab, T); }
     });
-    T(advice, W / 2, H * 0.27, '#ffd23a', 'center', 19); c.restore();
+    for (const m of this.g.w.missiles) if (m.cm !== undefined && !m.dead) this.streak(c, m, W, H, 'rgba(125,255,155,.95)', 0.5);
+    T(advice, W / 2, H * 0.27, advice === 'CONTRE-MISSILE !' ? GREENC : '#ffd23a', 'center', advice === 'CONTRE-MISSILE !' ? 24 : 19); c.restore();
   }
 }

@@ -12,3 +12,11 @@ export function play(o: { seed: number; niveau: number; diff: number; ship: stri
   let win: boolean | null = null, tenu = 0; const dt = 1 / 30; while (w.time < 2400 && win === null) { env.step(dt); w.advance(dt); w.events.length = w.notes.length = w.oops.length = 0; butin.step(w.ships, host.p); if (me.alive) tenu = w.time; const r = war.step(dt); if (r) win = r > 0; }
   butin.close(win === true); return { ...o, win, min: +(w.time / 60).toFixed(1), tenu: +(tenu / 60).toFixed(1), prises: butin.count, or: butin.sum, won: butin.won, reste: [war.left(0), war.left(1)] };
 }
+/** Duels à armes égales (deux navires identiques, même adresse) : mesure ce qu'apportent vraiment les améliorations, sans le bruit d'une grande bataille. */
+export function duel(o: { seed: number; canons: number; coque: number; equipage: number; ship: string }) {
+  const { env, w } = place({ ship: o.ship, fight: 'duel', diff: 1, hour: 12, weather: 'nuageux', isles: false, seed: o.seed }), b = new Butin({ or: 0, total: 0, up: { canons: o.canons, coque: o.coque, equipage: o.equipage } }, 1), flip = o.seed % 2 ? 1 : -1;
+  const me = w.add(o.ship, 0, 'nous', 0, 150 * flip, flip > 0 ? 0 : Math.PI), e = w.add(o.ship, 1, 'eux', 40, -150 * flip, flip > 0 ? Math.PI : 0); for (const s of [me, e]) s.ai = new AI(1.3, w.rng); b.fit(me);
+  const dt = 1 / 30; while (w.time < 900 && me.alive && e.alive) { env.step(dt); w.advance(dt); w.events.length = w.notes.length = w.oops.length = 0; } return { win: me.alive === e.alive ? 0.5 : me.alive ? 1 : 0, t: w.time };
+}
+/** Lot de duels : part de victoires et durée moyenne. */
+export function duels(o: { canons: number; coque: number; equipage: number; ship: string; n: number; from: number }) { let win = 0, t = 0; for (let i = 0; i < o.n; i++) { const r = duel({ ...o, seed: o.from + i }); win += r.win; t += r.t; } return { ...o, win, t }; }
