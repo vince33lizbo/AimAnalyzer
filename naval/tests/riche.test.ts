@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { WAVE, dusk, waveR } from '../src/pirate/fracas';
 import { STEPS, TOP, rate, snap } from '../src/pirate/riche';
 describe('image enrichie du mode pirate (ordinateur)', () => {
   it('chaque palier en montre au moins autant que le précédent', () => {
@@ -13,5 +14,9 @@ describe('image enrichie du mode pirate (ordinateur)', () => {
   it('déplace les ombres par pas entiers, sans jamais les écarter de plus d’un pas', () => {
     const sun = new THREE.Vector3(0.5, 0.6, 0.3).normalize(), c = new THREE.Vector3(123.4, 5, -77.7), s = snap(c.clone(), sun, 0.25);
     expect(s.distanceTo(c)).toBeLessThan(0.25); expect(snap(s.clone(), sun, 0.25).distanceTo(s)).toBeLessThan(1e-6);
+  });
+  it('l’onde de choc s’étend toujours, et la nuit tombe avec le soleil', () => {
+    for (let t = 0; t < WAVE.life; t += 0.05) expect(waveR(t + 0.05)).toBeGreaterThan(waveR(t));
+    expect(dusk(0.4)).toBe(0); expect(dusk(-0.2)).toBe(1);
   });
 });

@@ -74,7 +74,7 @@ export class Sky {
     if (dt) { g.env.step(dt); g.wx.step(dt); if (this.speed < 1) w.step(dt); /* au ralenti, petits pas : le mouvement reste coulé */ else { const s0 = performance.now(); for (let q = dt; q > 1e-5 && (q === dt || performance.now() - s0 < BUDGET); q -= 0.05) w.advance(Math.min(q, 0.05)); } }
     for (const q of g.wx.cues) this.heard(q.msg, q.lvl); g.wx.cues.length = 0; g.view.events(w.events); w.events.length = 0; for (const n of w.notes) C.hear(n); w.notes.length = w.oops.length = w.reaped.length = 0; g.foot?.step(dt); if (g.war || !g.tale) g.rules(dt); if (dt) C.step(dt); if (!this.on) return;
     for (; this.seen < C.lines.length; this.seen++) if (!this.done) this.queue.push(C.lines[this.seen]); this.tell(real); this.camera(real); const cam = e.cam, F = V.set(this.x, 0, this.z).clone();
-    g.view.focus = this.follow; g.view.me = g.p; g.view.update(dt, cam.position); g.view.ropes.update(cam.position); g.foot?.draw(dt); g.storm?.update(dt, cam.position); g.g.view.update(dt, F); g.view.wakes(cam.position); cam.updateMatrixWorld();
+    g.view.focus = this.follow; g.view.me = g.p; g.view.update(dt, cam.position); g.view.ropes.update(cam.position); g.foot?.draw(dt); g.rich?.frame(dt); g.storm?.update(dt, cam.position); g.g.view.update(dt, F); g.view.wakes(cam.position); cam.updateMatrixWorld();
     try { g.g.audio.update(cam, g.env, false, false, real); } catch { /* le son ne doit jamais bloquer l'image */ } e.post.hit = 0; e.render(g.env.time, Math.max(dt, 1e-4), F, clamp(this.dist * 1.6, 700, 1500)); this.draw(real); const T = g.tale; if (T?.over && !this.done && !g.paused && (this.overT += real) > 3.2) this.epilogue(); g.g.pulse(real, performance.now() - t0);
   }
   private tell(dt: number) {
