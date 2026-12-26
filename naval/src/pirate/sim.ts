@@ -11,6 +11,7 @@ import { SAGA } from './saga';
 import type { Fuse } from './brulots';
 import type { Fort } from './fort';
 import type { Kraken } from './kraken';
+import { Spouts } from './trombe';
 import { type Rope, REACH, SNUG, cutRopes, gap, harpoon, stepRopes } from './rope';
 
 export type Ammo = 'boulet' | 'ramé' | 'mitraille';
@@ -187,7 +188,7 @@ export class AI {
     if ((this.back += dt) > (s.health < 0.35 ? 130 : 105) || (s.calm && this.back > 20 && s.health > this.goal && s.leaking < 2)) { this.back = 0; this.t = 0; s.repair = false; w.note(s, 'revient au combat', 1); return false; }
     /* il s'éloigne des ennemis et s'arrête dès qu'il est à l'abri, sans filer au bout de la mer */ let x = 0, z = 0; for (const o of foes) { const dx = s.pos.x - o.pos.x, dz = s.pos.z - o.pos.z, q = 1 / (dx * dx + dz * dz + 400); x += dx * q; z += dz * q; } const R = Math.hypot(s.pos.x, s.pos.z); if (R > 600) { const k = ((R - 600) / 250) * Math.hypot(x, z); x -= (s.pos.x / R) * k; z -= (s.pos.z / R) * k; } this.salvo(s, w, foes);
     let turn = wrapPi(tack(s.spec, s.heading, Math.atan2(x, -z), w.windTo) - s.heading); for (const o of w.ships) if (o !== s && o.afloat) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, d = Math.hypot(ox, oz), room = (o.spec.L + s.spec.L) * 0.5 + 25; if (d < room && ox * s.fx + oz * s.fz > 0) turn = (s.fx * oz - s.fz * ox > 0 ? -1 : 1) * 1.2; }
-    turn = this.brave(s, turn); const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = s.near > SAFE * 1.2 ? 0 : 1; s.repair = s.calm || s.near > 170 || (s.leaking > 2 && s.near > 100); return true;
+    turn = this.brave(s, turn); const land = w.away(s); const out = land ?? w.spouts.flee(s); if (out !== null) turn = wrapPi(out - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = s.near > SAFE * 1.2 ? 0 : 1; s.repair = s.calm || s.near > 170 || (s.leaking > 2 && s.near > 100); return true;
   }
   /** Vagues dangereuses de côté : on tourne la proue ou la poupe vers elles, au plus court. */
   private brave(s: PShip, turn: number) { if (this.wave ? s.heel < 0.08 : s.heel < SURGE.dodge) { this.wave = false; return turn; } this.wave = true; return s.dodge; } private wave = false;
@@ -222,7 +223,7 @@ export class AI {
     const tied = w.ropes.length ? w.linked(s) : []; if (tied.length && w.snug < 10) risk = 0; if ((this.grab -= dt) < 0) { this.grab = 9 + w.rng.next() * 9; /* de près, un commandant sur quelques-uns tente l'accrochage */ if (d < 70 && !tied.length && w.ropes.length < 18 && w.rng.chance(0.35) && gap(s, T) < REACH * 0.55) w.hook(s, T); }
     if (risk > 0.15) turn = clamp(turn + dodge * 2.2 * risk, -1.6, 1.6);
     if (ram && !way && risk < 0.3 && !tied.length && s.health > 0.45) { const t = clamp(ram.pos.distanceTo(s.pos) / Math.max(4, s.u), 0, 12), x = ram.pos.x + ram.fx * ram.u * t - s.pos.x, z = ram.pos.z + ram.fz * ram.u * t - s.pos.z; turn = clamp(wrapPi(Math.atan2(x, -z) - s.heading), -0.6, 0.6); stay = 1; }
-    turn = this.brave(s, turn); const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = risk > 0.9 ? 0.5 : stay >= 0 ? stay : d > want * 1.6 ? 1 : s.u > T.u + 1.5 ? 0.5 : 1; s.repair = (s.leaking > 2 && s.flood > 0.15) || s.steer < 0.5;
+    turn = this.brave(s, turn); const land = w.away(s); const out = land ?? w.spouts.flee(s); if (out !== null) turn = wrapPi(out - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = risk > 0.9 ? 0.5 : stay >= 0 ? stay : d > want * 1.6 ? 1 : s.u > T.u + 1.5 ? 0.5 : 1; s.repair = (s.leaking > 2 && s.flood > 0.15) || s.steer < 0.5;
     this.salvo(s, w, foes);
   }
 }
@@ -232,14 +233,14 @@ export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
   ships: PShip[] = []; /** forteresses (fort.ts) */ forts: Fort[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; /** tempête, 0 à 1 */ gale = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** coups critiques depuis la dernière image */ crits: { from: PShip; to: PShip; what: 'gouvernail' | 'coque' }[] = []; /** longueur où le treuil des harpons s'arrête (m) : bord à bord, ou à distance si on ne peut pas aborder */ snug = SNUG; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
-  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null;
-  constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
+  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null; /** trombes marines, en pleine tempête */ spouts: Spouts;
+  constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); this.spouts = new Spouts(this, seed); }
   add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? ALL.find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
   /** statistiques de la bataille */ tally = new Tally(); emit(e: PEvent) { this.events.push(e); this.tally.event(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; this.tick++; this.tally.step(dt, this.ships); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt);
+    this.time += dt; this.tick++; this.tally.step(dt, this.ships); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt); this.spouts.step(dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }
