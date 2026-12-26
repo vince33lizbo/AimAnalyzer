@@ -8,7 +8,7 @@ describe('image enrichie du mode pirate (ordinateur)', () => {
     expect(TOP.bas).toBe(0);
   });
   it('choisit la qualité selon la puissance mesurée', () => {
-    expect(rate(50)).toBe('bas'); expect(rate(500)).toBe('moyen'); expect(rate(1500)).toBe('haut'); expect(rate(9000)).toBe('ultra');
+    expect(rate(50)).toBe('bas'); expect(rate(2000)).toBe('moyen'); expect(rate(8000)).toBe('haut'); /* RTX 4060 Ti, mesurée */ expect(rate(21475)).toBe('ultra');
   });
   it('déplace les ombres par pas entiers, sans jamais les écarter de plus d’un pas', () => {
     const sun = new THREE.Vector3(0.5, 0.6, 0.3).normalize(), c = new THREE.Vector3(123.4, 5, -77.7), s = snap(c.clone(), sun, 0.25);

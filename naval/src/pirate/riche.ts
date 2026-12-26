@@ -17,12 +17,12 @@ import type { Troupe } from './troupe';
 import { Vie } from './vie';
 const rnd = Math.random;
 
-/** Moteur d'image de la bataille, en plus de la qualité choisie. */
+/** Moteur d'image de la bataille, en plus de la qualité choisie. `turns` et un reflet à 0,6 au plus (sans cordages) : 12,5 ms de processeur par image ramenées à 9 en Ultra sur l'ordinateur de Vincent, avec 64 navires. */
 export const BUILD: Record<Quality, Partial<QSet>> = {
   bas: {},
   moyen: { trees: 1.3 },
-  haut: { parts: 12000, trees: 1.8, wake: 2048, panoW: 4096, panoH: 1024, steps: 64 },
-  ultra: { parts: 16000, trees: 2.6, leaf: 16, refl: 0.85, panoW: 6144, panoH: 1536, steps: 80 },
+  haut: { parts: 12000, trees: 1.8, turns: true, wake: 2048, panoW: 4096, panoH: 1024, steps: 64 },
+  ultra: { parts: 16000, trees: 2.6, leaf: 16, refl: 0.6, turns: true, panoW: 6144, panoH: 1536, steps: 80 },
 };
 /** models, reach : maquettes complètes, combien et jusqu'où (m). shadow, size : rayon couvert par les ombres (m) et finesse. chips, burst : éclats de bois présents, et fois plus par impact.
  * smoke : fumée qui s'attarde après une bordée. over : image calculée plus fine que l'écran. */
@@ -36,17 +36,17 @@ export const STEPS: Step[] = [
 ];
 /** Palier au plus, et palier de départ, par qualité. */
 export const TOP: Record<Quality, number> = { bas: 0, moyen: 1, haut: 3, ultra: 4 };
-/** Puissance mesurée (milliards d'opérations par seconde, efficaces) à partir de laquelle une qualité est proposée. */
-export const POWER = { haut: 900, ultra: 3000 };
-export const rate = (gflops: number): Quality => (gflops >= POWER.ultra ? 'ultra' : gflops >= POWER.haut ? 'haut' : gflops > 150 ? 'moyen' : 'bas');
+/** Puissance mesurée (milliards d'opérations par seconde) à partir de laquelle une qualité est proposée. Repère : RTX 4060 Ti = 21 500, où l'Ultra complète demande 9 à 13 ms par image et la Haute 7 ; les paliers rattrapent le reste. */
+export const POWER = { moyen: 1200, haut: 5000, ultra: 12000 };
+export const rate = (gflops: number): Quality => (gflops >= POWER.ultra ? 'ultra' : gflops >= POWER.haut ? 'haut' : gflops >= POWER.moyen ? 'moyen' : 'bas');
 
-/** Essai de la carte graphique : un calcul de plus en plus long, jusqu'à 10 ms, chronométré pour de bon. Rend des milliards d'opérations par seconde. */
+/** Essai de la carte graphique : un calcul de plus en plus long, jusqu'à 10 ms, répété 0,2 s et chronométré pour de bon. Une carte au repos tourne au ralenti (jusqu'à sept fois moins vite, mesuré) : il faut lui laisser le temps de se réveiller et garder le meilleur essai. Rend des milliards d'opérations par seconde. */
 export function probe(): number {
   const N = 512, LOOP = 128, OPS = 16; try {
     const c = document.createElement('canvas'); c.width = c.height = N; const gl = c.getContext('webgl2', { powerPreference: 'high-performance', antialias: false })!; const P = gl.createProgram()!;
     for (const [t, s] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}'], [gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float;uniform float k;out vec4 o;void main(){vec4 a=gl_FragCoord.xyxy*.001+k,b=a.wzyx;for(int i=0;i<${LOOP};i++){a=a*b.yzwx+.31;b=b*a.zwxy-.27;a=min(a,2.);b=max(b,-2.);}o=a+b;}`]] as const) { const q = gl.createShader(t)!; gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(P, q); }
     gl.linkProgram(P); gl.useProgram(P); const u = gl.getUniformLocation(P, 'k'), px = new Uint8Array(4), run = (n: number) => { const t = performance.now(); for (let i = 0; i < n; i++) { gl.uniform1f(u, i * 0.01); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
-    run(1); run(1); let n = 1, ms = 0; for (; n <= 4096; n *= 2) { ms = run(n); if (ms > 10) break; } ms = Math.min(ms, run(Math.min(n, 4096))); gl.getExtension('WEBGL_lose_context')?.loseContext(); return (N * N * LOOP * OPS * Math.min(n, 4096)) / (ms * 1e6);
+    run(1); run(1); let n = 1, ms = 0; for (; n <= 4096; n *= 2) { ms = run(n); if (ms > 10) break; } n = Math.min(n, 4096); { let best = ms / n; for (const t = performance.now(); performance.now() - t < 200;) { ms = run(n); best = Math.min(best, ms / n); if (ms < 6 && n < 8192) n *= 2; } ms = best * n; } gl.getExtension('WEBGL_lose_context')?.loseContext(); return (N * N * LOOP * OPS * n) / (ms * 1e6);
   } catch { return 0; }
 }
 const L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), F = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);

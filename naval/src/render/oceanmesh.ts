@@ -105,10 +105,11 @@ void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
 
 /** Cartes de sillages (vue de dessus) : écume, relief et pentes, recalculées chaque image. */
 export class WakeMaps {
-  rt: THREE.WebGLRenderTarget[]; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1); private geo = new THREE.BufferGeometry(); private pos: Float32Array; private a: Float32Array; private b: Float32Array; private n = 0; private MAX = 24000; private mat: THREE.ShaderMaterial;
+  rt: THREE.WebGLRenderTarget[]; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1); private geo = new THREE.BufferGeometry(); private pos: Float32Array; private a: Float32Array; private b: Float32Array; private n = 0; private m = 0; private idx: Uint32Array; private MAX = 24000; private mat: THREE.ShaderMaterial;
   constructor(size: number) {
     this.rt = [0, 1].map(() => new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 4 }));
     this.pos = new Float32Array(this.MAX * 3); this.a = new Float32Array(this.MAX * 4); this.b = new Float32Array(this.MAX * 4);
+    this.idx = new Uint32Array(this.MAX * 4); this.geo.setIndex(new THREE.BufferAttribute(this.idx, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('aA', new THREE.BufferAttribute(this.a, 4).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('aB', new THREE.BufferAttribute(this.b, 4).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uTx: { value: 1 }, uTime: U.uTime },
       vertexShader: `in vec4 aA,aB;out vec4 vA,vB;out vec2 vP;uniform vec4 uD;void main(){vA=aA;vB=aB;vP=position.xz;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
@@ -129,13 +130,16 @@ void main(){float kind=vB.w;float h=0.,f=0.;
     const m = new THREE.Mesh(this.geo, this.mat); m.frustumCulled = false; this.scene.add(m); this.cam.up.set(0, 0, -1);
   }
   private beat = 0; private far = 0;
-  begin() { this.n = 0; }
-  private v(x: number, z: number, a: number[], b: number[]) { const n = this.n; if (n >= this.MAX) return; this.pos[n * 3] = x; this.pos[n * 3 + 2] = z; for (let i = 0; i < 4; i++) { this.a[n * 4 + i] = a[i]; this.b[n * 4 + i] = b[i]; } this.n++; }
-  quad(p: [number, number, number[], number[]][]) { for (const i of [0, 1, 2, 0, 2, 3]) this.v(...p[i]); }
-  /** Sillage : points {x,z,dx,dz (perpendiculaire), d, u, age}. */
+  begin() { this.n = this.m = 0; }
+  private v(x: number, z: number, a0: number, a1: number, a2: number, a3: number, b0: number, b1: number, b2: number, b3: number) { const n = this.n++, k = n * 4, A = this.a, B = this.b; this.pos[n * 3] = x; this.pos[n * 3 + 2] = z; A[k] = a0; A[k + 1] = a1; A[k + 2] = a2; A[k + 3] = a3; B[k] = b0; B[k + 1] = b1; B[k + 2] = b2; B[k + 3] = b3; }
+  /** Deux triangles entre quatre sommets déjà posés. */
+  private face(a: number, b: number, c: number, d: number) { const I = this.idx; let m = this.m; I[m++] = a; I[m++] = b; I[m++] = c; I[m++] = a; I[m++] = c; I[m++] = d; this.m = m; }
+  quad(p: [number, number, number[], number[]][]) { const n = this.n; if (n + 4 > this.MAX) return; for (const [x, z, a, b] of p) this.v(x, z, a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]); this.face(n, n + 1, n + 2, n + 3); }
+  /** Sillage : points {x,z,dx,dz (perpendiculaire), d, u, age}. Trois sommets par point (bord, milieu, bord), partagés d'un tronçon à l'autre. */
   trail(pts: { x: number; z: number; px: number; pz: number; d: number; u: number; age: number }[], beam: number, strength: number) {
-    for (let i = 0; i + 1 < pts.length; i++) { const p = pts[i], q = pts[i + 1], wp = beam * 1.4 + p.d * 0.48, wq = beam * 1.4 + q.d * 0.48; const tail = (k: number) => strength * Math.min(1, (pts.length - 1 - k) / 6);
-      for (const s of [-1, 1]) this.quad([[p.x, p.z, [0, p.d, beam, p.u], [p.age, tail(i), 0, 0]], [p.x + p.px * wp * s, p.z + p.pz * wp * s, [wp, p.d, beam, p.u], [p.age, tail(i), 0, 0]], [q.x + q.px * wq * s, q.z + q.pz * wq * s, [wq, q.d, beam, q.u], [q.age, tail(i + 1), 0, 0]], [q.x, q.z, [0, q.d, beam, q.u], [q.age, tail(i + 1), 0, 0]]]); }
+    const N = pts.length, n = this.n; if (N < 2 || n + N * 3 > this.MAX) return;
+    for (let i = 0; i < N; i++) { const p = pts[i], w = beam * 1.4 + p.d * 0.48, st = strength * Math.min(1, (N - 1 - i) / 6), dx = p.px * w, dz = p.pz * w; this.v(p.x - dx, p.z - dz, w, p.d, beam, p.u, p.age, st, 0, 0); this.v(p.x, p.z, 0, p.d, beam, p.u, p.age, st, 0, 0); this.v(p.x + dx, p.z + dz, w, p.d, beam, p.u, p.age, st, 0, 0);
+      if (i) { const k = n + i * 3; this.face(k - 2, k - 3, k, k + 1); this.face(k - 2, k - 1, k + 2, k + 1); } }
   }
   hull(x: number, z: number, h: number, L: number, B: number, u: number, st: number) {
     const fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h), a = L / 2, m = 14 + B, c = (sx: number, sz: number): [number, number, number[], number[]] => { const lx = sx * (B / 2 + m), lz = sz * (a + m); return [x + rx * lx - fx * lz, z + rz * lx - fz * lz, [lx / (B / 2), lz / a, B, u], [L, st, 0, 1]]; };
@@ -143,7 +147,7 @@ void main(){float kind=vB.w;float h=0.,f=0.;
   }
   disc(x: number, z: number, r: number, st: number, age: number, amp: number) { const c = (a: number, b: number): [number, number, number[], number[]] => [x + a * r, z + b * r, [a, b, 0, 0], [age, st, amp, 2]]; this.quad([c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]); }
   render(r: THREE.WebGLRenderer, cx: number, cz: number, near: number, far: number, ocean: THREE.ShaderMaterial) {
-    this.geo.setDrawRange(0, this.n); for (const k of ['position', 'aA', 'aB']) { const at = this.geo.getAttribute(k) as THREE.BufferAttribute; at.clearUpdateRanges(); at.addUpdateRange(0, this.n * at.itemSize); at.needsUpdate = true; }
+    this.geo.setDrawRange(0, this.m); { const I = this.geo.getIndex()!; I.clearUpdateRanges(); I.addUpdateRange(0, this.m); I.needsUpdate = true; } for (const k of ['position', 'aA', 'aB']) { const at = this.geo.getAttribute(k) as THREE.BufferAttribute; at.clearUpdateRanges(); at.addUpdateRange(0, this.n * at.itemSize); at.needsUpdate = true; }
     const old = r.getRenderTarget(), cc = new THREE.Color(); r.getClearColor(cc); const ca = r.getClearAlpha(); r.setClearColor(0, 0);
     this.beat = (this.beat + 1) % 3; const fresh = far !== this.far; this.far = far; [near, far].forEach((s, i) => { /* carte lointaine : une image sur trois suffit, les sillages y tiennent en quelques points */ if (i && this.beat && !fresh) return; const rt = this.rt[i], tx = s / rt.width, x = Math.round(cx / tx / 8) * tx * 8, z = Math.round(cz / tx / 8) * tx * 8, c = this.cam; c.left = -s / 2; c.right = s / 2; c.top = s / 2; c.bottom = -s / 2; c.near = -10; c.far = 10; c.position.set(x, 1, z); c.lookAt(x, 0, z); c.updateProjectionMatrix(); c.updateMatrixWorld();
       this.mat.uniforms.uTx.value = tx; r.setRenderTarget(rt); r.clear(); r.render(this.scene, c); const u = ocean.uniforms; u[i ? 'uW1' : 'uW0'].value = rt.texture; u[i ? 'uR1' : 'uR0'].value.set(x, z, s, 0); });
