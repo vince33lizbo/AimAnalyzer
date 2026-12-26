@@ -132,3 +132,13 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Réglages d'équilibre : `guard` du navire vedette dans `Tale` (0,42 pour le dernier carré, 0,17 pour le sauvetage : sauvé 8 fois sur 10 avec 0,14), `LIMIT` = 9 min au plus.
 - Coût vu de haut, 48 navires, format iPhone : 73 à 177 ordres de dessin et 0,29 à 0,41 million de triangles, contre 150 et 0,51 à la barre. Sur PC de près : jusqu'à 552 et 1,07 million, comme à la barre dans la mêlée.
 - Reste : avis de Vincent, essai sur un vrai iPhone et un vrai PC, sons d'en haut jamais écoutés.
+
+## Image enrichie sur ordinateur (2026-12-26)
+
+- `src/pirate/riche.ts` (qualité et paliers), `cine.ts` (rayons, reflets d'objectif), `vie.ts` (mouettes, dauphins, gabiers, épaves flottantes, camps sur les îles). Chargés par `import()` seulement hors tactile : fichier `dist/assets/riche-*.js` à publier avec les autres. S'il manque, la bataille se joue sans.
+- `BUILD` : réglages fixés à la création du moteur. `STEPS` : cinq paliers ; `TOP` : palier le plus haut de chaque qualité. En cas de ralentissement, `Game.adapt` retire d'abord ces paliers, puis suit `LADDER`.
+- Qualité « Automatique » : `probe()` mesure la carte graphique au premier combat ; seuils `POWER` **jamais calés sur une vraie carte**. Premier réglage à revoir quand Vincent aura son ordinateur, avec « Mesurer la fluidité ».
+- 32 navires en ligne par camp par défaut sur ordinateur (`LINE_PC`), jusqu'à 48 au menu ; 24 sur téléphone, inchangé.
+- Barrettes sous la visée : une par canon du bord regardé (`Desk.guns`), dorée quand il est prêt, rouge s'il est détruit. Bouton de tir maintenu : chaque canon part dès qu'il est prêt.
+- Son ample (`audio.ample`) : sons proches placés autour de la tête, écho des canons. Jamais écouté.
+- `fx.parts.glare` : force des éclairs, baissée la nuit sur ordinateur seulement.

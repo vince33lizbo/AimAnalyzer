@@ -29,3 +29,6 @@
 - Réunis : marins et combattants modelés et animés (Quaternius, CC0).
 - Vue du ciel et histoires inventées : regarder la bataille d'en haut, en partie ou en spectateur, et cinq genres d'histoires racontées par l'ordinateur.
 - Réunie : Moyenne allégée sur téléphone (reflet et ombres une image sur deux, éclairage mat au loin). 191 essais sur 191.
+- Image enrichie de la bataille pirate sur ordinateur : lumière, ombres, vie en mer et sur les îles, recharge canon par canon, son ample.
+
+- 2026-12-26 : réunion de naval/spectateur bb2d95a, naval/meteo d187233, naval/pirate 3e129e4 et naval/pc 8dbb6ef. Tir maintenu sur PC : feu roulant dès qu'une pièce porte, sinon bordée hors de l'axe quand tout est chargé. Nouveau fichier `dist/assets/riche-*.js` à publier à chaque version, en retirant l'ancien.

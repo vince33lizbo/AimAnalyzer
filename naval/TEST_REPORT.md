@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 191 tests automatiques sur 191 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 214 tests automatiques sur 214 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -24,6 +24,7 @@
 - Carcasses, repli, galiotes à bombes, tirs sur l'équipage et couleurs des deux camps réunis : 180 essais sur 180. Au format iPhone (Queen Anne's Revenge) et sur ordinateur (La Cruelle) : départ, mitraille, puis 60 s de mêlée ; aucun bouton ne se recouvre, aucune erreur. iPhone, Moyenne, au départ : environ 224 ordres de dessin et 0,77 million de triangles ; simulation 0,65 ms par pas (rendu logiciel).
 - Vent, tempête, chavirage et flottes de géants réunis : 191 essais sur 191. Au format iPhone et sur ordinateur : tempête après 4 min de combat simulé (vagues de 6 m, mâture du joueur effacée, mâts pleins à pied), départ « Que des géants », 3 min de mêlée. Aucune erreur. iPhone, Moyenne, au départ : environ 225 ordres de dessin et 0,77 million de triangles. Fluidité de la tempête non mesurée sur un vrai téléphone.
 - Marins modelés et animés réunis : 191 essais sur 191. Marins au poste au format iPhone ; à pied et à l'abordage sur ordinateur. Aucune erreur. La page doit contenir `textures/marins.bin`.
+- Réunion du 2026-12-26 (vue du ciel bb2d95a, grosses vagues d187233, retours de combat 3e129e4, image enrichie PC 8dbb6ef) : au format iPhone, 48 navires, 141 à 152 ordres de dessin et 0,50 à 0,65 million de triangles ; au format ordinateur, 64 navires, image enrichie chargée, vue du ciel aller et retour, abordage, tempête après 240 s avec des vagues de 8 à 9 m. Aucune erreur. Non vérifié : vrai iPhone, vraie carte graphique, sons.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
@@ -77,3 +78,4 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - « Moyenne » choisie à la main sur téléphone tournait à un palier plus lourd que celui de la mesure (ombrage de contact en plus). Les deux sont maintenant identiques.
 - Conseil de qualité jugé sur la cadence (52 images/s, 42 dans les moments lents) et non plus sur le temps de la carte. `MEASURE_V` = 3 : l'ancienne mesure ne force plus la Basse en Automatique.
 - Tempête lancée au format iPhone : aucune erreur. 191 essais réussis, construction correcte.
+- 2026-12-26, image enrichie sur ordinateur : 194 tests réussis ; navigateur sans carte graphique : bataille, retour au menu, nouvelle bataille, changement de qualité en plein combat, mode moderne ensuite ; iPhone 15 Pro simulé : `riche` non demandé, 48 navires. Non essayé : vraie carte graphique, son.
