@@ -87,6 +87,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).
 - Fluidité, prioritaire : saccades signalées sur iPhone 16 Pro. Relever « Mesurer la fluidité » (Réglages) sur ce téléphone.
+- Budget de fluidité sur iPhone en Moyenne (60 images/s = 16,6 ms, dont peu de marge) : un ajout du mode pirate vise au plus 1 ms de carte, 15 ordres de dessin et 40 000 triangles en plus. Sur téléphone, éviter : nouvelle passe plein écran, `discard` sur de grandes surfaces, bruit calculé en boucle à chaque pixel, lampe supplémentaire, grandes fumées superposées. Vérifier avec `node tools/perf-pirate.mjs`.
 
 - Tout matériau standard qui n'apparaît qu'en cours de combat doit avoir un exemplaire dans `WorldView.samples()`, sinon sa première apparition fige l'image.
 
