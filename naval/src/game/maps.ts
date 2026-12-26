@@ -3,7 +3,7 @@ import { Rng, TAU } from '../sim/core';
 import { type Flat, type Isle, Terrain } from '../sim/terrain';
 import type { SiteKind } from '../sim/world';
 export type MapId = 'ocean' | 'archipel' | 'detroit' | 'cote' | 'base' | 'offshore';
-export interface SiteDef { kind: SiteKind; side: number; x: number; z: number; name: string; rot: number }
+export interface SiteDef { kind: SiteKind; side: number; x: number; z: number; name: string; rot: number; /** taille, 1 par défaut */ size?: number }
 export interface MapDef { id: MapId; name: string; desc: string; size: number; A: { x: number; z: number; h: number }; B: { x: number; z: number; h: number }; build(seed: number): { terrain: Terrain; sites: SiteDef[] } }
 const cache = new Map<string, { terrain: Terrain; sites: SiteDef[] }>();
 const probe = (isles: Isle[], floor: number) => Object.assign(Object.create(Terrain.prototype), { isles, flats: [], floor }) as Terrain;
@@ -22,7 +22,7 @@ export const MAPS: Record<MapId, MapDef> = {
     build: s => mk('cote', s, 36000, -140, [{ x: -11000, z: -2500, r: 5200, h: 560, seed: 43, ex: 1.6, rot: 1.35, kind: 'roche' }, { x: -4000, z: 4600, r: 900, h: 110, seed: 47, kind: 'plat' }, { x: 2600, z: -10400, r: 1700, h: 300, seed: 53, kind: 'roche' }], (p, f, st) => { const I = p.isles; port(p, f, st, I[0], 1.75, 1, 'Port de Varenne'); inland(p, f, st, I[0], 1.2, 900, 'piste', 1, 'Piste de Varenne', 360, 34); inland(p, f, st, I[0], 2.15, 260, 'batterie', 1, 'Batterie de Varenne', 80); inland(p, f, st, I[1], 1.4, 60, 'phare', 1, 'Phare des Lames', 18); }) },
   base: { id: 'base', name: 'Port-Kessler', desc: 'Base navale fortifiée : port, dépôts, radars et deux batteries côtières.', size: 34000, A: { x: 3500, z: 11500, h: -0.25 }, B: { x: 1500, z: -2200, h: 3.0 },
     build: s => mk('base', s, 34000, -130, [{ x: 0, z: -8200, r: 4300, h: 460, seed: 61, ex: 1.35, rot: 0.1, kind: 'roche' }, { x: -7400, z: -900, r: 1600, h: 260, seed: 67, kind: 'roche' }, { x: 7000, z: 700, r: 1100, h: 180, seed: 71, kind: 'roche' }], (p, f, st) => { const I = p.isles; port(p, f, st, I[0], 3.14, 1, 'Port-Kessler'); inland(p, f, st, I[0], 2.86, 420, 'depot', 1, 'Dépôt de carburant', 150, 14); inland(p, f, st, I[1], 1.7, 240, 'batterie', 1, 'Batterie Ouest', 80); inland(p, f, st, I[2], 4.2, 220, 'batterie', 1, 'Batterie Est', 80); inland(p, f, st, I[0], 3.5, 500, 'radar', 1, 'Station radar', 50); }) },
-  offshore: { id: 'offshore', name: 'Champ pétrolier Borée', desc: 'Quatre plateformes de forage en pleine mer du Nord.', size: 34000, A: { x: 1500, z: 5200, h: 0 }, B: { x: -2000, z: -12500, h: 3.1 },
+  offshore: { id: 'offshore', name: 'Champ pétrolier Borée', desc: 'Un complexe pétrolier géant au milieu de la bataille. À défendre.', size: 34000, A: { x: 1500, z: 5200, h: 0 }, B: { x: -2000, z: -12500, h: 3.1 },
     build: s => mk('offshore', s, 34000, -110, [{ x: 14500, z: 6500, r: 900, h: 40, seed: 73, kind: 'plat' }], (_p, _f, st) => { for (const [x, z, n] of [[0, 0, 'Borée 1'], [2600, -1500, 'Borée 2'], [-2400, 1200, 'Borée 3'], [-900, -3400, 'Borée 4']] as [number, number, string][]) st.push({ kind: 'plateforme', side: 0, x, z, name: n, rot: x * 0.001 }); }) },
 };
 void TAU;

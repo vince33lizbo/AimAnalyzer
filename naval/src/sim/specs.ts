@@ -41,12 +41,14 @@ export interface ShipSpec {
   radar: { range: number; h: number }; sonar: { active: number; passive: number }; noise: number; rcs: number; fuel: number; dcTeams: number; decoys: number; transport: string; mounts: Mount[]; blocks: Block[]; mast: { f: number; y: number; h: number; k: string }[]; funnels: { f: number; y: number; h: number; w: number; l: number; x?: number }[];
   helipad?: { f: number; r: number; y: number }; air?: Partial<Record<AirType, number>>; cost: number; bridge: { f: number; y: number }; depthMax?: number; vsub?: number; battery?: boolean; steps?: { f: number; y: number }; desc: string; magazine: number[];
 }
-export type AirType = 'chasseur' | 'helico' | 'drone' | 'dronec';
+export type AirType = 'chasseur' | 'helico' | 'drone' | 'dronec' | 'bombardier';
 export const AIR: Record<AirType, { name: string; v: number; alt: number; hp: number; endu: number; radar: number; sonar: number; rcs: number; ssm: number; aam: number; torp: number }> = {
   chasseur: { name: 'Chasseur embarqué', v: 240, alt: 1800, hp: 45, endu: 2400, radar: 34000, sonar: 0, rcs: 0.35, ssm: 2, aam: 4, torp: 0 },
   helico: { name: 'Hélicoptère ASM', v: 68, alt: 140, hp: 32, endu: 3600, radar: 20000, sonar: 5200, rcs: 0.3, ssm: 0, aam: 0, torp: 2 },
   drone: { name: 'Drone de reconnaissance', v: 55, alt: 900, hp: 8, endu: 7200, radar: 26000, sonar: 0, rcs: 0.05, ssm: 0, aam: 0, torp: 0 },
   dronec: { name: 'Drone de combat', v: 130, alt: 1200, hp: 14, endu: 3600, radar: 16000, sonar: 0, rcs: 0.08, ssm: 1, aam: 0, torp: 0 },
+  /** réservé au joueur : aucun navire n'en embarque, donc l'ordinateur ne peut pas en lancer */
+  bombardier: { name: 'Bombardier', v: 210, alt: 1100, hp: 160, endu: 7200, radar: 34000, sonar: 0, rcs: 0.3, ssm: 0, aam: 0, torp: 0 },
 };
 const H = (h: Partial<Hull>): Hull => ({ rake: 9, flare: 1.4, pw: 1.75, pd: 2.5, tr: 0.72, trd: 0.9, sheer: 2.6, sheerA: 0, ta: 0.34, tb: 0.5, ...h });
 const FWD: [number, number] = [0, 145], AFT: [number, number] = [180, 145], STB: [number, number] = [90, 95], PRT: [number, number] = [-90, 95];

@@ -16,7 +16,7 @@ const run = (w: World, s: number, f?: () => void) => { const ev: any[] = []; for
 test('menaces : seuls les missiles qui visent le navire comptent, le plus proche d’abord', () => {
   const { w, p, e, ms } = scene(3, 3000); ms[2].lock = e.id; const L = threatsOn(w, p); expect(L.map(t => t.id)).toEqual([ms[0].id, ms[1].id]); expect(L[0].tti).toBeGreaterThan(7); expect(L[0].tti).toBeLessThan(12); expect(L[0].from).toBe('E');
 });
-test('zones de tir : trop loin, tôt, parfait, tard', () => { expect([REACH + 1, GREEN + 1, GREEN - 1, LATE - 1].map(zoneOf)).toEqual(['loin', 'tot', 'parfait', 'tard']); expect(chance('parfait', false)).toBe(1); expect(chance('tot', false)).toBeLessThan(chance('parfait', false)); });
+test('zones de tir : trop loin, tôt, parfait, tard', () => { expect([REACH + 1, GREEN + 1, GREEN - 1, LATE - 1].map(t => zoneOf(t))).toEqual(['loin', 'tot', 'parfait', 'tard']); expect(chance('parfait', false)).toBe(1); expect(chance('tot', false)).toBeLessThan(chance('parfait', false)); });
 test('contre-missile au bon moment : la cible est détruite avant l’impact, sur tous les navires de surface', () => {
   for (const id of ['patrouilleur', 'corvette', 'destroyer', 'cuirasse', 'porteavions', 'transport']) for (const [k, d] of [['ssm', 2400], ['ssm', 1300], ['ssmh', 4200]] as [string, number][]) {
     const { w, p, ms } = scene(1, d + p0(id), id, k); expect(w.counter(p, ms[0].id, 1)).not.toBeNull(); const ev = run(w, 14); expect(ev.some(e => e.t === 'cm' && e.ok === true), `${id} ${k} ${d}`).toBe(true); expect(ev.some(e => e.t === 'missile-hit')).toBe(false); expect(w.missiles.length).toBe(0);

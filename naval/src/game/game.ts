@@ -71,8 +71,8 @@ export class Game {
     /* cible coulée ou perdue de vue : la suivante devant la caméra */ if (!this.targets().some(t => t.id === p.targetId)) { p.targetId = 0; this.cycleTarget(); } if (!p.targetId) return; const L = this.slotW(this.slot); let err = ''; const side = (W: WeaponState) => { const e = S.w.track(0, p.targetId) ?? S.w.ent(p.targetId)?.pos; if (!e || !W.m.x) return 0; return Math.sign(W.m.x) === Math.sign(wrapPi(bearing(p.pos.x, p.pos.z, e.x, e.z) - p.heading)) ? 0 : 1; }; for (const W of [...L].sort((a, b) => side(a) - side(b))) { err = S.w.canLaunch(p, W, p.targetId); if (!err) { const before = new Set([...S.w.missiles, ...S.w.torps].map(m => m.id)); err = S.w.launch(p, W, p.targetId); if (!err) { const n = [...S.w.missiles, ...S.w.torps].find(m => !before.has(m.id)); if (n) this.cam.proj = n; return; } } } this.say(this.why() || `Tir impossible : ${err}`, true); }
   /** Pourquoi l'arme choisie ne peut pas tirer maintenant, en clair ; vide si le tir est possible. */
   why(): string {
-    const S = this.session, p = this.p; if (!S || !p?.alive) return ''; const w = S.w, L = this.slotW(this.slot), ok = L.filter(W => W.mod.hp > 0.25), mis = this.slot === 'ssm'; if (!L.length) return ''; if (!ok.length) return mis ? 'Lanceur détruit' : 'Arme détruite';
-    if (!ok.some(W => W.ammo > 0)) return mis && w.pace > 1 ? `Vide, +1 : ${Math.ceil(w.restock)} s` : 'Plus de munitions'; const canon = this.slot === 'canon'; if (canon && p.submerged) return 'Impossible en plongée'; if (canon && w.manual) return '';
+    const S = this.session, p = this.p; if (!S || !p?.alive) return ''; const w = S.w, L = this.slotW(this.slot), ok = L.filter(W => W.mod.hp > 0.25); if (!L.length) return ''; if (!ok.length) return this.slot === 'ssm' ? 'Lanceur détruit' : 'Arme détruite';
+    if (!ok.some(W => W.ammo > 0)) return 'Plus de munitions'; const canon = this.slot === 'canon'; if (canon && p.submerged) return 'Impossible en plongée'; if (canon && w.manual) return '';
     const t = this.targets().find(t => t.id === p.targetId); if (!t) return canon ? 'Touchez une cible' : this.targets().length ? '' : 'Aucune cible en vue'; if (canon) return t.kind === 'sous-marin' ? 'Cible sous l’eau' : t.d > Math.max(...ok.map(W => W.w.range)) ? 'Cible trop loin' : '';
     const E = ok.filter(W => W.ammo > 0).map(W => ({ W, e: w.canLaunch(p, W, t.id) })); if (E.some(x => !x.e)) return ''; const { e, W } = E.sort((a, b) => a.W.cd - b.W.cd)[0];
     switch (e) { case 'rechargement': return `Prêt dans ${Math.max(1, Math.ceil(W.cd))} s`; case 'trop proche': return `Trop près : ${w.minRange(p, W)} m mini`; case 'hors de portée': return 'Cible trop loin'; case 'trop profond': return 'Remontez à 45 m'; case 'cible immergée': return 'Cible sous l’eau'; case 'cible en surface': return 'Sous-marins seulement'; case 'aucune piste': case 'piste imprécise': return 'Cible mal repérée'; default: return e; }
@@ -117,5 +117,6 @@ export class Game {
   }
   private step(d: number) { const e = this.engine, B = this.bonus; if (B && (d > 0 ? B.n > 0 : e.level === 0)) B.set(B.n - d); else { e.level += d; e.resize(); } e.gpuN = 0; this.slowT = this.calm = this.fpsT = 0; }
   get knots() { return (this.p?.u ?? 0) / KN; }
+  /** Munitions infinies pour le joueur (toutes les parties sauf la simulation). */ get endless() { return this.world.pace > 1; }
   hudOff: (() => void) | null = null; isSite(id: number) { return this.world.ent(id) instanceof Site; }
 }
