@@ -220,7 +220,7 @@ export class AI {
   }
 }
 export interface Aim { ship: PShip | null; /** point visé : repère du navire visé, ou monde si `ship` est nul */ x: number; y: number; f: number }
-interface Shot { g: Gun; s: PShip; t: number; aim: Aim; ammo: Ammo; err: number }
+interface Shot { /** pièces de la bordée */ n: number; g: Gun; s: PShip; t: number; aim: Aim; ammo: Ammo; err: number }
 export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
@@ -248,7 +248,7 @@ export class PWorld {
   // ------- Tir -------
   /** Bordée : toutes les pièces chargées du bord `side` qui portent sur le point visé. Rend le nombre de coups partis. */
   broadside(s: PShip, side: 0 | 1, aim: Aim, ammo: Ammo, err = 1, /** toutes les pièces chargées partent, même hors de l'axe : elles tirent alors au plus près du point visé */ free = false) {
-    if (!s.alive) return 0; this.where(aim, P); /* au vent, la fumée part vers l'ennemi : on vise et on recharge mieux ; dans la tempête, tout le monde tire moins juste */ const up = gage(s.pos, P, this.windTo); err *= (1 - GAGE.err * up) * (1 + GALE.err * this.gale); const L = s.guns.filter(g => (g.s === side || g.m) && g.ok && g.cd <= 0 && (free || this.bears(s, g, P))); L.sort((a, b) => b.f - a.f); L.forEach((g, i) => { g.cd = (g.m ? MORTAR.reload : s.spec.reload) * s.lag * (1 - GAGE.load * up) * this.rng.range(0.95, 1.12); this.shots.push({ g, s, t: 0.02 + i * (g.m ? 0.4 : 0.055) + this.rng.next() * 0.05, aim, ammo, err }); }); return L.length;
+    if (!s.alive) return 0; this.where(aim, P); /* au vent, la fumée part vers l'ennemi : on vise et on recharge mieux ; dans la tempête, tout le monde tire moins juste */ const up = gage(s.pos, P, this.windTo); err *= (1 - GAGE.err * up) * (1 + GALE.err * this.gale); const L = s.guns.filter(g => (g.s === side || g.m) && g.ok && g.cd <= 0 && (free || this.bears(s, g, P))); L.sort((a, b) => b.f - a.f); L.forEach((g, i) => { g.cd = (g.m ? MORTAR.reload : s.spec.reload) * s.lag * (1 - GAGE.load * up) * this.rng.range(0.95, 1.12); this.shots.push({ n: L.length, g, s, t: 0.02 + i * (g.m ? 0.4 : Math.min(0.055, 2.4 / L.length)) + this.rng.next() * 0.05, aim, ammo, err }); }); return L.length;
   }
   /** Carcasse qui arrêterait la bordée avant le point visé : on suit la vraie courbe de trois boulets, et il faut qu'au moins deux soient arrêtés. */
   blocked(s: PShip, side: 0 | 1, aim: Aim, ammo: Ammo = 'boulet'): PShip | null {
@@ -266,7 +266,7 @@ export class PWorld {
   private static sweep(q: Shot, s: PShip) { const T = q.aim.ship!; /* tir précis sur le gouvernail : les pièces convergent */ if (q.aim.f < -T.spec.L / 2 + 2.2 && q.aim.y < T.spec.D * 0.8) return 0.05; return q.ammo !== 'ramé' && q.aim.y > pdeck(T.spec, q.aim.f) - 0.1 && q.aim.y < pdeck(T.spec, q.aim.f) + 2.2 ? Math.max(0.3, ((q.ammo === 'mitraille' ? 0.85 : 0.6) * T.spec.L) / s.spec.L) : 0.3; }
   private shoot(q: Shot) {
     const { s, g } = q; if (!g.ok || s.lost) return; if (g.m) { this.lob(q); return; } const m = s.muzzle(g), sp = AMMO[q.ammo].v, p = this.where({ ...q.aim, f: q.aim.f + (q.aim.ship ? g.f * PWorld.sweep(q, s) * Math.sign(Math.cos(q.aim.ship.heading - s.heading) || 1) : 0) }, new THREE.Vector3()); // la bordée s'étale un peu le long de la cible
-    const T = q.aim.ship; if (T) { const t = m.distanceTo(p) / sp; p.x += T.fx * T.u * t; p.z += T.fz * T.u * t; } this.rake(s, g, m, p); const v = PWorld.solve(m, p, sp), n = q.ammo === 'mitraille' ? 9 : 1, d0 = v.clone().normalize();
+    const T = q.aim.ship; if (T) { const t = m.distanceTo(p) / sp; p.x += T.fx * T.u * t; p.z += T.fz * T.u * t; } this.rake(s, g, m, p); const v = PWorld.solve(m, p, sp), n = q.ammo === 'mitraille' ? /* très grande bordée : moins de balles par pièce, l'appareil doit suivre */ clamp(Math.round(400 / q.n), 4, 9) : 1, d0 = v.clone().normalize();
     for (let i = 0; i < n; i++) { const k = (n > 1 ? 0.024 : 0.0062) * q.err, w = v.clone(), l = w.length(); w.x += this.rng.gauss() * k * l; w.y += this.rng.gauss() * k * l * 0.75; w.z += this.rng.gauss() * k * l; this.balls.push({ p: m.clone(), v: w, cal: n > 1 ? 1 : g.cal, ammo: q.ammo, from: s, t: 0, in: null, wet: 0, skip: 0, dead: false, done: new Set(), id: this.nb++ }); }
     g.recoil = 1; s.kick += (g.s ? -1 : 1) * g.cal * 0.35 * (s.spec.B / 9); this.emit({ t: 'canon', p: m, d: d0, cal: g.cal, ship: s });
   }
