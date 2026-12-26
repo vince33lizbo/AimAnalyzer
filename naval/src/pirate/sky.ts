@@ -70,7 +70,7 @@ export class Sky {
   }
   // ------- Boucle -------
   frame(real: number, t0: number) {
-    const g = this.g, w = g.w, C = this.chron!, e = g.g.engine, dt = g.paused ? 0 : Math.min(0.2, real * this.speed); this.t += real; g.foot?.before();
+    const g = this.g, w = g.w, C = this.chron!, e = g.g.engine, dt = g.paused ? 0 : Math.min(0.2, real * this.speed); this.t += real; g.foot?.before(); w.tally.me = null; /* le second commande : rien n'est au compte du joueur */
     if (dt) { g.env.step(dt); g.wx.step(dt); if (this.speed < 1) w.step(dt); /* au ralenti, petits pas : le mouvement reste coulé */ else { const s0 = performance.now(); for (let q = dt; q > 1e-5 && (q === dt || performance.now() - s0 < BUDGET); q -= 0.05) w.advance(Math.min(q, 0.05)); } }
     for (const q of g.wx.cues) this.heard(q.msg, q.lvl); g.wx.cues.length = 0; g.view.events(w.events); w.events.length = 0; for (const n of w.notes) C.hear(n); w.notes.length = w.oops.length = w.reaped.length = 0; g.foot?.step(dt); if (g.war || !g.tale) g.rules(dt); if (dt) C.step(dt); if (!this.on) return;
     for (; this.seen < C.lines.length; this.seen++) if (!this.done) this.queue.push(C.lines[this.seen]); this.tell(real); this.camera(real); const cam = e.cam, F = V.set(this.x, 0, this.z).clone();
@@ -107,6 +107,6 @@ export class Sky {
   /** Bilan : la fin de l'histoire et ses temps forts. */
   epilogue() {
     if (this.done) return; this.done = true; const g = this.g, C = this.chron!, P = this.E.end, o = C.over ?? { title: g.result?.win ? 'Les pirates l’emportent' : 'La marine du roi l’emporte', text: `La grande bataille a duré ${Math.max(1, Math.round(C.time / 60))} minutes.`, side: null }, T = C.best, L = T.length > 6 ? [...T.slice(0, 2), ...T.slice(-4)] : T; this.now = null; this.queue = []; this.E.cap.hidden = true;
-    P.replaceChildren(h('h2', {}, o.title), h('p', {}, o.text), h('div.cmom', {}, ...L.map(l => h('div', {}, h('span', {}, `${Math.floor(l.time / 60)}:${String(Math.floor(l.time % 60)).padStart(2, '0')}`), h('span', {}, l.t)))), btn(g.tale ? 'Une autre histoire' : 'Une autre bataille', () => g.hud.again(), { className: 'go' }), h('div.cdeux', {}, btn('Continuer à regarder', () => { P.hidden = true; this.el.classList.remove('fin'); }), btn('Quitter', () => g.onQuit()))); P.hidden = false; this.el.classList.add('fin');
+    P.replaceChildren(h('h2', {}, o.title), h('p', {}, o.text), h('div.cmom', {}, ...L.map(l => h('div', {}, h('span', {}, `${Math.floor(l.time / 60)}:${String(Math.floor(l.time % 60)).padStart(2, '0')}`), h('span', {}, l.t)))), btn(g.tale ? 'Une autre histoire' : 'Une autre bataille', () => g.hud.again(), { className: 'go' }), h('div.cdeux', {}, btn('Statistiques', () => { P.hidden = true; g.hud.stats(() => { P.hidden = false; }); }), btn('Continuer à regarder', () => { P.hidden = true; this.el.classList.remove('fin'); }), btn('Quitter', () => g.onQuit()))); P.hidden = false; this.el.classList.add('fin');
   }
 }

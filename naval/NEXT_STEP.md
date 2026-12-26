@@ -145,3 +145,12 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Barrettes sous la visée : une par canon du bord regardé (`Desk.guns`), dorée quand il est prêt, rouge s'il est détruit. Bouton de tir maintenu : chaque canon part dès qu'il est prêt.
 - Son ample (`audio.ample`) : sons proches placés autour de la tête, écho des canons. Jamais écouté.
 - `fx.parts.glare` : force des éclairs, baissée la nuit sur ordinateur seulement.
+
+## Statistiques et bilan du mode pirate (2026-12-26)
+
+- `src/pirate/stats.ts` (`PWorld.tally`), sans affichage : chaque tir, coup au but et dégât est noté pour le navire, son camp, et le joueur (`tally.me`, fixé à chaque image ; nul vu du ciel, car le second commande). Tests : `tests/stats.test.ts`.
+- Règles : un coup de canon compte au plus une touche, mitraille comprise. Un navire perdu revient à qui l'a le plus abîmé, ami ou ennemi ; explosion, chavirage et pont pris reviennent à l'auteur direct. « Aide » : au moins 15 % des dégâts (`HELP`). `sunkBy` (récit, annonces) garde sa règle : le dernier ennemi.
+- Nouveau dégât dans la simulation : passer par `hole`, `kill` ou `emit` suffit s'il arrive entre `tally.begin` et `tally.end` ; sinon poser `tally.by`.
+- `src/pirate/bilan.ts` et `bilan.css` : onglets Mes exploits, Honte, Les deux camps, Palmarès, Carrière. Ouvert en fin de bataille, depuis la pause et depuis le bilan de la vue du ciel. Verdicts du tableau de la honte : `verdict`.
+- Carrière et records : gardés sur l'appareil (`merdefer.pirate.carriere`), ajoutés seulement quand une bataille va au bout.
+- Reste : avis de Vincent, essai sur un vrai iPhone.
