@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { PWorld } from '../src/pirate/sim';
 import { ALL } from '../src/pirate/fleet';
-import { Muster, SAGA, age, drill, freshSaga, rank, recruit } from '../src/pirate/saga';
+import { Muster, SAGA, age, boarding, drill, embark, freshSaga, rank, recruit } from '../src/pirate/saga';
 import { Rng } from '../src/sim/core';
 const rand = (s: number) => { const r = new Rng(s); return () => r.next(); }, sum = (L: number[]) => L.reduce((a, b) => a + b, 0);
 const world = () => new PWorld({ height: () => 0 }, { depth: () => 200, empty: true }, 1);
@@ -22,4 +22,14 @@ describe('saga pirate', () => {
   test('les anciens tombés ont leur tombe, les grands navires vaincus vont aux trophées du vainqueur', () => { const g = freshSaga(); for (let i = 0; i < 2; i++) { const w = world(), a = w.add('qar', 0, 'A', 0, 0, 0), b = w.add('soleil', 1, 'Soleil', 300, 0, 0), m = new Muster(g, w, rand(3)); if (i) b.explode(w); m.settle(w.tally, true, a); } expect(g.camps[0].prizes).toEqual({ Soleil: 1 }); expect(g.camps[1].graves.length).toBeGreaterThan(3); expect(g.camps[1].graves[0]).toMatchObject({ s: 'Soleil', b: 1, at: 2 }); });
   test('un équipage de légende recharge plus vite', () => { const cd = (k: number) => { const w = world(), a = w.add('qar', 0, 'a', 0, 0, 0), b = w.add('rose', 1, 'b', 90, 0, 0); a.drill = k; w.broadside(a, 1, { ship: b, x: 0, y: 1, f: 0 }, 'boulet'); return Math.max(...a.guns.map(g => g.cd)); }; expect(cd(1)).toBeLessThan(cd(0) * 0.9); });
   test('une saga de toutes les flottes reste petite', () => { const r = rand(4), g = freshSaga(); for (const s of ALL) for (const k of [0, 1]) for (let i = 0; i < 6; i++) g.camps[k].u[`${s.name} ${i}`] = recruit(s.id, s.name, k, s.crew, r); expect(JSON.stringify(g).length).toBeLessThan(400_000); });
+  test('l’équipage du joueur le suit d’un bateau à l’autre, les anciens d’abord', () => {
+    const r = rand(5), g = freshSaga(), P = g.camps[0], a = embark(g, 'qar', 'A', 300, r); for (let i = 0; i < 3; i++) age(a, 0, 280, false, r); const names = a.fig.filter(f => f.b === 3).map(f => f.n), exp = a.men[3]; P.u.B = recruit('whydah', 'B', 0, 150, r); age(P.u.B, 0, 150, false, r);
+    const seen = JSON.stringify(g); expect(boarding('whydah', 'B', 150, g).ashore).toBeGreaterThan(100); expect(JSON.stringify(g)).toBe(seen);
+    const b = embark(g, 'whydah', 'B', 150, r); expect(sum(b.men)).toBe(150); expect(b.men[3]).toBeGreaterThan(140); expect(b.fig.some(f => names.includes(f.n))).toBe(true); expect(sum(P.u.A.men)).toBe(300); expect(P.u.A.men[1]).toBe(150); expect(b.b).toBe(1);
+    const c = embark(g, 'qar', 'A', 300, r); expect(c.men[3]).toBe(exp); for (const n of names) expect(c.fig.some(f => f.n === n)).toBe(true); expect(P.aboard).toBe('A');
+  });
+  test('changer sans cesse de bateau n’invente aucun ancien et ne perd personne', () => {
+    for (let seed = 1; seed < 30; seed++) { const r = rand(seed), g = freshSaga(), P = g.camps[0], S = [['a', 300], ['b', 18], ['c', 90], ['d', 700]] as const, vets = () => [...Object.values(P.u), P.shore ?? { men: [0] }].reduce((n, u) => n + sum(u.men.slice(1)), 0);
+    for (let i = 0; i < 60; i++) { const [id, n] = S[Math.floor(r() * 4)], v = vets(), u = embark(g, id, id, n, r); expect(vets()).toBeLessThanOrEqual(v); for (const q of [...Object.values(P.u), P.shore ?? { men: [0], fig: [] }]) { expect(Math.min(...q.men)).toBeGreaterThanOrEqual(0); for (let k = 0; k <= SAGA.top; k++) expect(q.fig.filter(f => Math.min(SAGA.top, f.b) === k).length).toBeLessThanOrEqual(q.men[k] ?? 0); } for (const [k, m] of S) if (P.u[k]) expect(sum(P.u[k].men)).toBe(m); expect(new Set(u.fig.map(f => f.n)).size).toBe(u.fig.length); age(u, 0, n * (0.5 + r() * 0.5), r() < 0.3, r); } }
+  });
 });
