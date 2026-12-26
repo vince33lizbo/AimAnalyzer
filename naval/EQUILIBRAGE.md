@@ -11,7 +11,7 @@ Banc d'essai : `node tools/bilan.mjs guerre|campagne …` (options en tête du f
 ## Allure arcade (demande de Vincent, 2026-12-25)
 Réglages actifs dans tous les modes sauf « simulation », où `World.pace` reste à 1.
 - `PACE` = 1,6 (`session.ts`) : navires et torpilles 1,6 fois plus rapides, virages et accélérations plus vifs.
-- Flottes de guerre totale à 8,6 km l'une de l'autre au lieu de 18, avant-gardes à environ 5 km. Autres modes rapprochés aussi.
+- Guerre totale (2026-12-26) : flottes à 5,4 km l'une de l'autre (8,6 avant, 18 à l'origine), premières lignes à portée de vue dès le départ. Mesure sur 4 batailles, flotte, niveau Officier : 11,5 min en moyenne (15,8 avant), 3 victoires sur 4 (2 sur 4 avant), pertes 18,0 / 21,8. Peu de tirages : tendance seulement.
 - Distances de combat plafonnées dans `ai.ts` (`w.pace > 1`) : on se bat à vue.
 - `playerGuard` : le navire du joueur n'encaisse que 30 % (Matelot) à 60 % (Amiral) des dégâts.
 - Renforts à 200 s et 400 s au plus tard ; usure du verdict à partir de 12 min pour l'ennemi, 15 min pour le joueur.

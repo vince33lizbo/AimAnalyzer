@@ -22,7 +22,7 @@ void main(){vec2 p=vUv;vec2 wp=p+vec2(pn(p,5.),pn(p+.5,5.))*.09-.045+vec2(pn(p,1
  o=vec4(f,low,pn(p,64.)*.5+pn(p,120.)*.5,1.-w(wp,60.,.6));}`, {}));
     r.setRenderTarget(this.foamTex); q.render(r); r.setRenderTarget(null);
     this.mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
-      uniforms: { ...pick('uTime', 'uSunDir', 'uSunCol', 'uPano', 'uAmb', 'uHor', 'uFog', 'uUnder', 'uWater', 'uDisp', 'uDeriv', 'uCasL', 'uChop', 'uMss', 'uWindV', 'uDrift', 'uHMap', 'uHSize', 'uRain', 'uNuke', 'uNukeL', 'uStyle'),
+      uniforms: { ...pick('uTime', 'uSunDir', 'uSunCol', 'uPano', 'uAmb', 'uHor', 'uFog', 'uUnder', 'uWater', 'uDisp', 'uDeriv', 'uCasL', 'uChop', 'uMss', 'uWindV', 'uDrift', 'uSeaH', 'uHMap', 'uHSize', 'uRain', 'uNuke', 'uNukeL', 'uStyle'),
         uSeg: { value: seg }, uFoam: { value: this.foamTex.texture }, uW0: { value: null }, uW1: { value: null }, uR0: { value: new THREE.Vector4(0, 0, 1, 0) }, uR1: { value: new THREE.Vector4(0, 0, 1, 0) },
         uRef: { value: null }, uRefM: { value: new THREE.Matrix4() }, uRefOn: { value: 0 }, uCov: { value: 0 }, uShM: { value: new THREE.Matrix4() }, uShT: { value: null }, uShOn: { value: 0 }, uDetail: { value: 1 } },
       vertexShader: `precision highp float;in vec3 aP;out vec3 vW;out vec2 vP;out float vSh;out vec4 vVe;${GLSL_PANO}${GLSL_FOG}uniform float uSeg,uChop,uHSize;uniform sampler2D uDisp[3];uniform vec3 uCasL;uniform sampler2D uHMap,uW0;uniform vec4 uR0,uNuke;
@@ -35,7 +35,7 @@ void main(){float s=aP.z,c=s/uSeg;vec2 g=position.xz;vec2 w=aP.xy+g*c;float dist
  if(uNuke.w>0.){float q=(length(w-uNuke.xy)-uNuke.z)/95.;D.y+=uNuke.w*exp(-min(q*q,40.))*at;}
  vP=w;vec3 p=vec3(w.x+D.x*uChop,D.y,w.y+D.z*uChop);if(dep<0.)p.y-=min(-dep*.2,3.);vW=p;vVe=uUnder>.5?vec4(0.):veil(p,cameraPosition); /* brume aux sommets : les mailles grandissent avec la distance, la différence ne se voit pas */ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader: `precision highp float;precision highp sampler2DShadow;in vec3 vW;in vec2 vP;in float vSh;in vec4 vVe;layout(location=0) out vec4 o;
-uniform float uStyle,uTime,uChop,uMss,uRain,uRefOn,uCov,uShOn,uDetail;uniform vec2 uWindV,uDrift;uniform sampler2D uDisp[3],uDeriv[3];uniform vec3 uCasL,uHor;uniform sampler2D uFoam,uW0,uW1,uRef;uniform vec4 uR0,uR1,uNuke,uNukeL;uniform mat4 uRefM,uShM;uniform sampler2DShadow uShT;
+uniform float uStyle,uSeaH,uTime,uChop,uMss,uRain,uRefOn,uCov,uShOn,uDetail;uniform vec2 uWindV,uDrift;uniform sampler2D uDisp[3],uDeriv[3];uniform vec3 uCasL,uHor;uniform sampler2D uFoam,uW0,uW1,uRef;uniform vec4 uR0,uR1,uNuke,uNukeL;uniform mat4 uRefM,uShM;uniform sampler2DShadow uShT;
 ${GLSL_PANO}${GLSL_FOG}${GLSL_NOISE}
 float shadow(vec3 p){if(uShOn<.5)return 1.;vec4 q=uShM*vec4(p,1.);vec3 s=q.xyz/q.w;if(any(lessThan(s,vec3(.002)))||any(greaterThan(s,vec3(.998))))return 1.;float a=0.;for(int i=0;i<4;i++){vec2 of=(vec2(i&1,i>>1)-.5)*.0022;a+=texture(uShT,vec3(s.xy+of,s.z-.0006));}return a*.25;}
 void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
@@ -68,7 +68,9 @@ void main(){vec3 V=cameraPosition-vW;float dist=length(V);V/=dist;vec2 p=vP;
  float shallow=vSh<1e3?exp(-max(vSh,0.)*.13):0.;body=mix(body,vec3(.05,.21,.2)*(uAmb*1.2+uSunCol*max(uSunDir.y,0.)*.3),shallow*.75);}
  // Style peint : bleu profond vu d'en haut, turquoise lumineux dans les crêtes et la lumière rasante, lagon clair sur les hauts-fonds
  if(art){F*=.52;float sl=max(uSunDir.y,0.);vec3 li=uAmb*1.25+uSunCol*(sl*.26+.07*nl)*mix(.5,1.,sh);
-  float k=clamp(.2+hgt*.42+(1.-nv)*.3+(1.-N.y)*4.5,0.,1.);k*=k*(3.-2.*k);body=mix(vec3(.004,.065,.12),vec3(.02,.42,.42),k)*li;
+  // grosse mer : le dégradé s'étire du creux à la crête, et les creux s'assombrissent, sinon les grandes vagues paraissent plates
+  float big=smoothstep(4.,9.,uSeaH),up=hgt/max(uSeaH,1.);li*=mix(1.,clamp(1.+up*1.5,.45,1.7),big);
+  float k=clamp(.2+hgt*mix(.42,1.1/max(uSeaH,1.),big)+big*.12+(1.-nv)*.3+(1.-N.y)*4.5,0.,1.);k*=k*(3.-2.*k);body=mix(vec3(.004,.065,.12),vec3(.02,.42,.42),k)*li;
   body+=vec3(.02,.34,.27)*uSunCol*sh*clamp(hgt*.34+.12,0.,1.)*(1.-N.y*.72)*(.1+1.3*back);
   float lag=vSh<1e3?exp(-max(vSh,0.)*.085):0.;body=mix(body,vec3(.075,.47,.42)*li,lag*.9);}
  // Écume

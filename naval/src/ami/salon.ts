@@ -14,7 +14,7 @@ import { type Link, cleanCode, newCode, open } from './lien';
 import { CAP, type Setup, type Why, config } from './regles';
 import { Duel, design } from './duel';
 /** Deux versions différentes du jeu ne calculent pas pareil : elles refusent de jouer ensemble. À augmenter à chaque changement des règles ou des échanges. */
-export const VERSION = 1;
+export const VERSION = 2;
 const WINS = 2, SILENCE = 4500;
 export interface Ctx { g: Game; pirate: Pirate; menus: Menus; start(c: PConfig): Promise<boolean>; stop(): void }
 type Tab = 'flotte' | 'place' | 'pavillon' | 'règles';

@@ -9,7 +9,7 @@ import type { PSpec } from '../pirate/specs';
 export const SHIPS: PSpec[] = [...new Set(ALL)].sort((a, b) => a.L - b.L);
 export const spec = (id: string) => SHIPS.find(s => s.id === id);
 /** Prix en points, tirés de centaines de batailles d'essai : à budget égal, deux flottes se valent (`node tools/ami-prix.mjs`). */
-const PRICE: Record<string, number> = { chaloupe: 3, lougre: 6, william: 5, nymph: 7, goelette: 8, sloop: 8, henry: 8, revenge: 9, ranger: 15, cruelle: 16, granado: 17, rose: 19, lyme: 22, whydah: 24, qar: 25, adventure: 26, fortune: 29, hermione: 31, pearl: 31, fancy: 36, swallow: 37, cabo: 53, ganj: 53, vasa: 59, couronne: 64, soleil: 76, sovereign: 80, victory: 86, trinidad: 104, ocean: 105 };
+const PRICE: Record<string, number> = { chaloupe: 3, lougre: 4, william: 5, nymph: 7, goelette: 6, sloop: 8, henry: 8, revenge: 8, ranger: 15, cruelle: 16, granado: 17, rose: 18, lyme: 20, whydah: 24, qar: 30, adventure: 26, fortune: 29, hermione: 31, pearl: 31, fancy: 36, swallow: 41, cabo: 53, ganj: 53, vasa: 59, couronne: 64, soleil: 76, sovereign: 80, victory: 86, trinidad: 104, ocean: 105 };
 /** Navire ajouté au jeu depuis : estimation d'après ses canons et sa taille. */
 export const cost = (s: PSpec) => PRICE[s.id] ?? Math.max(3, Math.round(0.03 * s.L * s.L + s.guns.reduce((a, b) => a + b.n * b.cal, 0) * 0.1));
 export const MAX = 16;

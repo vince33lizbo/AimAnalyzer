@@ -5,13 +5,15 @@ import { type Arm, Flight, LOADS, type Load, type Trick } from '../sim/flight';
 import { AIR, type AirType } from '../sim/specs';
 import type { Ship } from '../sim/ship';
 import type { SimEvent } from '../sim/world';
-import { approach, clamp, dist2d, sat } from '../sim/core';
+import { approach, bearing, clamp, dist2d, sat } from '../sim/core';
 import { flyFx } from './flyfx';
 import { FlyCam, type FlyView, VIEWS } from './flycam';
 /** Appareil prêt sur un pont : type, emport, bâtiment et nombre disponible dans toute la flotte. */
 export interface Offer { type: AirType; load: Load; ship: Ship; n: number }
 export interface Bilan { ok: boolean; title: string; text: string; type: AirType; load: string }
 export const TYPES: AirType[] = ['chasseur', 'dronec', 'helico', 'drone'];
+/** Le bombardier arrive en vol, derrière la flotte : distance (m) et altitude. */
+const COME = 4200, HIGH = 1000;
 type Btn = 'g' | 'd' | 'h' | 'b' | 'plus' | 'moins';
 export class Pilot {
   /** Appareil piloté, tant que le vol dure (chute comprise). */
@@ -21,15 +23,23 @@ export class Pilot {
   // ------- Choix de l'appareil -------
   offers(): Offer[] {
     const g = this.g, S = g.session; if (!S) return []; const p = g.p, out: Offer[] = [];
-    for (const type of TYPES) { const L = S.w.ships.filter(s => s.side === 0 && s.alive && !s.submerged && (s.air[type] ?? 0) > 0 && s.mod('hangar') >= 0.25); if (!L.length) continue; const best = L.reduce((a, b) => (this.rank(a, p) <= this.rank(b, p) ? a : b)), n = L.reduce((a, s) => a + s.air[type]!, 0); for (const load of LOADS[type]) out.push({ type, load, ship: best, n }); } return out;
+    for (const type of TYPES) { const L = S.w.ships.filter(s => s.side === 0 && s.alive && !s.submerged && (s.air[type] ?? 0) > 0 && s.mod('hangar') >= 0.25); if (!L.length) continue; const best = L.reduce((a, b) => (this.rank(a, p) <= this.rank(b, p) ? a : b)), n = L.reduce((a, s) => a + s.air[type]!, 0); for (const load of LOADS[type]) out.push({ type, load, ship: best, n }); } const h = this.host(); if (g.nuke.on && h) out.push({ type: 'bombardier', load: LOADS.bombardier[0], ship: h, n: g.w.nukes.busy ? 0 : 1 }); return out;
   }
+  /** Navire dont dépend le bombardier : celui du joueur, sinon un autre de la flotte. */
+  private host() { const p = this.g.p; return p?.alive ? p : this.g.w.ships.find(s => s.side === 0 && s.alive); }
   private rank(s: Ship, p?: Ship) { return s === p ? -1 : p ? dist2d(s.pos, p.pos) : 0; }
   /** Appareils amis déjà en vol que le joueur peut reprendre. */
-  airborne(): Aircraft[] { const S = this.g.session; if (!S) return []; return S.w.air.filter(a => a.side === 0 && a.flying && !a.gone && a.state !== 'chute' && !a.ctl).sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type)).slice(0, 12); }
+  airborne(): Aircraft[] { const S = this.g.session; if (!S) return []; return S.w.air.filter(a => a.side === 0 && a.flying && !a.gone && a.state !== 'chute' && a.type !== 'bombardier' && !a.ctl).sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type)).slice(0, 12); }
   available() { return this.offers().length + this.airborne().length > 0; }
   // ------- Début et fin de vol -------
+  /** Prend les commandes d'un bombardier nucléaire qui arrive derrière la flotte, face à l'ennemi. */
+  bomber(): boolean {
+    const g = this.g, w = g.w, s = this.host(); if (!s || !g.nuke.on) return false; if (w.nukes.busy) { g.say('Attendez la fin de l’explosion', true); return false; } if (this.a) this.release();
+    const E = w.ships.filter(o => o.side === 1 && o.alive && !o.submerged && w.track(0, o.id)), h = E.length ? bearing(s.pos.x, s.pos.z, E.reduce((a, o) => a + o.pos.x / E.length, 0), E.reduce((a, o) => a + o.pos.z / E.length, 0)) : s.heading;
+    const a = w.addAir('bombardier', s, s.pos.x - Math.sin(h) * COME, HIGH, s.pos.z + Math.cos(h) * COME, h); a.ctl = new Flight(a, LOADS.bombardier[0]); a.ctl.thr = 0.8; this.load = 'nuke'; this.begin(a); a.ctl.pick(w); g.audio.nuke('arme'); g.audio.say('Bombardier', 'Bombe armée. En route vers leur flotte.'); return true;
+  }
   fly(o: Offer): boolean {
-    const g = this.g, w = g.w; o.ship.airCd = 0; const e = w.launchAir(o.ship, o.type, 'patrouille', o.ship.pos.x + o.ship.fwd.x * 9000, o.ship.pos.z + o.ship.fwd.z * 9000); if (e) { g.say(`Décollage refusé : ${e}`, true); return false; }
+    if (o.type === 'bombardier') return this.bomber(); const g = this.g, w = g.w; o.ship.airCd = 0; const e = w.launchAir(o.ship, o.type, 'patrouille', o.ship.pos.x + o.ship.fwd.x * 9000, o.ship.pos.z + o.ship.fwd.z * 9000); if (e) { g.say(`Décollage refusé : ${e}`, true); return false; }
     if (this.a) this.release(); const a = w.air[w.air.length - 1]; a.ctl = new Flight(a, o.load); a.ctl.thr = 1; this.load = o.load.id; this.begin(a); g.audio.say('Pont d’envol', a.vtol ? `Paré à décoller de ${o.ship.name}.` : `${o.load.name}, paré au catapultage.`); return true;
   }
   take(a: Aircraft) { if (a.dead || a.gone || a.ctl) return; if (this.a) this.release(); const k = clamp(a.hp / a.spec.hp, 0.1, 1); a.ctl = new Flight(a); a.hp = 100 * k; a.ctl.fuel = clamp(1 - a.t / a.spec.endu, 0.25, 1); this.load = ''; this.begin(a); this.g.say(`Vous pilotez : ${a.spec.name.toLowerCase()} de ${a.home.name}`); }
@@ -42,7 +52,7 @@ export class Pilot {
   /** Rend l'appareil à son équipage, qui rentre se poser. */
   private release() { const a = this.a; if (a?.ctl && !a.dead && !a.gone) { a.hp = (a.hp / 100) * a.spec.hp; a.mission = 'retour'; a.ctl = null; } this.a = null; this.g.w.pilot = null; }
   /** Quitte l'appareil et revient à la passerelle. */
-  leave() { if (!this.a) return; const dead = this.a.dead; this.release(); this.g.world.away = false; this.g.cam.cut(); this.bridge(); if (!dead) this.g.say('L’équipage ramène l’appareil'); }
+  leave() { if (!this.a) return; const dead = this.a.dead; this.release(); this.g.world.away = false; this.g.cam.cut(); this.bridge(); if (!dead) this.g.say(this.load === 'nuke' ? 'Le bombardier quitte la zone' : 'L’équipage ramène l’appareil'); }
   /** Reprise de la passerelle (ou du bâtiment d'accueil si le sien a coulé). */
   bridge(on?: Ship | null) { const g = this.g, w = g.w; this.bilan = null; w.away = false; if (!g.p?.alive && on?.alive && on.brain) g.takeCommand(on); else if (g.p?.alive) { const p = g.p; p.autoHeading = p.heading; p.rudder = 0; } g.cam.cut(); }
   /** Fin de partie ou nouvelle partie : on oublie tout. */
@@ -52,13 +62,13 @@ export class Pilot {
   input(dt: number) {
     const a = this.a, c = this.c; if (!a || !c) return; c.assist = this.g.profile.settings.flyAssist; c.arcade = this.g.profile.settings.fly !== 'realiste'; const K = this.keys, r = 4.2 * dt, heli = c.heli, direct = this.g.profile.settings.stick === 'direct'; this.kx = approach(this.kx, (K.has('d') ? 1 : 0) - (K.has('g') ? 1 : 0), r); this.ky = approach(this.ky, (K.has('h') ? 1 : 0) - (K.has('b') ? 1 : 0), r); const s = this.stick, inv = heli || direct ? 1 : -1;
     const x = clamp(s.x + this.kx, -1, 1), y = clamp(s.y * (s.sight ? 1 : inv) + this.ky * inv, -1, 1), tch = Math.abs(x) > 0.12 || Math.abs(y) > 0.12, v = (K.has('plus') ? 1 : 0) - (K.has('moins') ? 1 : 0); if (c.auto && a.state !== 'pont' && (tch || v)) { c.auto = false; c.sync(); this.g.say('Vous reprenez les commandes'); }
-    c.x = x; c.y = y; if (heli) c.climb = v; else if (v) c.thr = clamp(c.thr + v * 0.75 * dt, 0, 1);
+    if (this.g.nuke.cine) { c.x = c.y = 0; return; } c.x = x; c.y = y; if (heli) c.climb = v; else if (v) c.thr = clamp(c.thr + v * 0.75 * dt, 0, 1);
   }
-  fire(b: boolean) { const a = this.a, c = this.c, g = this.g; if (!a || !c) return; c.trigger = b && c.arm === 'canon'; if (!b || g.paused) return; if (c.arm === 'canon' && !(c.arms.canon! > 0)) { g.say('Plus d’obus', true); return; } if (c.arm === 'canon') return; if (!c.list.length) { g.say('Appareil sans arme', true); return; } if (!c.target && c.arm !== 'bombe') c.pick(g.w); const e = c.shoot(g.w); if (e) g.say(`Tir impossible : ${e}`, true); else g.audio.ui('clic'); }
+  fire(b: boolean) { const a = this.a, c = this.c, g = this.g; if (!a || !c) return; c.trigger = b && c.arm === 'canon'; if (!b || g.paused) return; if (c.arm === 'canon' && !(c.arms.canon! > 0)) { g.say('Plus d’obus', true); return; } if (c.arm === 'canon') return; if (!c.list.length) { g.say('Appareil sans arme', true); return; } if (!c.target && c.arm !== 'bombe' && c.arm !== 'nuke') c.pick(g.w); const nk = c.arm === 'nuke', e = c.shoot(g.w); if (e && nk && !c.arms.nuke && !g.w.nukes.busy) this.bomber(); else if (e) g.say(nk && !c.arms.nuke ? 'Attendez la fin de l’explosion pour en rappeler un' : `Tir impossible : ${e}`, true); else if (nk) g.nuke.dropped(); else g.audio.ui('clic'); }
   flare() { const c = this.c, g = this.g; if (!c) return; if (!c.flare(g.w)) { if (c.flares <= 0) g.say(c.a.type === 'chasseur' || c.a.type === 'helico' ? 'Plus de leurres' : 'Pas de leurres sur cet appareil', true); } }
   select(k: Arm) { const c = this.c; if (!c || c.arm === k) return; c.trigger = false; c.select(k, this.g.w); this.g.audio.ui('clic'); }
   next(d = 1) { const c = this.c; if (!c) return; if (!c.cycle(this.g.w, d)) this.g.say('Aucune cible pour cette arme', true); else this.g.audio.ui('ok'); }
-  auto(b?: boolean) { const c = this.c, a = this.a; if (!c || !a || a.state === 'pont') return; b ??= !c.auto; c.auto = b; c.trigger = false; if (b) { this.neutral(); this.g.say('Pilote automatique : retour et appontage'); a.state = 'vol'; } else { c.sync(); this.g.say('Vous reprenez les commandes'); } }
+  auto(b?: boolean) { const c = this.c, a = this.a; if (!c || !a || a.state === 'pont') return; if (a.type === 'bombardier') { this.g.say('Le bombardier ne se pose pas : quittez-le quand vous voulez', true); return; } b ??= !c.auto; c.auto = b; c.trigger = false; if (b) { this.neutral(); this.g.say('Pilote automatique : retour et appontage'); a.state = 'vol'; } else { c.sync(); this.g.say('Vous reprenez les commandes'); } }
   /** Looping ou tonneau ; `dir` : côté du tonneau (0 : celui du manche). */
   stunt(k: Trick, dir = 0) { const a = this.a, c = this.c, g = this.g; if (!a || !c || g.paused) return; if (c.auto) this.auto(false); const e = c.stunt(k, dir || (c.x < -0.1 ? -1 : 1), g.w); if (e) { if (e !== 'figure en cours') g.say(`Figure impossible : ${e}`, true); } else g.audio.ui('clic'); }
   dip() { const c = this.c, a = this.a; if (!c || a?.type !== 'helico') return; if (!c.dip && (a.speed > 5 || a.pos.y > 45)) { this.g.say('Sonar : stationnaire sous 45 mètres', true); return; } c.dip = !c.dip; this.g.say(c.dip ? 'Sonar à l’eau' : 'Sonar remonté'); }

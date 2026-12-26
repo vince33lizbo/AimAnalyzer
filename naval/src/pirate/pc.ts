@@ -27,7 +27,7 @@ export function nextFoe<T extends { id: number }>(sorted: T[], cur: T | null, di
 const V = new Vector3();
 /** Touche marquée M : elle n'est pas à la même place en AZERTY. */
 const mapKey = () => (keyName('Semicolon') === 'M' ? 'Semicolon' : 'KeyM');
-const condition = (s: PShip): [string, string] => {
+export const condition = (s: PShip): [string, string] => {
   if (s.broken) return ['Explosé', 'r']; if (s.lost) return ['Coule', 'r']; if (s.struck) return ['Se rend', 'a'];
   if (s.flood > 0.25) return ['Sombre', 'r']; if (s.fire.some(x => x > 0.2)) return ['En feu', 'r'];
   if (s.leaking) return ['Prend l’eau', 'a']; if (!s.masts.some(m => m.top > m.h * 0.42)) return ['Démâté', 'a']; return ['En état', 'g'];
@@ -37,7 +37,7 @@ let desk: Desk | null = null;
 export class Desk {
   /** vue à la première personne, derrière la roue */ helm = false; private hdg = 0;
   private p!: Pirate; private pad!: HTMLElement; private pans!: HTMLElement; private choice!: HTMLElement;
-  private ring = h('div.anneau', { hidden: true }); private banner = h('div.prise', { hidden: true }); private help = h('div.pcaide', { hidden: true }); private fleet = h('div.pcflotte', { hidden: true }); private paper = h('canvas') as HTMLCanvasElement; private chart = h('div.pccarte', { hidden: true }, this.paper);
+  private ring = h('div.anneau', { hidden: true }); /** une barrette par canon du bord regardé : elles se remplissent à mesure que chaque pièce recharge */ private pips = h('div.pieces', { hidden: true }); private banner = h('div.prise', { hidden: true }); private help = h('div.pcaide', { hidden: true }); private fleet = h('div.pcflotte', { hidden: true }); private paper = h('canvas') as HTMLCanvasElement; private chart = h('div.pccarte', { hidden: true }, this.paper);
   private locked = false; /** la capture a déjà marché au moins une fois */ private known = false; /** capture refusée : regard au mouvement et aux bords */ private free = false; private freed = 0; private mine = false;
   private on = false; private firing = false; private fireT = 0; private tick = 0; private age = 0; private last = 0; private goal: (() => number) | null = null; private spin = { x: 0.5, y: 0.5, over: false }; private open = false; private land: { c: HTMLCanvasElement; R: number; key: unknown } | null = null;
   constructor(public g: Game) {
@@ -53,10 +53,10 @@ export class Desk {
   /** Rattache le mode pirate, une fois son écran construit. */
   join(p: Pirate) {
     this.p = p; const el = p.hud.el, q = (s: string) => el.querySelector(s) as HTMLElement; this.pad = q('.pad'); this.choice = q('.choix'); this.pans = q('.pan:not(.choix)');
-    el.append(this.ring, this.banner, this.fleet, this.chart, this.help);
+    el.append(this.ring, this.pips, this.banner, this.fleet, this.chart, this.help);
   }
   private get foot(): Foot | null { const f = (this.p as unknown as { foot?: Foot | null }).foot; return f?.on ? f : null; }
-  private get live() { return this.on && this.p.active && !this.p.paused && !this.p.result && !this.panel; }
+  private get live() { return this.on && this.p.active && !this.p.paused && !this.p.result && !this.panel && !this.p.sky.on; }
   private get panel() { return !this.choice.hidden || !this.pans.hidden; }
   private mouse(e: PointerEvent) { return this.on && e.pointerType === 'mouse'; }
   private let() { this.firing = false; if (this.p) this.p.zoom = false; }
@@ -95,21 +95,23 @@ export class Desk {
   // ------- Image par image -------
   /** À appeler juste avant l'image du mode pirate. */
   frame(now: number) {
-    const p = this.p, el = p.hud.el, dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now; const on = isDesk(); if (on !== this.on) { this.on = on; el.classList.toggle('pc', on); if (on) this.caps(); else { this.release(); for (const e of [this.ring, this.banner, this.help, this.fleet, this.chart]) e.hidden = true; } }
+    const p = this.p, el = p.hud.el, dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now; const on = isDesk(); if (on !== this.on) { this.on = on; el.classList.toggle('pc', on); if (on) this.caps(); else { this.release(); for (const e of [this.ring, this.pips, this.banner, this.help, this.fleet, this.chart]) e.hidden = true; } }
     if (!on) { this.plain(); return; }
+    if (p.sky.on) { /* vue du ciel : souris libre, rien de la barre à l'écran */ this.release(); this.goal = null; for (const e of [this.ring, this.banner, this.help, this.fleet, this.chart]) e.hidden = true; return; }
     el.style.setProperty('--z', clamp(Math.min(view.W / 1440, view.H / 820), 0.8, 2.4).toFixed(3)); const q = this.g.engine, S = this.g.profile.settings; p.lens.helm = damp(p.lens.helm, this.helm && !this.foot && !p.p.lost ? 1 : 0, 5, dt); p.lens.base = 55 + 11 * p.lens.helm; el.classList.toggle('pur', S.hud !== 'complet'); /* ombres des navires voisins, tant que la machine a de la marge */ p.lens.shadow = q.level === 0 && q.q.shadow >= 3072 ? 135 : 0;
     const pan = this.panel; if (pan !== this.open) { this.open = pan; if (pan) { this.release(); this.let(); this.fleet.hidden = this.help.hidden = this.chart.hidden = true; if (p.paused && !p.result) this.pauseTips(); if (!this.choice.hidden) this.numbers(); } else void this.grab(); } else if (pan && p.paused && !p.result && !this.pans.querySelector('.dedans')) this.pauseTips(); /* le panneau vient d'être refait */
-    const live = this.live; this.banner.hidden = !live || this.locked || this.free; this.ring.hidden = !live || !!this.foot; if (!live) return; this.age += dt;
+    const live = this.live; this.banner.hidden = !live || this.locked || this.free; this.ring.hidden = this.pips.hidden = !live || !!this.foot; if (!live) return; this.age += dt;
     if (!this.foot) {
       /* à la barre, le regard tourne avec le navire, sauf quand il suit une cible */ const H = p.p.heading; if (this.helm && !p.lock) p.yaw = (p.yaw + wrapPi(H - this.hdg) + TAU) % TAU; this.hdg = H;
       if (this.free && !this.locked && this.spin.over) { const w = edgeTurn(this.spin.x) * dt * (p.zoom ? 0.35 : 1), v = edgeTurn(this.spin.y) * dt * (p.zoom ? 0.2 : 0.5); if (w || v) this.goal = null; p.yaw = (p.yaw + w + TAU) % TAU; p.pitch = clamp(p.pitch - v, -0.42, 0.45); }
       if (this.goal) { const d = wrapPi(this.goal() - p.yaw); p.yaw = (p.yaw + d * (1 - Math.exp(-dt * 8)) + TAU) % TAU; if (Math.abs(d) < 0.02) this.goal = null; }
-      if (this.firing && (this.fireT -= dt) <= 0) { this.fireT = 0.2; const B = p.battery(); if (B.bear > 0 && B.ok >= B.bear) p.fire(); }
+      if (this.firing && (this.fireT -= dt) <= 0) { this.fireT = 0.2; const B = p.battery(); if (B.bear > 0 ? B.ok > 0 : B.load > 0 && B.load === B.all) p.fire(); /* feu roulant : chaque pièce part dès qu'elle est prête */ }
     }
-    if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${keyName('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.reveal(B.bear); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
+    if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${keyName('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.guns(B.q); this.reveal(B.bear); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
   }
+  private guns(q: number) { const s = this.p.p, L = s.guns.filter(g => g.s === q || g.m).sort((a, b) => a.f - b.f || a.y - b.y), E = this.pips; while (E.childElementCount < L.length) E.append(h('i')); while (E.childElementCount > L.length) E.lastElementChild!.remove(); L.forEach((g, i) => { const e = E.children[q ? i : L.length - 1 - i] as HTMLElement, k = g.ok ? clamp(1 - g.cd / s.spec.reload, 0, 1) : 0; e.className = !g.ok ? 'hs' : k >= 1 ? 'ok' : ''; e.style.setProperty('--k', k.toFixed(2)); }); }
   /** Début de partie : appelé après la mise en place. */
-  begin() { this.goal = null; this.age = 0; this.helm = false; this.seen.clear(); this.open = false; this.firing = false; this.land = null; this.plain(); this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.hdg = this.p.p.heading; this.p.onView = () => this.clear(); this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour prendre la barre'); void this.grab(); }
+  begin() { this.goal = null; this.age = 0; this.helm = false; this.seen.clear(); this.open = false; this.firing = false; this.land = null; this.plain(); this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.hdg = this.p.p.heading; if (this.p.sky.on) return; this.p.onView = () => this.clear(); this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour prendre la barre'); void this.grab(); }
   /** Retour au menu. */
   end() { this.release(); this.let(); this.plain(); }
   /** Réglages de caméra d'origine, ceux du téléphone. */
@@ -129,11 +131,11 @@ export class Desk {
   /** Rappel des touches sur les boutons. */
   private caps() { const el = this.p.hud.el, K = this.g.profile.settings.keys, set = (s: string, L: string[]) => el.querySelectorAll(s).forEach((b, i) => { if (L[i]) (b as HTMLElement).dataset.k = L[i]; }); set('.arme .am:first-child button', ['1', '2', '3']); set('.arme .am:nth-child(2) button', [keyName(K.viseur), 'R']); set('.voiles button', [keyName(K.plus), keyName(K.moins)]); set('.ord button', ['4', '5', '6', '7']); set('.haut button', ['P']); }
   private keys(): [string, string][] { const K = this.g.profile.settings.keys, k = (n: string) => keyName(K[n]), war = !!this.p.war; return this.foot ? this.foot.tips ?? [] : [['Souris', 'Regarder et viser'], ['Clic gauche', 'Feu, maintenir pour enchaîner'], ['Clic droit', 'Longue-vue'], ['Molette', 'Reculer, ou grossir en longue-vue'], [`${k('gauche')} ${k('droite')}`, 'Barre'], [`${k('plus')} ${k('moins')}`, 'Voiles'], [`${keyName('KeyQ')} ${keyName('KeyE')}`, 'Regarder à bâbord, à tribord'], [keyName('KeyC'), 'Vue à la barre ou de derrière'], [keyName('KeyT'), 'Ennemi suivant'], ['1 2 3', 'Projectiles'], ['R', 'Réparer'], [`${keyName('KeyG')} ${keyName('KeyX')}`, 'Harpons : accrocher, couper la corde'], [keyName('KeyB'), 'Quitter la barre, se battre à pied'], ...(war ? [['4 5 6', 'Ordres à la flotte'], [k('relais'), 'Changer de navire']] as [string, string][] : [])]; }
-  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [keyName(mapKey()), 'Grande carte'], ['Tab', 'État des flottes'], [keyName('KeyF'), 'Plein écran'], [keyName('KeyP'), 'Pause'], [keyName('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
+  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [keyName(mapKey()), 'Grande carte'], ['Tab', 'État des flottes'], [keyName('KeyO'), 'Vue du ciel'], [keyName('KeyF'), 'Plein écran'], [keyName('KeyP'), 'Pause'], [keyName('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
   private pauseTips() { const d = h('div.pcaide.dedans'); this.tips(d); this.pans.append(btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen()), d); }
   private numbers() { this.choice.querySelectorAll('button').forEach((b, i) => { b.dataset.k = String(i + 1); }); }
   private roll() {
-    const w = this.p.w, W = this.p.war, col = (side: 0 | 1, t: string) => { const L = w.ships.filter(s => s.side === side && this.p.seen(s)).sort((a, b) => Number(b.alive) - Number(a.alive) || b.guns.length - a.guns.length), many = L.length > 14, rest = W ? W.reserve[side].length : 0; return h('section', {}, h('h3', {}, `${t} : ${L.filter(s => s.alive).length}`, rest ? h('small', {}, ` et ${rest} en réserve`) : null), h('div.l' + (many ? '.deux' : ''), {}, ...L.slice(0, 30).map(s => { const [n, c] = condition(s); return h('div' + (s === this.p.p ? '.vous' : s.alive ? '' : '.mort'), {}, h('b', {}, s.name), many ? null : h('span', {}, `${s.gunsOk}/${s.guns.length} canons`), h('span.' + c, {}, n)); }))); };
+    const w = this.p.w, W = this.p.war, col = (side: 0 | 1, t: string) => { const L = w.ships.filter(s => s.side === side && this.p.seen(s)).sort((a, b) => Number(b.alive) - Number(a.alive) || b.guns.length - a.guns.length), many = L.length > 14; return h('section', {}, h('h3', {}, `${t} : ${L.filter(s => s.alive).length}`), h('div.l' + (many ? '.deux' : ''), {}, ...L.slice(0, 30).map(s => { const [n, c] = condition(s); return h('div' + (s === this.p.p ? '.vous' : s.alive ? '' : '.mort'), {}, h('b', {}, s.name), many ? null : h('span', {}, `${s.gunsOk}/${s.guns.length} canons`), h('span.' + c, {}, n)); }))); };
     this.fleet.replaceChildren(col(0, this.p.c.duel ? this.p.war!.tags[0] : 'Pirates'), col(1, this.p.c.duel ? this.p.war!.tags[1] : 'Marine du roi'));
   }
   /** Grande carte, nord en haut : côtes, navires, noms, échelle réglée pour tout montrer. */
@@ -151,6 +153,6 @@ export class Desk {
 /** Bloc « Sur ordinateur » de l'écran de préparation ; rien sur téléphone. */
 export function deskPanel(redraw: () => void, st: { fight: string; line?: number }): HTMLElement | null {
   if (!desk || !isDesk()) return null; const g = desk.g, S = g.profile.settings, k = (c: string) => keyName(c), pick = <T,>(L: [string, T][], cur: T, f: (v: T) => void) => h('div.chips', {}, ...L.map(([n, v]) => btn(n, () => { f(v); redraw(); }, { className: cur === v ? 'on' : '' })));
-  return h('div', {}, st.fight === 'guerre' && h('div.fld', {}, h('span.lab', {}, 'Navires en ligne par camp'), pick([['16', 16], ['24', LINE_PC], ['32', 32], ['40', 40]], st.line ?? LINE_PC, v => { st.line = v; })), h('div.fld', {}, h('span.lab', {}, 'Image'), pick([['Automatique', 'auto'], ['Moyenne', 'moyen'], ['Haute', 'haut'], ['Ultra', 'ultra']] as [string, typeof S.quality][], S.quality, v => { if (v === S.quality) return; S.quality = v; g.applySettings(true); }), h('div', { style: 'height:6px' }), pick([['Écran épuré', 'simple'], ['Tout afficher', 'complet']] as [string, typeof S.hud][], S.hud, v => { S.hud = v; g.applySettings(); }), h('div', { style: 'height:6px' }), h('div.chips', {}, btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen().then(() => redraw()))),
+  return h('div', {}, st.fight === 'guerre' && h('div.fld', {}, h('span.lab', {}, 'Navires par camp'), pick([['16', 16], ['24', 24], ['32', LINE_PC], ['40', 40], ['48', 48]], st.line ?? LINE_PC, v => { st.line = v; })), h('div.fld', {}, h('span.lab', {}, 'Image'), pick([['Automatique', 'auto'], ['Moyenne', 'moyen'], ['Haute', 'haut'], ['Ultra', 'ultra']] as [string, typeof S.quality][], S.quality, v => { if (v === S.quality) return; S.quality = v; g.applySettings(true); }), h('div', { style: 'height:6px' }), pick([['Écran épuré', 'simple'], ['Tout afficher', 'complet']] as [string, typeof S.hud][], S.hud, v => { S.hud = v; g.applySettings(); }), h('div', { style: 'height:6px' }), h('div.chips', {}, btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen().then(() => redraw()))),
     h('p.dim', { style: 'margin:8px 0 0;line-height:1.5' }, `Sur ordinateur, la souris regarde et vise, le clic gauche tire, le clic droit ouvre la longue-vue. ${k('KeyH')} montre toutes les touches pendant la partie.`)));
 }

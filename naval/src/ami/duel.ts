@@ -86,7 +86,7 @@ export class Duel implements Match {
     if (m.k === 'ordre') { if (['attaque', 'suivre', 'cible', 'repli', 'ile'].includes(m.c)) r.order(1, m.c, by(m.t)); return; } if (m.k === 'prendre') { const q = by(m.id); if (q) r.take(1, q); return; } if (m.k === 'abandon') { r.yield(1); return; } if (!s?.alive || this.frozen) return;
     if (m.k === 'barre' && Array.isArray(m.m) && m.m[0] === s.id) { s.helm = num(m.m[1], -1, 1); s.sail = [0, 0.5, 1].includes(m.m[2]) ? m.m[2] : s.sail; s.repair = !!m.m[3]; }
     else if (m.k === 'feu' && Array.isArray(m.aim) && m.ammo in AMMO) { const t = m.aim[0] ? by(m.aim[0]) : null; if (m.aim[0] && !t) return; const L = t ? 80 : 5000, a: Aim = { ship: t, x: num(m.aim[1], -L, L), y: num(m.aim[2], -60, 120), f: num(m.aim[3], -L, L) }; w.broadside(s, m.side ? 1 : 0, a, m.ammo as Ammo, num(m.err, 0.75, 1)); }
-    else if (m.k === 'harpon') { const t = by(m.to); if (t && t !== s && !t.lost) w.hook(s, t); } else if (m.k === 'couper') w.cut(s);
+    else if (m.k === 'harpon') { const t = by(m.to); if (t && t !== s && !t.lost) w.hook(s, t); } else if (m.k === 'couper') w.saw(s);
   }
 }
 /** Ce que l'écran attend de la guerre totale (voir pirate/war.ts), rempli par la partie à deux. */
