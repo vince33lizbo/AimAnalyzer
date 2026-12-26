@@ -17,19 +17,19 @@ const SKIP = new Set(['id', 'side', 'heading', 'roll', 'pitch', 'wr', 'wp', 'vy'
 const MINE = new Set(['sail', 'repair']);
 type V3 = [number, number, number];
 const v3 = (v: THREE.Vector3): V3 => [r2(v.x), r2(v.y), r2(v.z)];
-export interface Packet { t: number; /** état complet */ full?: 1; /** fin de navires */ rm?: number[]; s?: Record<string, any>; e?: any[]; n?: [number, string, number][]; b?: any[]; k?: number[]; f?: any[]; r?: any[]; w?: [number, number, number, number | null, string]; q?: [string, number][]; d?: any }
+export interface Packet { t: number; /** état complet */ full?: 1; /** fin de navires */ rm?: number[]; s?: Record<string, any>; e?: any[]; n?: [number, string, number][]; b?: any[]; k?: number[]; f?: any[]; r?: any[]; w?: [number, number, number, number | null, string]; q?: [string, number][]; /** hommes fauchés, tirs alliés : [tireur, touché, hommes ou -1] */ h?: [number, number, number][]; d?: any }
 /** Temps qu'il fait, tel que le tient le mode pirate. */
 export interface Sky { next: number | null; sky: string; cues: { msg: string; lvl: 0 | 1 | 2 }[] }
 
 // ------- Appareil qui calcule -------
 export class Feed {
-  private ev: any[] = []; private no: [number, string, number][] = []; private cues: [string, number][] = []; private last = new Map<number, Record<string, string>>(); private holes = new Map<number, number>(); private balls = new Map<number, number>(); private mats = new Set<Fallen>(); private ropes = new WeakMap<Rope, number>(); private nr = 1; private slow = 0; private all = true; private hurry = new Set<number>(); private hadRopes = false; private sky = '';
+  private ev: any[] = []; private no: [number, string, number][] = []; private cues: [string, number][] = []; private men: [number, number, number][] = []; private last = new Map<number, Record<string, string>>(); private holes = new Map<number, number>(); private balls = new Map<number, number>(); private mats = new Set<Fallen>(); private ropes = new WeakMap<Rope, number>(); private nr = 1; private slow = 0; private all = true; private hurry = new Set<number>(); private hadRopes = false; private sky = '';
   /** `guest` : navire tenu par l'ami, dont l'état des pièces est envoyé en détail. */
   constructor(private w: PWorld, public guest: () => PShip | null) {}
   /** Tout renvoyer : début de partie, ou retour après une coupure. */
-  reset() { this.all = true; this.last.clear(); this.holes.clear(); this.balls.clear(); this.mats.clear(); this.slow = 0; this.ev = []; this.no = []; this.sky = ''; }
+  reset() { this.all = true; this.last.clear(); this.holes.clear(); this.balls.clear(); this.mats.clear(); this.slow = 0; this.ev = []; this.no = []; this.men = []; this.sky = ''; }
   /** À appeler après chaque avance du monde, avant que l'écran ne vide ces listes. */
-  gather(cues: Sky['cues']) { for (const e of this.w.events) if (e.t !== 'trou') this.ev.push(this.event(e)); for (const n of this.w.notes) this.no.push([n.ship.id, n.msg, n.lvl]); for (const c of cues) this.cues.push([c.msg, c.lvl]); if (this.ev.length > 500) this.ev.splice(0, this.ev.length - 500); }
+  gather(cues: Sky['cues']) { for (const e of this.w.events) if (e.t !== 'trou') this.ev.push(this.event(e)); for (const n of this.w.notes) this.no.push([n.ship.id, n.msg, n.lvl]); for (const c of cues) this.cues.push([c.msg, c.lvl]); const G = this.guest(); for (const o of this.w.reaped) if (o.from === G || o.to === G) this.men.push([o.from.id, o.to.id, o.n]); for (const o of this.w.oops) if (o.from === G || o.to === G) this.men.push([o.from.id, o.to.id, -1]); if (this.ev.length > 500) this.ev.splice(0, this.ev.length - 500); }
   private rid(r: Rope) { let i = this.ropes.get(r); if (!i) this.ropes.set(r, (i = this.nr++)); return i; }
   private event(e: PEvent) { const o: any = {}; for (const [k, v] of Object.entries(e)) { if (v instanceof THREE.Vector3) o[k] = { v: k === 'd' ? [r3(v.x), r3(v.y), r3(v.z)] : v3(v) }; else if (k === 'ship') o[k] = { s: v ? (v as PShip).id : 0 }; else if (k === 'rope') { const r = v as unknown as Rope; o[k] = { r: this.rope(r) }; } else if (typeof v === 'number') o[k] = r2(v); else if (typeof v !== 'object') o[k] = v; } return o; }
   private rope(r: Rope) { return [this.rid(r), r.from.id, r.to.id, v3(r.a), v3(r.b), r.state, v3(r.p), v3(r.v), r2(r.len), r2(r.pull)]; }
@@ -37,7 +37,7 @@ export class Feed {
   private ship(s: PShip) {
     let m = this.last.get(s.id); if (!m) this.last.set(s.id, (m = {})); const o: any = {}, S = s as unknown as Record<string, unknown>;
     for (const k of Object.keys(S)) { if (SKIP.has(k)) continue; const v = S[k]; if (typeof v === 'boolean') this.put(o, m, k, v); else if (typeof v === 'number') this.put(o, m, k, k === 'hookCd' ? Math.ceil(v) : r2(v)); }
-    this.put(o, m, '_w', [...s.water].map(r2)); this.put(o, m, '_f', [...s.fire].map(r1)); this.put(o, m, '_p', s.posts.map(r1)); this.put(o, m, '_g', s.guns.map(g => (g.ok ? 1 : 0)).join('')); this.put(o, m, '_i', s.holes.flatMap((h, i) => (s.wet.has(h) ? [i] : [])));
+    this.put(o, m, '_w', [...s.water].map(r2)); this.put(o, m, '_f', [...s.fire].map(r1)); this.put(o, m, '_p', s.posts.map(r1)); this.put(o, m, '_k', s.knock); this.put(o, m, '_g', s.guns.map(g => (g.ok ? 1 : 0)).join('')); this.put(o, m, '_i', s.holes.flatMap((h, i) => (s.wet.has(h) ? [i] : [])));
     s.masts.forEach((q, i) => this.put(o, m!, '_m' + i, [r2(q.top), q.crack ? 1 : 0, q.sails.map(v => [v.ok ? 1 : 0, r2(v.k), v.holes.map(h => [r2(h.u), r2(h.v), r2(h.r)])])]));
     const n = this.holes.get(s.id) ?? 0; if (s.holes.length > n) { o._h = [n, s.holes.slice(n).map(h => [r2(h.x), r2(h.y), r2(h.f), h.s, h.sec, r2(h.r), r3(h.a), r2(h.plug), h.burst ? 1 : 0])]; this.holes.set(s.id, s.holes.length); }
     const pl: [number, number][] = []; s.holes.forEach((h, i) => { const v = h.plug >= 1 ? 1 : Math.min(0.9, Math.floor(h.plug * 10) / 10), k = 'pl' + i, was = m![k]; if (was !== String(v)) { m![k] = String(v); if (was !== undefined) pl.push([i, v]); } }); if (pl.length) o._l = pl;
@@ -52,7 +52,7 @@ export class Feed {
     const B: any[] = [], K: number[] = [], here = new Set<number>(); for (const b of w.balls) { if (b.in || b.wet || b.dead) continue; here.add(b.id); if (this.balls.get(b.id) === b.skip) continue; this.balls.set(b.id, b.skip); B.push([b.id, v3(b.p), v3(b.v), b.cal, b.ammo, b.from.id, b.bomb ? 1 : 0]); } for (const i of this.balls.keys()) if (!here.has(i)) { this.balls.delete(i); K.push(i); } if (B.length) o.b = B; if (K.length) o.k = K;
     if (slow || this.ev.some(e => e.rope)) { if (w.ropes.length || this.hadRopes || this.all) o.r = w.ropes.map(r => this.rope(r)); this.hadRopes = w.ropes.length > 0; }
     const sk: Packet['w'] = [r3(w.windTo), r3(w.gale), r2(w.rain), sky.next === null ? null : r2(sky.next), sky.sky], j = JSON.stringify(sk); if (j !== this.sky) { this.sky = j; o.w = sk; }
-    if (this.ev.length) o.e = this.ev; if (this.no.length) o.n = this.no; if (this.cues.length) o.q = this.cues; this.ev = []; this.no = []; this.cues = []; if (extra) o.d = extra; this.all = false; return o;
+    if (this.ev.length) o.e = this.ev; if (this.no.length) o.n = this.no; if (this.cues.length) o.q = this.cues; if (this.men.length) o.h = this.men; this.men = []; this.ev = []; this.no = []; this.cues = []; if (extra) o.d = extra; this.all = false; return o;
   }
   /** Image rapide : place et allure de chaque navire. */
   frame(sea: number): ArrayBuffer {
@@ -105,7 +105,7 @@ export class Mirror extends PWorld {
     if (p.k) { const K = new Set(p.k); this.balls = this.balls.filter(b => !K.has(b.id)); }
     if (p.b) for (const q of p.b) { const from = this.byId.get(q[5]); if (!from) continue; const late = clamp(this.time - p.t, 0, 0.3), b: Ball = { id: q[0], p: new THREE.Vector3(...(q[1] as V3)), v: new THREE.Vector3(...(q[2] as V3)), cal: q[3], ammo: q[4], from, bomb: !!q[6], t: 0, in: null, wet: 0, skip: 0, dead: false, done: new Set() }; b.p.addScaledVector(b.v, late); const i = this.balls.findIndex(o => o.id === b.id); if (i < 0) this.balls.push(b); else this.balls[i] = b; }
     if (p.e) for (const e of p.e) { const o = this.event(e); if (o) { super.emit(o); if (o.t === 'canon') this.kick(o.ship, o.p); } } if (p.n) for (const [id, msg, lvl] of p.n) { const s = this.byId.get(id); if (s) super.note(s, msg, lvl as Note['lvl']); }
-    if (p.rm) { for (const i of p.rm) { const s = this.byId.get(i); if (s) s.gone = true; this.byId.delete(i); } this.ships = this.ships.filter(s => !s.gone); } if (p.d) this.onRules?.(p.d);
+    if (p.h) for (const [a, b, n] of p.h) { const from = this.byId.get(a), to = this.byId.get(b); if (from && to) { if (n < 0) this.oops.push({ from, to }); else this.reaped.push({ from, to, n }); } } if (p.rm) { for (const i of p.rm) { const s = this.byId.get(i); if (s) s.gone = true; this.byId.delete(i); } this.ships = this.ships.filter(s => !s.gone); } if (p.d) this.onRules?.(p.d);
   }
   private kick(s: PShip, p: THREE.Vector3) { let b = null, bd = 4; for (const g of s.guns) { const d = s.muzzle(g).distanceTo(p); if (d < bd) { bd = d; b = g; } } if (b) b.recoil = 1; }
   private event(e: any): PEvent | null { const o: any = {}; for (const [k, v] of Object.entries(e) as [string, any][]) { if (v && typeof v === 'object') { if (v.v) o[k] = new THREE.Vector3(...(v.v as V3)); else if ('s' in v) { o[k] = v.s ? this.byId.get(v.s) : null; if (v.s && !o[k]) return null; } else if (v.r) { o[k] = this.rope(v.r); if (!o[k]) return null; } } else o[k] = v; } return o; }
@@ -114,7 +114,7 @@ export class Mirror extends PWorld {
     const S = s as unknown as Record<string, unknown>, me = s === this.mine();
     for (const [k, v] of Object.entries(o) as [string, any][]) {
       if (k[0] !== '_') { if (typeof S[k] === typeof v && !SKIP.has(k) && !(me && MINE.has(k))) S[k] = v; continue; }
-      if (k === '_w') s.water.set(v); else if (k === '_f') s.fire.set(v); else if (k === '_p') s.posts = v; else if (k === '_g') s.guns.forEach((g, i) => { g.ok = v[i] === '1'; }); else if (k === '_c') { if (me) s.guns.forEach((g, i) => { g.cd = v[i]; }); }
+      if (k === '_w') s.water.set(v); else if (k === '_f') s.fire.set(v); else if (k === '_p') s.posts = v; else if (k === '_k') s.knock = v; else if (k === '_g') s.guns.forEach((g, i) => { g.ok = v[i] === '1'; }); else if (k === '_c') { if (me) s.guns.forEach((g, i) => { g.cd = v[i]; }); }
       else if (k === '_h') { const [n, L] = v as [number, any[]]; L.forEach((h, i) => { const q: Hole = { x: h[0], y: h[1], f: h[2], s: h[3], sec: h[4], r: h[5], a: h[6], plug: h[7], burst: !!h[8] }; const old = s.holes[n + i]; if (old) Object.assign(old, q); else s.holes.push(q); }); }
       else if (k.startsWith('_m')) { const m = s.masts[+k.slice(2)]; if (!m) continue; m.top = v[0]; m.crack = !!v[1]; (v[2] as any[]).forEach((q, j) => { const l = m.sails[j]; l.ok = !!q[0]; l.k = q[1]; for (let i = l.holes.length; i < q[2].length; i++) l.holes.push({ u: q[2][i][0], v: q[2][i][1], r: q[2][i][2] }); }); }
     }

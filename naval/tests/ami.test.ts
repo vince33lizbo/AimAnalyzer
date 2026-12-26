@@ -1,0 +1,39 @@
+// Jeu avec un ami : la bataille calculée d'un côté se retrouve de l'autre ; règles de l'île, de l'amiral et des flottes.
+import { describe, expect, it } from 'vitest';
+import { Terrain } from '../src/sim/terrain';
+import { wrapPi } from '../src/sim/core';
+import { PWorld } from '../src/pirate/sim';
+import { type Aim, SHIPS, SIZES, arrange, cost, fair, lands, price, spot } from '../src/ami/flotte';
+import { Rules, SHOCK, type Setup, muster } from '../src/ami/regles';
+import { Feed, Mirror, RATE } from '../src/ami/reseau';
+import { cleanCode, newCode } from '../src/ami/lien';
+const flat = { height: () => 0 }, setup = (aim: Aim, a: string[], b: string[], seed = 5): Setup => ({ rules: { aim, field: 'calme', pts: 999 }, seed, attacker: 0, fleets: [{ ships: arrange(a), flag: 0 }, { ships: arrange(b), flag: 0 }] });
+const world = (o: Setup) => new Terrain(9000, lands(o.rules.aim, o.seed), [], -60);
+/** Deux appareils reliés, avec retard et à-coups. */
+function pair(o: Setup) {
+  const land = world(o), w = new PWorld(flat, land, o.seed), r = new Rules(w, o), sky = { next: null, sky: 'calme', cues: [] as any[] }, feed = new Feed(w, () => r.side[1].helm), m = new Mirror(flat, land, o.seed), mine = muster(m, o, true)[1]; m.index({ next: null, sky: 'calme', cues: [] }); m.mine = () => mine;
+  const net: { t: number; f: () => void }[] = []; let t = 0, out = 0, late = 0, cut = false; const post = (f: () => void) => { late = Math.max(late, t + 0.05 + (Math.floor(t * 7) % 5) * 0.012); net.push({ t: late, f }); }; let bytes = 0;
+  const run = (sec: number, each?: () => void) => { for (let i = 0; i < sec * 60; i++) { t += 1 / 60; each?.(); w.step(1 / 60); r.step(1 / 60); feed.gather([]); w.events.length = w.notes.length = w.oops.length = w.reaped.length = 0; if ((out += 1 / 60) >= 1 / RATE) { out -= 1 / RATE; const p = JSON.stringify(feed.packet(sky, null)), f = feed.frame(w.time); bytes += p.length + f.byteLength; if (!cut) { post(() => m.onFrame(f)); post(() => m.onPacket(JSON.parse(p))); } } while (net.length && net[0].t <= t) net.shift()!.f(); m.play(1 / 60); m.events.length = m.notes.length = m.oops.length = m.reaped.length = 0; } };
+  /** Le monde s'arrête, le réseau se vide : tout doit alors être pareil. */ const settle = () => { (feed as any).slow = 0; const p = JSON.stringify(feed.packet(sky, null)), f = feed.frame(w.time); post(() => m.onFrame(f)); post(() => m.onPacket(JSON.parse(p))); for (let i = 0; i < 90; i++) { t += 1 / 60; while (net.length && net[0].t <= t) net.shift()!.f(); m.play(1 / 60); m.events.length = m.notes.length = 0; } };
+  const same = () => { settle(); for (const s of w.ships) { const q = m.ships.find(k => k.id === s.id)!; expect(q, s.name).toBeTruthy(); expect(q.side).toBe(1 - s.side); expect(q.pos.distanceTo(s.pos), s.name).toBeLessThan(6); if (s.alive) expect(Math.abs(wrapPi(q.heading - s.heading))).toBeLessThan(0.15); expect(q.alive).toBe(s.alive); expect(q.lost).toBe(s.lost); expect(q.gunsOk).toBe(s.gunsOk); s.masts.forEach((k, i) => expect(Math.abs(q.masts[i].top - k.top)).toBeLessThan(0.05)); expect(Math.abs(q.crew - s.crew)).toBeLessThan(6); expect(Math.abs(q.holes.length - s.holes.length)).toBeLessThan(8); expect(Math.abs(q.health - s.health)).toBeLessThan(0.08); } expect(m.ships.length).toBe(w.ships.length); };
+  return { w, r, m, mine, feed, run, same, cut: (b: boolean) => { cut = b; if (b) net.length = 0; }, rate: () => bytes / t };
+}
+describe('bataille à deux', () => {
+  it('donne la même bataille des deux côtés, avec retard et à-coups', () => { const g = pair(setup('bataille', ['qar', 'ranger', 'sloop', 'sloop'], ['swallow', 'rose', 'goelette'])); g.r.auto(0); g.r.auto(1); for (let k = 0; k < 6; k++) { g.run(40); g.same(); } expect(g.w.ships.some(s => s.holes.length > 5)).toBe(true); expect(g.rate(), 'octets par seconde').toBeLessThan(40000); });
+  it('reprend après une coupure', () => { const g = pair(setup('bataille', ['qar', 'ranger'], ['swallow', 'rose'])); g.r.auto(0); g.r.auto(1); g.run(60); g.cut(true); g.run(50); g.cut(false); g.feed.reset(); g.run(3); g.same(); });
+  it('montre les mêmes positions de départ, camps inversés', () => { const o = setup('trésor', ['qar', 'sloop'], ['rose']), a = new PWorld(flat, world(o), 1), b = new PWorld(flat, world(o), 1); muster(a, o, false); muster(b, o, true); expect(b.ships.map(s => [s.id, 1 - s.side, s.pos.x, s.pos.z])).toEqual(a.ships.map(s => [s.id, s.side, s.pos.x, s.pos.z])); });
+});
+describe('règles', () => {
+  const lone = (o: Setup) => { const w = new PWorld(flat, world(o), o.seed); return { w, r: new Rules(w, o) }; };
+  it('le joueur ne prend et ne commande que les siens', () => { const { w, r } = lone(setup('bataille', ['qar', 'sloop'], ['rose', 'sloop'])); const his = w.ships.find(s => s.side === 1 && s !== r.side[1].helm)!; expect(r.take(0, his)).toBe(false); expect(r.take(1, his)).toBe(true); expect(his.ai).toBeNull(); expect(w.ships.filter(s => s.side === 1 && s.ai).length).toBe(1); });
+  it('la perte de l’amiral désorganise la flotte un moment', () => { const { w, r } = lone(setup('bataille', ['qar', 'sloop', 'sloop'], ['rose'])); r.order(0, 'repli'); r.side[0].helm!.lose(w); for (let i = 0; i < 30; i++) r.step(1 / 60); expect(r.side[0].shock).toBeGreaterThan(SHOCK - 2); expect(r.order(0, 'repli')).toBe(false); for (let i = 0; i < 60 * (SHOCK + 1); i++) r.step(1 / 60); expect(r.order(0, 'repli')).toBe(true); });
+  it('trois coffres ramenés font gagner, et le porteur se voit', () => { const { w, r } = lone(setup('trésor', ['qar', 'sloop'], ['rose'])); const s = r.side[0].helm!, I = r.ile!; s.pos.set(I.ring - 20, 0, 0); s.u = 0; for (let i = 0; i < 60 * 40; i++) r.step(1 / 60); expect(I.cargo(s)).toBeGreaterThan(0); expect(r.side[1].seen.has(s.id)).toBe(true); for (let k = 0; k < 3 && r.winner < 0; k++) { s.pos.set(I.homes[0].x, 0, I.homes[0].z); r.step(1 / 60); s.pos.set(I.ring - 20, 0, 0); for (let i = 0; i < 60 * 40 && r.winner < 0; i++) r.step(1 / 60); } expect(r.winner).toBe(0); expect(r.why).toBe('trésor'); void w; });
+  it('coulé, le porteur laisse flotter ses coffres', () => { const { w, r } = lone(setup('trésor', ['qar', 'sloop'], ['rose'])); const s = r.side[0].helm!, I = r.ile!; s.pos.set(I.ring - 20, 0, 0); s.u = 0; for (let i = 0; i < 60 * 13; i++) r.step(1 / 60); s.lose(w); r.step(1 / 60); expect(I.chests.filter(c => c.at === 'mer').length).toBe(1); });
+  it('l’assaut réussit sans défenseur, et échoue au bout du temps', () => { const a = lone(setup('assaut', ['qar'], ['rose'])); a.r.side[0].helm!.pos.set(a.r.ile!.ring - 20, 0, 0); a.r.side[0].helm!.u = 0; for (let i = 0; i < 60 * 90 && a.r.winner < 0; i++) a.r.step(1 / 60); expect([a.r.winner, a.r.why]).toEqual([0, 'assaut']); const b = lone(setup('assaut', ['qar'], ['rose'])); for (let i = 0; i < 60 * 520 && b.r.winner < 0; i++) b.r.step(1 / 60); expect([b.r.winner, b.r.why]).toEqual([1, 'temps']); });
+});
+describe('flottes et code', () => {
+  it('refuse une flotte trop chère, inconnue ou vide', () => { const q = cost(SHIPS.find(s => s.id === 'qar')!); expect(fair({ ships: arrange(['qar']), flag: 0 }, q)).toBeTruthy(); expect(fair({ ships: arrange(['qar', 'qar']), flag: 0 }, q)).toBeNull(); expect(fair({ ships: [{ id: 'bidon', x: 0, f: 0 }] }, 999)).toBeNull(); expect(fair({ ships: [] }, 99)).toBeNull(); expect(price([{ id: 'qar' }])).toBe(q); });
+  it('chaque budget paie au moins deux navires différents', () => { for (const z of SIZES) expect(SHIPS.filter(s => cost(s) <= z.pts / 2).length).toBeGreaterThan(5); });
+  it('les deux camps partent à la même distance du centre', () => { const a = spot(0, { x: 90, f: 40 }), b = spot(1, { x: 90, f: 40 }); expect(Math.hypot(a.x, a.z)).toBeCloseTo(Math.hypot(b.x, b.z)); });
+  it('un code se tape sans se tromper', () => { const c = newCode(); expect(cleanCode(` ${c.slice(0, 3).toLowerCase()} ${c.slice(3)} `)).toBe(c); expect(cleanCode('abc')).toBe(''); });
+});

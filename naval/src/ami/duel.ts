@@ -39,7 +39,7 @@ export class Duel implements Match {
   /** Tout est chargé : boutons et décors. */
   ready() { const g = this.g, box = g.hud.el.querySelector('.ord'); if (box) for (const n of NEW) if (n.c !== 'ile' || this.ile) { const b = btn(n.name, () => { this.order(n.c); (box as HTMLElement).hidden = true; }); b.dataset.c = n.c; box.insertBefore(b, box.children[3]); this.ord.push(b); } addEventListener('keydown', this.key, true); this.decor = new Decor(this); this.look(); }
   private key = (e: KeyboardEvent) => { if (e.repeat || this.g.paused || this.done) return; const n = NEW.find(q => q.key === e.code); if (!n || (n.c === 'ile' && !this.ile)) return; e.preventDefault(); e.stopImmediatePropagation(); this.order(n.c); };
-  stop() { this.link.send({ k: 'fini' }); own[0] = own[1] = null; removeEventListener('keydown', this.key, true); for (const b of this.ord) b.remove(); this.ord = []; this.decor?.dispose(); this.decor = null; this.done = true; }
+  stop() { own[0] = own[1] = null; removeEventListener('keydown', this.key, true); for (const b of this.ord) b.remove(); this.ord = []; this.decor?.dispose(); this.decor = null; this.done = true; }
   // ------- À chaque image -------
   /** Même arrêtée, la partie continue de parler à l'autre appareil. */
   tick(real: number) {
