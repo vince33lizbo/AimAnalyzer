@@ -16,7 +16,7 @@ export class Armada {
   constructor(private g: Pirate, ship: string) {
     this.names.set(ship + 0, 1); const mine = CORSAIRS.filter(s => s.id !== ship), turn = <T,>(L: T[], n: number) => [...L.slice(n % L.length), ...L.slice(0, n % L.length)]; const big = ROYALS.filter(s => s.tier! > 3), rest = ROYALS.filter(s => s.tier! < 4);
     const big_ = !!g.c.giants, line = (this.line = big_ ? clamp(view.touch ? LINE_G : LINE_G_PC, 4, g.c.line ?? 60) : clamp(g.c.line ?? (view.touch ? LINE : LINE_PC), 4, 60)), nb = Math.min(line - 2, Math.max(8, Math.round(line / 3))), fill = (L: PSpec[], k: number) => Array.from({ length: k }, (_, i) => L[i % L.length]);
-    if (big_) { /* géants : deux rangs espacés, chacun son type à tour de rôle *// const own = GIANTS.filter(s => s.id !== ship); const F = [fill([GIANTS.find(s => s.id === ship) ?? own[0], ...turn(own, g.c.seed)], line), fill(turn(GIANTS_ROYAL, g.c.seed), Math.round(line * KING))]; for (const side of [1, 0] as const) for (let i = side ? 0 : 1, m = F[side].length; i < m; i++) { const row = Math.ceil(m / 2), r = Math.floor(i / row), q = i % row, k = q % 2 ? -(q + 1) / 2 : q / 2, x = k * 118 + (r % 2) * 59, z = r * 125 + (Math.abs(k) % 2) * 26; if (side) this.add(1, F[1][i], x, -245 - z, Math.PI); else this.add(0, F[0][i], x, 235 + z, 0); } this.size = this.count(); return; }
+    if (big_) { /* géants : deux rangs espacés, chacun son type à tour de rôle */ const own = GIANTS.filter(s => s.id !== ship); const F = [fill([GIANTS.find(s => s.id === ship) ?? own[0], ...turn(own, g.c.seed)], line), fill(turn(GIANTS_ROYAL, g.c.seed), Math.round(line * KING))]; for (const side of [1, 0] as const) for (let i = side ? 0 : 1, m = F[side].length; i < m; i++) { const row = Math.ceil(m / 2), r = Math.floor(i / row), q = i % row, k = q % 2 ? -(q + 1) / 2 : q / 2, x = k * 118 + (r % 2) * 59, z = r * 125 + (Math.abs(k) % 2) * 26; if (side) this.add(1, F[1][i], x, -245 - z, Math.PI); else this.add(0, F[0][i], x, 235 + z, 0); } this.size = this.count(); return; }
     const L = [SMALL[3], SMALL[0], SMALL[2], SMALL[1], SMALL[0], SMALL[2]], F = [[null, ...fill(turn(mine, g.c.seed), nb - 1)], [...big, ...fill(turn(rest, g.c.seed), nb - big.length)]] as (PSpec | null)[][], sm = fill(L, line - nb);
     // les grands au centre de la première ligne, les petits en rangs autour d'eux
     for (const side of [1, 0] as const) { const place = (sp: PSpec, x: number, z: number) => (side ? this.add(1, sp, x, -225 - z, Math.PI) : this.add(0, sp, x, 235 + z, 0)); for (let i = side ? 0 : 1; i < nb; i++) place(F[side][i]!, (i % 2 ? -(i + 1) / 2 : i / 2) * 92, (i % 2) * 36); const row = Math.max(6, Math.ceil(sm.length / 2)); for (let i = 0; i < sm.length; i++) { const q = i % row, r = Math.floor(i / row), k = q % 2 ? -(q + 1) / 2 : q / 2; place(sm[i], k * 56 + (r % 2) * 28, (r ? 85 + (r - 1) * 60 : -62) + (Math.abs(k) % 2) * 14); } }
@@ -24,7 +24,7 @@ export class Armada {
   }
   private count() { return this.g.w.ships.filter(s => s.side === 1).length; }
   private add(side: 0 | 1, sp: PSpec, x: number, z: number, h: number) { const g = this.g, land = g.w.land; for (let k = 0; k < 12 && !land.empty && land.depth(x, z) < 14; k++) { x *= 0.8; z *= 0.95; } const id = sp.id + side, c = (this.names.get(id) ?? 0) + 1; this.names.set(id, c); const s = g.w.add(sp.id, side, SMALL.includes(sp) ? `${sp.name} ${c}` : c > 1 ? `${sp.name} ${'I'.repeat(Math.min(c, 3))}` : sp.name, x, z, h); s.u = 5; this.crew(s); return s; }
-  private crew(s: PShip) { s.guard = 1; s.lag = s.side ? g0.lag[this.g.c.diff] : 1.7; s.ai = new AI(s.side ? g0.skill[this.g.c.diff] : 1.7, this.g.w.rng); }
+  private crew(s: PShip) { s.guard = 1; s.lag = s.side ? g0.lag[this.g.c.diff] : 2; s.ai = new AI(s.side ? g0.skill[this.g.c.diff] : 2, this.g.w.rng); }
   up(side: number) { return this.g.w.ships.filter(s => s.side === side && s.alive); }
   left(side: 0 | 1) { return this.up(side).length; }
   /** Alliés à commander, le plus utile d'abord : en état, bien armé, proche. */
@@ -42,4 +42,4 @@ export class Armada {
   }
 }
 /** Difficulté : lenteur à recharger et dispersion des navires du roi. */
-const g0 = { lag: [2.7, 1.95, 1.5], skill: [3.2, 2, 1.15] };
+const g0 = { lag: [3, 2.25, 1.7], skill: [3.4, 2.3, 1.3] };

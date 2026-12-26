@@ -6,7 +6,7 @@ import { type PShip, PWorld } from './sim';
 import { RAIL, hullX, pdeck } from './specs';
 import { W, woodMaterial } from './wood';
 /** Portée du lancer, attente entre deux lancers, longueur où le treuil s'arrête, vitesse du treuil, étirement qui casse la corde (mètres, secondes). */
-export const REACH = 80, RELOAD = 9, SNUG = 5, WINCH = 3.2, STRETCH = 24; /** secondes à la hache pour chaque corde : équipage accroché, corde reçue par le joueur, corde lancée par lui */ export const AXE = 45, SAW = 6, FREE = 2;
+export const REACH = 80, RELOAD = 9, SNUG = 5, WINCH = 3.2, STRETCH = 36; /** secondes à la hache pour chaque corde : équipage accroché, corde reçue par le joueur, corde lancée par lui */ export const AXE = 45, SAW = 6, FREE = 2;
 export interface Rope { from: PShip; to: PShip; /** attaches : repère de chaque navire */ a: THREE.Vector3; b: THREE.Vector3; len: number; state: 'vol' | 'prise'; p: THREE.Vector3; v: THREE.Vector3; t: number; hit: boolean; /** solidité restante, 0 à 1 ; l'équipage accroché la scie */ hp: number; pull: number; /** le joueur la fait couper : secondes que cela prend */ saw?: number; dead: boolean }
 const A = new THREE.Vector3(), B = new THREE.Vector3();
 /** Distance entre les deux bordés en regard, à peu près. */
@@ -29,8 +29,8 @@ export function stepRopes(w: PWorld, dt: number) {
     const p = s.world(r.a.x, r.a.y, -r.a.z, A), q = o.world(r.b.x, r.b.y, -r.b.z, B), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 0.1; r.p.copy(q); r.len = Math.max(w.snug, Math.min(r.len, d + 1) - WINCH * dt); const ex = d - r.len; r.pull = clamp(ex / STRETCH, 0, 1); if (s.lost || o.lost) r.hp -= dt / 4; if (ex > STRETCH) { end(w, r, 'casse'); continue; }
     // l'équipage accroché attaque la corde à la hache, sauf si le lancer vient d'un ami
     if (o.ai && o.alive && o.side !== s.side && !busy.has(o)) { busy.add(o); r.hp -= (dt * (0.4 + (0.6 * o.crew) / o.spec.crew)) / AXE; } if (r.saw) r.hp -= dt / r.saw; r.hp -= dt * r.pull ** 3 * 0.12; if (r.hp <= 0) { end(w, r, o.alive && (r.saw || r.pull < 0.6) ? 'coupe' : 'casse'); continue; }
-    const nx = dx / d, nz = dz / d, m = s.vol + o.vol; /* tenu à distance : des espars repoussent le navire qui se colle */ if (w.snug > 10 && d < w.snug - 4) { const p = Math.min(w.snug - 4 - d, 10) * 0.12 * dt; s.pos.x -= (nx * p * o.vol) / m; s.pos.z -= (nz * p * o.vol) / m; o.pos.x += (nx * p * s.vol) / m; o.pos.z += (nz * p * s.vol) / m; } if (ex <= 0) continue; const ks = o.vol / m, ko = s.vol / m, k = Math.min(ex, 6) * 0.42 * dt; // chacun est tiré selon le poids de l'autre
-    s.pos.x += nx * k * ks; s.pos.z += nz * k * ks; o.pos.x -= nx * k * ko; o.pos.z -= nz * k * ko; const c = dt * 0.35 * r.pull ** 0.5, us = s.fx * o.fx + s.fz * o.fz; const du = o.u * us - s.u, dv = s.u * us - o.u; s.u += du * c * ks; o.u += dv * c * ko;
+    const nx = dx / d, nz = dz / d, m = s.vol + o.vol; /* tenu à distance : des espars repoussent le navire qui se colle */ if (w.snug > 10 && d < w.snug - 4) { const p = Math.min(w.snug - 4 - d, 10) * 0.12 * dt; s.pos.x -= (nx * p * o.vol) / m; s.pos.z -= (nz * p * o.vol) / m; o.pos.x += (nx * p * s.vol) / m; o.pos.z += (nz * p * s.vol) / m; } if (ex <= 0) continue; const ks = o.vol / m, ko = s.vol / m, k = Math.min(ex, 14) * 0.45 * dt; // chacun est tiré selon le poids de l'autre
+    s.pos.x += nx * k * ks; s.pos.z += nz * k * ks; o.pos.x -= nx * k * ko; o.pos.z -= nz * k * ko; const c = dt * 0.6 * r.pull ** 0.5, us = s.fx * o.fx + s.fz * o.fz; const du = o.u * us - s.u, dv = s.u * us - o.u; s.u += du * c * ks; o.u += dv * c * ko;
     const turn = (z: PShip, a: THREE.Vector3, x: number, y: number, h: number) => { z.yaw += clamp(((z.fx * y - z.fz * x) * -a.z * ex * h) / z.spec.L, -1, 1) * 0.05 * dt; z.wr += clamp((-z.fz * x + z.fx * y) * ex * 0.004, -0.03, 0.03) * h * dt; }; turn(s, r.a, nx, nz, ks); turn(o, r.b, -nx, -nz, ko);
   }
   w.ropes = w.ropes.filter(r => !r.dead);
