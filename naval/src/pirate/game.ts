@@ -13,6 +13,7 @@ import { REACH, SNUG, gap, sawRopes } from './rope';
 import { Quest, type QuestId, draw, shores } from './quest';
 import { Armada } from './war';
 import { Muster, bounty, keepSaga, saga } from './saga';
+import { reign } from './travaux';
 import { place } from './bout';
 import { PView } from './view';
 import { PHud } from './hud';
@@ -93,7 +94,7 @@ export class Pirate {
   /** Lance les harpons, ou coupe les cordes si le bateau est déjà accroché. */
   hook() { const p = this.p, w = this.w; if (this.paused || !p.alive) return; if (w.linked(p).length) { sawRopes(w, p); this.foot?.loose(); this.hud.say('On coupe les cordes', 0); return; } const T = this.prey; if (p.hookCd > 0) this.hud.say('On remonte les harpons', 0); else if (!T) this.hud.say('Trop loin pour le harpon : moins de 80 m', 0); else w.hook(p, T); }
   rules(dt: number) {
-    const w = this.w; for (const s of w.ships) if (s.side === 1 && !s.alive && !this.taken.has(s.id)) this.taken.add(s.id); if (this.result) { if (this.muster && !this.muster.tale) { /* d'où que vienne la fin : survivants, recrues et coffres sont rangés une seule fois */ this.muster.settle(w.tally, this.result.win, this.p, bounty(this.quest?.reward ?? 0)); keepSaga(); } this.endT += dt; if (this.endT > (this.result.win ? 5 : 6.5) && !this.hud.ended) this.hud.end(); return; } if (this.war) { const Q = this.quest, r = Q ? Q.step(dt) : this.war.step(dt); if (Q) { for (const q of Q.cues) this.hud.say(q.msg, q.lvl); Q.cues.length = 0; } if (r) { this.hud.choose(null); this.result = { win: r > 0, t: w.time, taken: this.taken.size }; } return; } if (!this.p.alive) { this.result = { win: false, t: w.time, taken: this.taken.size }; return; } if (w.ships.some(s => s.side === 1 && s.alive)) return;
+    const w = this.w; for (const s of w.ships) if (s.side === 1 && !s.alive && !this.taken.has(s.id)) this.taken.add(s.id); if (this.result) { if (this.muster && !this.muster.tale) { /* d'où que vienne la fin : survivants, recrues et coffres sont rangés une seule fois */ this.muster.settle(w.tally, this.result.win, this.p, bounty(this.quest?.reward ?? 0)); reign(saga().camps[1]); keepSaga(); } this.endT += dt; if (this.endT > (this.result.win ? 5 : 6.5) && !this.hud.ended) this.hud.end(); return; } if (this.war) { const Q = this.quest, r = Q ? Q.step(dt) : this.war.step(dt); if (Q) { for (const q of Q.cues) this.hud.say(q.msg, q.lvl); Q.cues.length = 0; } if (r) { this.hud.choose(null); this.result = { win: r > 0, t: w.time, taken: this.taken.size }; } return; } if (!this.p.alive) { this.result = { win: false, t: w.time, taken: this.taken.size }; return; } if (w.ships.some(s => s.side === 1 && s.alive)) return;
     if (this.c.fight !== 'vagues') { this.result = { win: true, t: w.time, taken: this.taken.size }; return; } if (!this.nextWave) { this.nextWave = 9; this.hud.say('Vague repoussée, réparations !', 1); } if ((this.nextWave -= dt) <= 0) { this.nextWave = 0; this.refit(); this.spawn(); this.hud.say(`Vague ${this.wave} !`, 1); }
   }
   /** Entre deux vagues : trous bouchés, eau pompée, mâture de fortune, une partie de l'équipage soigné. Un trou bouché laisse sa trace. */

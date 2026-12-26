@@ -11,10 +11,11 @@ import { btn, h } from '../ui/dom';
 import { app, pt, view } from '../ui/view';
 import { stripes } from './equipage';
 import { type Haven, PIER, PLACES, type PlaceId, YARD, haven } from './havre';
-import { PRICE, RANKS, ROLES, rank, saga, sell } from './saga';
+import { COFFER, PRICE, RANKS, ROLES, rank, saga, sell } from './saga';
 import { PWorld } from './sim';
 import { stash } from './tresor';
 import { paint } from './style';
+import { type Work, WORKS, has, raise } from './travaux';
 import { Troupe, loadMen, look } from './troupe';
 import { PView } from './view';
 import { spot, village } from './village';
@@ -51,8 +52,9 @@ export class Escale {
   private build() { this.town?.dispose(); this.town = village(this.hv, U.uLamp.value > 0.03); this.g.view.root.add(this.town.root); }
   private place(o: THREE.Vector3, sx: number, f: number, y: number) { return o.set(this.hv.at.x + sx, YARD.h + y, this.hv.at.z + f); }
   private people() {
+    const lo = has(this.hv.camp, 'marche') ? -20 : -40; /* les étals restent libres */
     const r = new Rng(9 + this.side), n = view.touch ? 14 : 30, R = (a: number, b: number) => r.range(a, b); this.folk = []; this.troupe?.dispose(); this.troupe = new Troupe(this.g.view.root, 60, view.touch ? 14 : 34, !view.touch);
-    for (let i = 0; i < n; i++) { const dock = i % 4 === 1, a: [number, number] = dock ? [R(-1.6, 1.6), R(PIER.f0 + 4, PIER.f1 - 40)] : [R(-24, 24), R(20, 44)], b: [number, number] = dock ? [R(-1.6, 1.6), R(PIER.f0 + 4, PIER.f1 - 6)] : [a[0] + R(-16, 16), R(20, 46)]; this.folk.push({ a, b, y: dock ? PIER.y + 0.09 : YARD.h, v: R(0.9, 1.4), t0: R(0, 60), n: i, chief: i === 0, still: i % 5 === 0 }); }
+    for (let i = 0; i < n; i++) { const dock = i % 4 === 1, a: [number, number] = dock ? [R(-1.6, 1.6), R(PIER.f0 + 4, PIER.f1 - 40)] : [Math.max(lo, R(-24, 24)), R(20, 44)], b: [number, number] = dock ? [R(-1.6, 1.6), R(PIER.f0 + 4, PIER.f1 - 6)] : [Math.max(lo, a[0] + R(-16, 16)), R(20, 46)]; this.folk.push({ a, b, y: dock ? PIER.y + 0.09 : YARD.h, v: R(0.9, 1.4), t0: R(0, 60), n: i, chief: i === 0, still: i % 5 === 0 }); }
   }
   // Le moteur d'image change de qualité pendant la visite.
   private own = new Set<THREE.Object3D>(); private held: THREE.Object3D[] = [];
@@ -60,14 +62,18 @@ export class Escale {
   async enter() { const v = this.g.view; paint(true); this.own = new Set(v.root.children); this.view!.move(v); v.root.add(...this.held); this.troupe!.move(v.root); this.held = []; this.camera(0); await this.g.engine.prepare(); this.last = performance.now(); }
   close() { this.active = false; this.el.hidden = true; this.g.guest = null; paint(false); this.town?.dispose(); this.town = null; this.troupe?.dispose(); this.troupe = null; this.view?.dispose(); this.view = null; this.ptr.clear(); }
   // ------- Écran -------
-  private ui() {
-    const hv = this.hv, c = hv.camp, click = (f: () => void) => () => { this.g.audio.ui('clic'); f(); }; this.el.classList.toggle('roi', !!this.side);
+  private ui() { this.head(); this.label(); this.visit(null, false); }
+  private head() {
+    const click = (f: () => void) => () => { this.g.audio.ui('clic'); f(); }; this.el.classList.toggle('roi', !!this.side);
     this.top.replaceChildren(btn('Retour', click(() => this.act.back())), h('div.deux', { role: 'group', 'aria-label': 'Île à visiter' }, ...(['Notre île', 'Île du roi'] as const).map((l, i) => btn(l, click(() => { if (i !== this.side) this.act.go(i as 0 | 1); }), { className: i === this.side ? 'on' : '', 'aria-pressed': String(i === this.side) }))), btn('Partir en guerre', click(() => this.act.war()), { className: 'go' }));
-    this.bar.replaceChildren(...Object.values(PLACES).map(p => btn(p.name, click(() => this.visit(this.at === p.id ? null : p.id)), { 'data-l': p.id }))); this.tags = []; this.lay.replaceChildren();
+    this.bar.replaceChildren(...Object.values(PLACES).map(p => btn(p.name, click(() => this.visit(this.at === p.id ? null : p.id)), { 'data-l': p.id })));
+  }
+  /** Noms des lieux, refaits quand l'île change. */
+  private label() {
+    const hv = this.hv, c = hv.camp; this.tags = []; this.lay.replaceChildren();
     const tag = (t: string, sub: string, p: THREE.Vector3, place: PlaceId | null) => { const e = h('div', { hidden: true }, h('b', {}, t), sub && h('span', {}, sub)); this.lay.append(e); this.tags.push({ e, p, place }); }, P = (a: number, f: number, y: number) => this.place(new THREE.Vector3(), a, f, y);
     tag('Salle des coffres', `${nf(c.chests)} coffre${s(c.chests)}`, P(-34, -8, 12), null); tag('Faits d’armes', '', P(0, 6, 25), null); tag('Port', '', P(0, 150, 9), null); tag('Cimetière', '', P(52, 24, 5), null); hv.houses.slice(0, 9).forEach(o => { if (o.owner) tag(o.owner.fig.n, o.owner.ship, P(o.s, o.f, 9.5), 'maisons'); });
-    hv.trophies.forEach((o, i) => { const [a, f] = spot(i, Math.max(3, hv.trophies.length)); tag(o.name, o.n > 1 ? `vaincu ${o.n} fois` : 'vaincu', P(a, f, 6.4), 'faits'); }); hv.ships.forEach(o => tag(o.name, o.unit ? RANKS[rank(o.unit)] : '', new THREE.Vector3(hv.at.x + o.s, o.spec.masts.reduce((a, m) => Math.max(a, m.h), 0) + o.spec.D + 3, hv.at.z + o.f), 'port')); this.visit(null, false);
-  }
+    hv.trophies.forEach((o, i) => { const [a, f] = spot(i, Math.max(3, hv.trophies.length)); tag(o.name, o.n > 1 ? `vaincu ${o.n} fois` : 'vaincu', P(a, f, 6.4), 'faits'); }); hv.ships.forEach(o => tag(o.name, o.unit ? RANKS[rank(o.unit)] : '', new THREE.Vector3(hv.at.x + o.s, o.spec.masts.reduce((a, m) => Math.max(a, m.h), 0) + o.spec.D + 3, hv.at.z + o.f), 'port')); for (const w of WORKS) if (has(c, w.id)) tag(w.name, '', P(w.s, w.f, w.y + 9), 'travaux'); }
   /** Va voir un lieu, ou reprend de la hauteur. */
   visit(id: PlaceId | null, move = true) {
     this.at = id; for (const b of this.bar.children as unknown as HTMLElement[]) { const on = b.dataset.l === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } this.card.hidden = !id;
@@ -80,13 +86,21 @@ export class Escale {
     if (id === 'maisons') { const L = hv.houses.filter(o => o.owner); return [head('Maisons'), none(L.length ? 'Une maison pour chacun des plus aguerris. Le village grandit avec eux.' : 'Le village attend ses héros : les marins qui survivent à une bataille y bâtissent leur maison.'), h('ul', {}, ...L.map(o => li(o.owner!.fig.n, `${ROLES[o.owner!.fig.r]}, ${o.owner!.ship}, ${fights(o.owner!.fig.b)}`)))]; }
     if (id === 'coffres') return [head('Salle des coffres'), h('p.gros', {}, h('b', {}, nf(c.chests)), ` coffre${s(c.chests)}`), none(`Une victoire rapporte 2 coffres, et chaque grand navire ennemi mis hors de combat 1 de plus. ${us ? 'Le roi' : 'Notre île'} en garde ${nf(S.camps[us ? 1 : 0].chests)}.`), ...(us ? this.trade() : [])];
     if (id === 'tombes') return [head('Cimetière'), none(c.dead ? `${nf(c.dead)} marin${s(c.dead)} tombé${s(c.dead)} depuis la première bataille.` : 'Personne n’est encore tombé.'), h('ul', {}, ...hv.graves.map(q => li(q.n, `${q.s}, ${fights(q.b)}. Bataille fatale : la ${q.at}`)))];
+    if (id === 'travaux') return [head('Travaux'), h('p.gros', {}, h('b', {}, nf(c.gold)), ` pièce${s(c.gold)} d’or`), none(us ? `Chaque coffre rapporté contient ${COFFER} pièces. Elles servent à agrandir l’île et le port.` : 'Le roi dépense son or tout seul, du moins cher au plus cher.'), h('ul.ouvrages', {}, ...WORKS.map(w => this.site(w, us)))];
     const all = K0.reduce((a, u) => a + u.sunk, 0), W0 = us ? S.wins : S.n - S.wins, log = [...S.log].reverse().slice(0, 12); return [head('Faits d’armes'), h('p.gros', {}, h('b', {}, nf(W0)), ` victoire${s(W0)} sur ${fights(S.n)}`), none(`${nf(c.sunk)} navire${s(c.sunk)} ennemi${s(c.sunk)} hors de combat${all && us ? `, dont ${nf(Object.values(S.mine).reduce((a, n) => a + n, 0))} grand${s(all)} par vous` : ''}.`), hv.trophies.length ? h('ul', {}, ...hv.trophies.map(o => li(o.name, `${o.spec?.desc.match(/^[^.]*/)![0] ?? 'Grand navire'}${o.n > 1 ? `, vaincu ${o.n} fois` : ''}`))) : none('Les figures de proue des grands navires vaincus orneront cette place.'), ...(log.length ? [h('h3', {}, 'Dernières batailles'), h('ul', {}, ...log.map(d => li(`Bataille ${d.n} : ${(d.win > 0) === us ? 'victoire' : 'défaite'}`, `${us ? `sur ${d.ship}, ${d.mine ? `${d.mine} navire${s(d.mine)} vaincu${s(d.mine)} par vous, ` : ''}` : ''}${d.lost[this.side]} perdu${s(d.lost[this.side])} contre ${d.lost[1 - this.side]}`)))] : [])];
   }
   /** Trophées du Kraken et or : ce qui se vend. */
   private trade(): Node[] {
-    const n = this.hv.kraken, g = saga().gold, b = (k: number, t: string) => btn(t, () => this.sale(k), { className: 'go' }); if (!n && !g) return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, `Aucun pour l’instant. Un tentacule rapporté d’une chasse au Kraken se vend ${nf(PRICE)} pièces d’or.`)];
+    const n = this.hv.kraken, g = saga().camps[0].gold, b = (k: number, t: string) => btn(t, () => this.sale(k), { className: 'go' }); if (!n && !g) return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, `Aucun pour l’instant. Un tentacule rapporté d’une chasse au Kraken se vend ${nf(PRICE)} pièces d’or.`)];
     return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, n ? `${nf(n)} tentacule${s(n)}, ${nf(PRICE)} pièces d’or ${n > 1 ? 'chacun' : 'à la vente'}.` : 'Tous vendus.'), n ? h('div.vente', {}, b(1, 'Vendre un tentacule'), n > 1 && b(n, 'Tout vendre')) : h('div'), h('p.gros', {}, h('b', {}, nf(g)), ` pièce${s(g)} d’or`)];
   }
+  /** Un ouvrage dans la liste : on le bâtit, ou on va le voir. */
+  private site(w: Work, us: boolean) {
+    const c = this.hv.camp, done = has(c, w.id), lack = w.cost - c.gold, b = done ? btn('Voir', () => this.aim(w)) : us ? btn(lack > 0 ? `Il manque ${nf(lack)}` : 'Bâtir', () => this.found(w), { className: lack > 0 ? '' : 'go', disabled: lack > 0 }) : null;
+    return h('li', {}, h('div', {}, h('b', {}, w.name), h('span', {}, done ? w.desc : `${w.desc}. ${nf(w.cost)} pièces`)), b);
+  }
+  private aim(w: Work) { this.g.audio.ui('clic'); this.place(this.tfoc, w.s, w.f, w.y); this.tyaw = this.yaw + wrapPi(w.yaw - this.yaw); this.tup = w.up; this.tdist = w.dist; this.drift = false; }
+  private found(w: Work) { if (!raise(w.id)) return; this.g.audio.ui('ok'); this.build(); this.label(); this.people(); this.aim(w); const y = this.card.scrollTop; this.card.replaceChildren(...this.tell('travaux')); this.card.scrollTop = y; }
   private sale(n: number) { const ok = sell(n); this.g.audio.ui(ok ? 'ok' : 'clic'); this.hv.kraken = stash().tentacule; if (ok) this.build(); const y = this.card.scrollTop; this.card.replaceChildren(...this.tell('coffres')); this.card.scrollTop = y; }
   // ------- Boucle -------
   frame(now: number) {
