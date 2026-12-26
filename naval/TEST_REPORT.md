@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 290 tests automatiques sur 290 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 303 tests automatiques sur 303 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -28,6 +28,7 @@
 - Mode moderne arcade (5a92534, 2026-12-26), formats iPhone et ordinateur, carte Borée : départ, chasseur, contre-missile affiché en vol, bombardier appelé et bombe larguée. Aucune erreur. Non vérifié : vrai iPhone, sons.
 - Le Léviathan (441a686, 2026-12-26), formats iPhone et ordinateur : choisi dans le menu, 100 canons portent et tirent par bord, flottes de 24 et 32 navires. Aucune erreur. Non vérifié : vrai iPhone.
 - Bilan de bataille pirate (a2e7be5, 2026-12-26), formats iPhone et ordinateur : cinq onglets ouverts en fin de bataille (fin provoquée), rien ne déborde. Aucune erreur. Non vérifié : vrai iPhone, bataille menée jusqu'au bout à la main.
+- Trombes marines (tempête), équilibre des objectifs et capitaines intelligents réunis : six objectifs joués jusqu'au bilan sans joueur, formats iPhone et ordinateur, sans erreur. Fluidité réelle sur iPhone non mesurée.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
