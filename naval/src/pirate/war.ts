@@ -10,6 +10,7 @@ export const LINE = 24, LINE_PC = 24;
 export type Order = 'attaque' | 'suivre' | 'cible';
 export const ORDERS: Record<Order, { name: string; say: string }> = { attaque: { name: 'À l’attaque', say: 'Chaque navire choisit son adversaire' }, suivre: { name: 'Suivez-moi', say: 'La flotte se range derrière vous' }, cible: { name: 'Tous sur ma cible', say: 'Toute la flotte vise le navire que vous regardez' } };
 export class Armada {
+  /** noms des deux camps, à l'écran */ tags: [string, string] = ['Pirates', 'Roi'];
   /** navires en ligne par camp, et flotte entière de chaque camp */ line: number; total: number; reserve: [PSpec[], PSpec[]]; order: Order = 'attaque'; /** choix d'un nouveau navire en cours : secondes avant la relève d'office */ pick = 0; private focus: PShip | null = null; private wait = [0, 0]; private down = new Map<PShip, number>(); private away = 0; private names = new Map<string, number>();
   constructor(private g: Pirate, ship: string) {
     const mine = CORSAIRS.filter(s => s.id !== ship), turn = <T,>(L: T[], n: number) => [...L.slice(n % L.length), ...L.slice(0, n % L.length)]; const big = ROYALS.filter(s => s.tier! > 3), rest = ROYALS.filter(s => s.tier! < 4);
