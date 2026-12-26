@@ -29,7 +29,7 @@ describe('Allègements sans effet sur le jeu', () => {
   });
   it('la mesure conseille la meilleure qualité fluide', () => {
     const r = (q: Row['q'], fps: number, low: number, gpu: number): Row => ({ q, fps, low, gpu, cpu: 5, w: 1, h: 1, calls: 1, tris: 1 });
-    expect(choose([r('bas', 60, 58, 4), r('moyen', 60, 55, 8), r('haut', 60, 50, 13), r('ultra', 41, 30, 24)])).toEqual({ best: 'haut', smooth: true }); expect(choose([r('bas', 60, 50, 9), r('moyen', 58, 45, 16.5)]).best, 'sans marge, on reste en dessous').toBe('bas'); expect(choose([r('bas', 45, 30, 20), r('moyen', 28, 20, 33)])).toEqual({ best: 'bas', smooth: false }); expect(choose([r('bas', 12, 8, 80)])).toEqual({ best: 'bas', smooth: false });
+    expect(choose([r('bas', 60, 58, 4), r('moyen', 60, 55, 8), r('haut', 60, 50, 13), r('ultra', 41, 30, 24)])).toEqual({ best: 'haut', smooth: true }); expect(choose([r('bas', 60, 54, 10.8), r('moyen', 54, 46, 21.3), r('haut', 24, 18, 52.7)]).best, 'iPhone de Vincent').toBe('moyen'); expect(choose([r('bas', 60, 50, 9), r('moyen', 56, 34, 16.5)]).best, 'moments lents trop lents').toBe('bas'); expect(choose([r('bas', 45, 30, 20), r('moyen', 28, 20, 33)])).toEqual({ best: 'bas', smooth: false }); expect(choose([r('bas', 12, 8, 80)])).toEqual({ best: 'bas', smooth: false });
     const s = summary([...Array(95).fill(10), ...Array(5).fill(50), 5000]); expect(s.low).toBeCloseTo(20); expect(s.fps).toBeCloseTo(1000 / 12); expect(summary([]).fps).toBe(0);
   });
 });
