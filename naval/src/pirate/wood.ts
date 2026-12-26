@@ -5,14 +5,14 @@ import { GLSL_TEX } from '../render/tex';
 import { colr, type M } from '../render/geo';
 /** Genres : 1 bordé horizontal, 2 pont, 3 uni, 4 lumière, 5 hauban, 6 espar vertical, 7 métal, 8 étai (disparaît dès que le mât casse), 9 vitre */
 export const W = {
-  tar: colr(0.035, 0.026, 0.02, 0.75, 1), oak: colr(0.2, 0.115, 0.058, 0.78, 1), dark: colr(0.085, 0.048, 0.028, 0.8, 1), red: colr(0.3, 0.032, 0.022, 0.7, 1), ochre: colr(0.52, 0.3, 0.07, 0.7, 1), cream: colr(0.6, 0.53, 0.4, 0.7, 1), navy: colr(0.03, 0.055, 0.13, 0.7, 1), /* camps */ pitch: colr(0.04, 0.024, 0.02, 0.8, 1), blood: colr(0.4, 0.022, 0.018, 0.7, 1), white: colr(0.62, 0.6, 0.54, 0.7, 1), royal: colr(0.03, 0.12, 0.46, 0.65, 1), copper: colr(0.15, 0.21, 0.17, 0.55, 1), inner: colr(0.17, 0.1, 0.055, 0.85, 1),
-  deck: colr(0.36, 0.25, 0.145, 0.82, 2), hold: colr(0.09, 0.06, 0.038, 0.9, 2), gold: colr(0.75, 0.47, 0.11, 0.38, 3), black: colr(0.012, 0.011, 0.01, 0.8, 3), lamp: colr(1, 0.62, 0.22, 0.5, 4), lampR: colr(1, 0.34, 0.1, 0.5, 4), lampB: colr(0.62, 0.86, 1, 0.5, 4), rope: colr(0.075, 0.058, 0.04, 0.95, 5), stay: colr(0.075, 0.058, 0.04, 0.95, 8), spar: colr(0.32, 0.19, 0.09, 0.7, 6), sparD: colr(0.07, 0.045, 0.03, 0.75, 6), sparK: colr(0.1, 0.045, 0.03, 0.75, 6), sparW: colr(0.52, 0.42, 0.27, 0.7, 6), iron: colr(0.028, 0.03, 0.033, 0.45, 7), glass: colr(0.03, 0.035, 0.04, 0.12, 9),
+  tar: colr(0.035, 0.026, 0.02, 0.75, 1), oak: colr(0.2, 0.115, 0.058, 0.78, 1), dark: colr(0.085, 0.048, 0.028, 0.8, 1), red: colr(0.3, 0.032, 0.022, 0.7, 1), ochre: colr(0.52, 0.3, 0.07, 0.7, 1), cream: colr(0.6, 0.53, 0.4, 0.7, 1), navy: colr(0.03, 0.055, 0.13, 0.7, 1), /* camps */ pitch: colr(0.04, 0.024, 0.02, 0.8, 1), blood: colr(0.4, 0.022, 0.018, 0.7, 1), white: colr(0.62, 0.6, 0.54, 0.7, 1), royal: colr(0.03, 0.12, 0.46, 0.65, 1), moss: colr(0.028, 0.105, 0.05, 0.72, 1), bone: colr(0.58, 0.53, 0.4, 0.7, 1), copper: colr(0.15, 0.21, 0.17, 0.55, 1), inner: colr(0.17, 0.1, 0.055, 0.85, 1),
+  deck: colr(0.36, 0.25, 0.145, 0.82, 2), hold: colr(0.09, 0.06, 0.038, 0.9, 2), gold: colr(0.75, 0.47, 0.11, 0.38, 3), black: colr(0.012, 0.011, 0.01, 0.8, 3), lamp: colr(1, 0.62, 0.22, 0.5, 4), lampR: colr(1, 0.34, 0.1, 0.5, 4), lampB: colr(0.62, 0.86, 1, 0.5, 4), lampG: colr(0.55, 1, 0.4, 0.5, 4), rope: colr(0.075, 0.058, 0.04, 0.95, 5), stay: colr(0.075, 0.058, 0.04, 0.95, 8), spar: colr(0.32, 0.19, 0.09, 0.7, 6), sparD: colr(0.07, 0.045, 0.03, 0.75, 6), sparK: colr(0.1, 0.045, 0.03, 0.75, 6), sparW: colr(0.52, 0.42, 0.27, 0.7, 6), iron: colr(0.028, 0.03, 0.033, 0.45, 7), glass: colr(0.03, 0.035, 0.04, 0.12, 9),
 } satisfies Record<string, M>;
 export const MAXH = 32;
 export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; /** 1 = visible, 0 = effacé (mâture du joueur par grosse mer) */ uSee: { value: number }; uInv: { value: THREE.Matrix4 } }
 /** uLo, uHi : tranche visible d'un mât (hauteur au-dessus du pont). uCord : 1 = plus de haubans ni d'étais, 0,5 = plus d'étais. */
 export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uSee: { value: 1 }, uInv: { value: new THREE.Matrix4() }, ...o });
-const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex', 'uStyle'] as const;
+export const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex', 'uStyle'] as const;
 /** Peinture du bois : coups de brosse dans le sens des planches, bois miel, creux prune. Attend `uv`, `n1`, `base`, `gK`. */
 export const PAINT_WOOD = ` if(uStyle>.5&&gK!=4.&&gK!=9.){
   float br=vn2(uv*vec2(16.,3.4)+vn2(uv*4.)*2.),l=dot(base,vec3(.3,.6,.1));base=max(mix(vec3(l),base,1.28),0.)*1.42;base*=mix(vec3(.74,.66,.86),vec3(1.2,1.1,.9),smoothstep(.25,.75,br*.6+n1*.55));}`;
@@ -23,11 +23,11 @@ export const PAINT_CLOTH = ` if(uStyle>.5){
 /** Bas de voile en lambeaux chez les pirates (toile sombre) : leur silhouette se distingue même à contre-jour. Attend `vS`, `uTint`. */
 export const TATTER = `if(uStyle>.5&&uTint.r+uTint.g+uTint.b<.9){float X=vS.x*5.+uTint.r*9.;if(vS.y>1.-(.05+.15*h11(floor(X)+3.))*(1.-abs(fract(X)*2.-1.))-.03*vn2(vec2(X*5.,1.)))discard;}`;
 const sea = { get value() { return U.uDisp.value[0]; } };
-const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float path=gUnd/max(V.y,.22)+gUnd*.5;vec3 T=exp(-vec3(.42,.12,.095)*path);gl_FragColor.rgb=mix(waterGlow(0.),gl_FragColor.rgb*.8,T);}
+export const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float path=gUnd/max(V.y,.22)+gUnd*.5;vec3 T=exp(-vec3(.42,.12,.095)*path);gl_FragColor.rgb=mix(waterGlow(0.),gl_FragColor.rgb*.8,T);}
  gl_FragColor.rgb=uUnder>.5?fogAt(gl_FragColor.rgb,vWp,cameraPosition):gl_FragColor.rgb*vVe.a+vVe.rgb;`;
 /** Brume calculée aux sommets : à la distance où ces maquettes se voient, elle varie trop peu pour la refaire à chaque pixel. */
-const HAZE = `out vec4 vVe;${GLSL_PANO}${GLSL_FOG}`, SETHAZE = 'vVe=uUnder>.5?vec4(0.,0.,0.,1.):veil(vWp,cameraPosition);';
-const finish = (s: { fragmentShader: string }) => { s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', ''); };
+export const HAZE = `out vec4 vVe;${GLSL_PANO}${GLSL_FOG}`, SETHAZE = 'vVe=uUnder>.5?vec4(0.,0.,0.,1.):veil(vWp,cameraPosition);';
+export const finish = (s: { fragmentShader: string }) => { s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', ''); };
 export function woodMaterial(u: WoodU = woodU(), inst = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {

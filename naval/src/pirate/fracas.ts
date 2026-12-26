@@ -7,6 +7,7 @@ import { K, type FX } from '../render/fx';
 import type { Pirate } from './game';
 import type { PEvent, PShip } from './sim';
 import { FORT, type Fort } from './fort';
+import type { KEvent, Kraken } from './kraken';
 import { pdeck } from './specs';
 import { look, type Troupe } from './troupe';
 /** Pierre de taille, joints, dalles, mousse, herbe et roche pour la forteresse, à la place du grain de bois. Calculé dans l'image : sur ordinateur seulement. */
@@ -39,7 +40,8 @@ export class Fracas {
   constructor(private p: Pirate, private wetLens: (k: number) => void) {}
   private get fx(): FX { return this.p.view.v.fx; }
   events(L: PEvent[], n: number) {
-    if (!n) return; for (const e of L) {
+    if (!n) return; const k = this.p.w.kraken; if (k) for (const e of k.fx) this.beast(e, n);
+    for (const e of L) {
       if (e.t === 'canon') this.powder(e.p, e.d, e.cal, e.ship, n);
       else if (e.t === 'explosion') this.blast(e.p, e.ship, n);
       else if (e.t === 'bombe') this.wave(e.p, 0.35);
@@ -87,7 +89,7 @@ export class Fracas {
     for (const s of this.slicks) { s.t += step; const k = Math.min(1, s.t * 2) * sat((s.life - s.t) / (s.life * 0.5)); if (!room || Math.hypot(s.x - cam.x, s.z - cam.z) > 900) continue; for (let i = 0; i < s.n * k; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * s.r * (0.6 + 0.4 * k), x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; this.flame(x, sea(x, z) + 0.4, z, 0.8 + 1.3 * k); if (rnd() < 0.09) this.soot(x, 4, z, 1.6); } } this.slicks = this.slicks.filter(s => s.t < s.life);
     for (const s of w.ships) { const D = s.pos.distanceTo(cam); if (s.fuse && !s.fuse.done && !s.lost && D < 700 && room) { /* brûlot : une torche qui avance */ for (let i = 0; i < 2 + n; i++) { const f = (rnd() - 0.5) * s.spec.L * 0.8, q = s.world((rnd() - 0.5) * s.spec.B * 0.7, pdeck(s.spec, f) + rnd() * 1.5, f, A); this.flame(q.x, q.y, q.z, 1.3 + rnd() * 1.2, 5); } if (rnd() < 0.4) this.soot(s.pos.x, s.spec.D + 6, s.pos.z, 2.2); fx.parts.add({ x: s.pos.x, y: s.spec.D + 3, z: s.pos.z, vx: rnd() * 6 - 3, vy: 7 + rnd() * 6, vz: rnd() * 6 - 3, s0: 0.12, s1: 0.04, life: 2.5, kind: K.Spark, a: 1, g: -0.5, drag: 0.6, wind: 0.9 }); }
       if (D < 260 && !s.lost && s.u > 3) this.bow(s, step, D, n); }
-    for (const f of w.forts) this.torches(f, cam);
+    for (const f of w.forts) this.torches(f, cam); if (w.kraken && room) this.seethe(w.kraken, cam, n);
   }
   /** L'étrave plonge dans une lame : deux gerbes en éventail, et de l'eau sur l'objectif si l'on est tout près. */
   private bow(s: PShip, dt: number, D: number, n: number) {
@@ -104,5 +106,18 @@ export class Fracas {
       f.bays.forEach((b, i) => { if (b.open) return; const a = (i / FORT.n) * TAU, y = FORT.top - 1.6; if (b.gun) man(b.a + 0.05, FORT.r - 4.4, y, i, b.cd > 0.5); if (i % 2) man(a, FORT.r - 2.4, y, i + 40, false); }); man(t * 0.05, FORT.r2 - 2.6, FORT.keep - 1.5, 90, false); }
   }
   private stand(T: Troupe, m: THREE.Matrix4, side: number, i: number, t: number, busy: boolean, d: number) { const l = look(side, i % 9 ? 'matelot' : 'officier', i), s = busy ? T.blend(l.who, 'hisse', 'hisse2', 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.9)) : T.step(l.who, 'Idle', t * 0.7 + i * 0.37, true); T.add(m, l, s, s, d); }
+  /** Le Kraken surgit, replonge, avale ou meurt : la mer se soulève. L'image de la bête (krakenview.ts) lit la même liste juste après. */
+  private beast(e: KEvent, n: number) {
+    const fx = this.fx, P = fx.parts, k = e.t === 'surgit' ? 1.25 * e.k : e.t === 'mort' ? 1 : e.t === 'plonge' || e.t === 'avale' ? 0.7 : e.t === 'frappe' ? 0.3 : 0; if (!k) return; const p = e.p; if (k > 0.5) this.wave(p, 0.45 * k); const D = p.distanceTo(this.p.g.engine.cam.position); if (D < 170) this.wetLens(k * (1 - D / 170));
+    for (let i = 0; i < (26 + 16 * n) * k; i++) { /* murs d'eau en couronne, qui retombent en rideaux */ const a = rnd() * TAU, r = (8 + rnd() * 10) * k, v = 7 + rnd() * 13; P.add({ x: p.x + Math.cos(a) * r, y: 0.5, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * v, vy: (15 + rnd() * 22) * Math.sqrt(k), vz: Math.sin(a) * v, s0: 2.2, s1: (8 + rnd() * 8) * k, life: 3.4 + rnd() * 2.4, kind: K.Spray, c: [0.86, 0.92, 0.95], a: 0.7, g: 9.8, drag: 0.25, wind: 0.4 }); }
+    for (let i = 0; i < 4 * k; i++) { const a = rnd() * TAU, r = 14 * k; this.later.push({ t: 0.15 + i * 0.16, f: () => fx.splash(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 230) }); } fx.discs.push({ x: p.x, z: p.z, r0: 16 * k, r1: 120 * k, t: 0, life: 22, st: 0.9, amp: 1.8 * k });
+  }
+  /** Tant qu'il est là : eau qui bout avant sa venue, puis eau qui ruisselle des tentacules et brume autour de la tête. */
+  private seethe(k: Kraken, cam: THREE.Vector3, n: number) {
+    const D = Math.hypot(k.x - cam.x, k.z - cam.z), P = this.fx.parts; if (D > 700 || k.mode === 'guette' || k.mode === 'fini') return; const R = 18 * k.M.size;
+    if (k.mode === 'monte') { for (let i = 0; i < 5 + 3 * n; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()) * R * 1.5; P.add({ x: k.x + Math.cos(a) * r, y: 0.2, z: k.z + Math.sin(a) * r, vx: 0, vy: 2.5 + rnd() * 5, vz: 0, s0: 0.5, s1: 2.2 + rnd() * 2, life: 0.9 + rnd() * 0.6, kind: K.Spray, c: [0.85, 0.93, 0.95], a: 0.6, g: 8, drag: 0.4, wind: 0.2 }); } if (rnd() < 0.3) { const a = rnd() * TAU, r = rnd() * R; this.fx.discs.push({ x: k.x + Math.cos(a) * r, z: k.z + Math.sin(a) * r, r0: 2, r1: 9, t: 0, life: 5, st: 0.8, amp: 0.4 }); } return; }
+    if (rnd() < 0.5) { const a = rnd() * TAU; P.add({ x: k.x + Math.cos(a) * R, y: 2, z: k.z + Math.sin(a) * R, vy: 0.6, s0: 5, s1: 15, life: 6, kind: K.Smoke, c: [0.62, 0.7, 0.72], a: 0.16, drag: 0.4, wind: 0.4 }); }
+    for (const a of k.arms) { if (a.h < 0.2 || a.state === 'caché') continue; const m = a.state === 'lève' || a.state === 'frappe' ? 3 : 1; for (let q = 0; q < m; q++) { const i = 3 + Math.floor(rnd() * 16), o = i * 3; if (a.pts[o + 1] < 2) continue; P.add({ x: a.pts[o], y: a.pts[o + 1] - k.radius(i), z: a.pts[o + 2], vx: rnd() - 0.5, vy: -1, vz: rnd() - 0.5, s0: 0.25, s1: 1.1, life: 1.7, kind: K.Spray, c: [0.84, 0.92, 0.94], a: 0.55, g: 9.8, drag: 0.2, wind: 0.3 }); } }
+  }
   /** Une image neuve ou un effet en cours ne doit rien laisser. */ clear() { this.waves = []; this.later = []; this.slicks = []; this.trails = []; }
 }

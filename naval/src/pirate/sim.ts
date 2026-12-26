@@ -10,6 +10,7 @@ import { type Lot, Tally, type Volley } from './stats';
 import { SAGA } from './saga';
 import type { Fuse } from './brulots';
 import type { Fort } from './fort';
+import type { Kraken } from './kraken';
 import { type Rope, REACH, SNUG, cutRopes, gap, harpoon, stepRopes } from './rope';
 
 export type Ammo = 'boulet' | 'ramé' | 'mitraille';
@@ -47,7 +48,7 @@ export class PShip {
   id = ids++; pos = new THREE.Vector3(); quat = new THREE.Quaternion(); inv = new THREE.Quaternion(); heading: number; roll = 0; pitch = 0; wr = 0; wp = 0; vy = 0; u = 0; yaw = 0; /** voilure demandée : 0, 0,5 ou 1 */ sail = 1; set = 1; helm = 0; rudder = 0;
   /** part des dégâts d'eau et d'équipage réellement subie, et des poudres : ménage le joueur */ guard = 1; /** lenteur au rechargement */ lag = 1; /** expérience de l'équipage et solidité gagnées aux batailles précédentes, 0 à 1 (saga.ts) */ drill = 0; stout = 0; private hurt = 0; /** attente avant le prochain lancer de harpons */ hookCd = 0; /** fatigue de la charpente, en boulets de 18 encaissés : l'équipage peine de plus en plus à garder le bateau à flot */ strain = 0; get worn() { return this.strain / (this.spec.L * 5); }
   holes: Hole[] = []; guns: Gun[] = []; masts: Mast[]; /** eau embarquée, 0 à 1, par tranche et par bord */ water = new Float64Array(NS * 2); fire = new Float64Array(NS); wear = new Float64Array(NS * 2); steer = 1; crew: number; /** marins du pont : 0 debout, sinon instant de la chute (posts.ts) */ posts: number[]; /** côté où le coup a projeté chacun : 1 tribord, -1 bâbord, 0 sans coup */ knock: number[]; drag = 0; dragS = 0;
-  /** brûlot (brulots.ts) : bateau sans équipage, qui ne compte pas dans la flotte */ fuse: Fuse | null = null; /** a quitté la bataille : plus personne ne le poursuit */ out = false; /** coffres à bord : plus il y en a, plus l'ennemi s'y intéresse */ gold = 0; lost = false; gone = false; broken = false; struck = false; lostT = 0; repair = false; hits = 0; sunkBy: PShip | null = null; lastHit = -99; kick = 0; ai: AI | null = null; jobs = 0;
+  /** brûlot (brulots.ts) : bateau sans équipage, qui ne compte pas dans la flotte */ fuse: Fuse | null = null; /** a quitté la bataille : plus personne ne le poursuit */ out = false; /** avalé par le Kraken */ eaten = false; /** coffres à bord : plus il y en a, plus l'ennemi s'y intéresse */ gold = 0; lost = false; gone = false; broken = false; struck = false; lostT = 0; repair = false; hits = 0; sunkBy: PShip | null = null; lastHit = -99; kick = 0; ai: AI | null = null; jobs = 0;
   private cols: { f: number; x: number; A: number; i: number }[] = []; private mass = 0; private hG = 0; /** moment au repos : le lest le compense */ private trim = 0; private jobT = 0; readonly H: number; readonly vol: number;
   constructor(public spec: PSpec, public side: number, public name: string, x: number, z: number, heading: number) {
     this.pos.set(x, 0, z); this.heading = heading; this.crew = spec.crew; this.posts = stations(spec).map(() => 0); this.knock = this.posts.map(() => 0); this.H = spec.T + spec.D; let sum = 0, bm = 0;
@@ -157,7 +158,7 @@ export class PShip {
   /** Une salve bien groupée disloque un petit bateau d'un coup ; un grand navire l'encaisse. */
   batter(k: number, w: PWorld) { this.jolt = this.jolt * Math.exp(-(w.time - this.joltT) / 4) + k * this.guard * (1 - SAGA.hull * this.stout); this.joltT = w.time; if (this.jolt > smash(this.spec) && !this.broken) this.shatter(w); }
   shatter(w: PWorld) { this.broken = this.wrecked = true; this.crew = 0; for (let i = 0; i < this.water.length; i++) this.water[i] = Math.max(this.water[i], 0.35); w.emit({ t: 'pièces', ship: this }); this.masts.forEach((_, i) => this.fell(i, 0.8 + w.rng.next() * 2, w.rng.range(0, TAU), w)); this.lose(w); } wrecked = false;
-  lose(w: PWorld) { if (this.lost) return; this.lost = true; w.note(this, this.wrecked ? 'mis en pièces, coule' : this.broken ? 'explose !' : this.over ? 'chavire, coque en l’air' : Math.abs(this.roll) > 0.8 ? 'chavire et coule' : 'coule', 2); w.emit({ t: 'coule', ship: this }); }
+  lose(w: PWorld) { if (this.lost) return; this.lost = true; w.note(this, this.eaten ? 'emporté au fond par le Kraken' : this.wrecked ? 'mis en pièces, coule' : this.broken ? 'explose !' : this.over ? 'chavire, coque en l’air' : Math.abs(this.roll) > 0.8 ? 'chavire et coule' : 'coule', 2); w.emit({ t: 'coule', ship: this }); }
   explode(w: PWorld) { if (this.broken) return; this.broken = true; this.crew = 0; for (let i = 0; i < NS; i++) { this.fire[i] = Math.max(this.fire[i], 0.7); this.water[i * 2] = Math.max(this.water[i * 2], 0.4); this.water[i * 2 + 1] = Math.max(this.water[i * 2 + 1], 0.4); } this.vy += 3; w.emit({ t: 'explosion', ship: this, p: this.world(0, 1, this.magF) }); this.masts.forEach((_, i) => this.fell(i, 1 + w.rng.next() * 3, w.rng.range(0, TAU), w)); this.lose(w); }
   /** Casse le mât `i` à la hauteur `y` : tout ce qui est au-dessus tombe, le reste tient debout. La coque n'est pas touchée. */
   fell(i: number, y: number, dir: number, w: PWorld) {
@@ -231,13 +232,14 @@ export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
   ships: PShip[] = []; /** forteresses (fort.ts) */ forts: Fort[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; /** tempête, 0 à 1 */ gale = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** coups critiques depuis la dernière image */ crits: { from: PShip; to: PShip; what: 'gouvernail' | 'coque' }[] = []; /** longueur où le treuil des harpons s'arrête (m) : bord à bord, ou à distance si on ne peut pas aborder */ snug = SNUG; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
+  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null;
   constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
   add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? ALL.find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
   /** statistiques de la bataille */ tally = new Tally(); emit(e: PEvent) { this.events.push(e); this.tally.event(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; this.tick++; this.tally.step(dt, this.ships); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt);
+    this.time += dt; this.tick++; this.tally.step(dt, this.ships); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }
@@ -284,7 +286,7 @@ export class PWorld {
   }
   /** Explosion d'une bombe : elle éventre ce qu'elle touche, et ses éclats blessent tout ce qui est près, ami ou ennemi. */
   private boom(p: THREE.Vector3, hit: PShip | null, from: PShip) {
-    this.emit({ t: 'bombe', p: p.clone(), ship: hit }); for (const f of this.forts) f.shock(p, 9, from); for (const s of this.ships) {
+    this.emit({ t: 'bombe', p: p.clone(), ship: hit }); this.kraken?.blast(p, from); for (const f of this.forts) f.shock(p, 9, from); for (const s of this.ships) {
       if (s.pos.distanceToSquared(p) > (s.spec.L * 0.5 + MORTAR.blast + 4) ** 2 || s.broken) continue; const sp = s.spec, l = s.local(p, new THREE.Vector3()), f = clamp(-l.z, -sp.L * 0.46, sp.L * 0.46), side = Math.sign(l.x) || 1, off = Math.hypot(Math.max(0, Math.abs(l.x) - hullX(sp, f, 0.3)), -l.z - f), k = s === hit ? 1 : (1 - off / MORTAR.blast) * 0.45; if (k <= 0.05) continue; this.tally.touch(s);
       s.hits++; s.lastHit = this.time; if (from.side !== s.side) s.sunkBy = from; else this.oops.push({ from, to: s });
       for (let i = 0; i < Math.round(6 * k); i++) { const g = f + this.rng.range(-3.5, 3.5), y = this.rng.range(-0.3, sp.D); s.hole(side * hullX(sp, g, y), y, g, 24, this); } if (k > 0.3) s.hole(side * hullX(sp, f, -0.4), -0.4, f, 40 * k, this, true); s.batter(16 * k, this); if (s.lost) continue;
@@ -299,7 +301,7 @@ export class PWorld {
   // ------- Vol et impacts -------
   private fly(b: Ball, dt: number) {
     if (b.bomb) { this.bomb(b, dt); return; }
-    if ((b.t += dt) > 9) { b.dead = true; return; } const a = b.p.clone(); if (!b.in) b.v.y -= G * dt; if (b.wet > 0) b.v.multiplyScalar(1 - dt * 14); b.p.addScaledVector(b.v, dt); const len = a.distanceTo(b.p); for (const f of this.forts) if (f.stop(b, a, len)) return;
+    if ((b.t += dt) > 9) { b.dead = true; return; } const a = b.p.clone(); if (!b.in) b.v.y -= G * dt; if (b.wet > 0) b.v.multiplyScalar(1 - dt * 14); b.p.addScaledVector(b.v, dt); const len = a.distanceTo(b.p); for (const f of this.forts) if (f.stop(b, a, len)) return; if (this.kraken && !b.in && this.kraken.stop(b, a)) { b.dead = true; return; }
     for (const s of this.ships) { if (s === b.from || (b.in && b.in !== s)) continue; const R = s.spec.L * 0.6 + s.masts[0].h * 0.5 + 4; if (s.pos.distanceToSquared(b.p) > (R + len) ** 2) continue; 
       if (s.broken) { const l0 = s.local(a, new THREE.Vector3()), l1 = s.local(b.p, new THREE.Vector3()), n = Math.max(1, Math.ceil(len / 0.5)); for (let i = 1; i <= n; i++) if (s.solid(A.lerpVectors(l0, l1, i / n)) !== null) { this.emit({ t: 'bois', p: a.clone().lerp(b.p, i / n), d: b.v.clone().normalize(), k: 0.6, ship: s }); b.dead = true; return; } continue; }
       const h = s.hits, w = s.wreck, c = s.crew; this.tally.begin(b); const stop = this.strike(b, s, a, len); this.tally.end(); if (s.crew < c && !s.broken) this.reaped.push({ from: b.from, to: s, n: c - s.crew }); if (stop) return; /* une carcasse pleine d'eau garde le boulet */ if (w && s.hits > h) { b.dead = true; return; } }

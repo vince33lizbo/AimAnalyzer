@@ -172,7 +172,7 @@ export class Crews {
   private surrender(dt: number) {
     for (const s of this.w.ships) { if (!this.strength.has(s.id) || s.lost) continue; const inv = this.men.filter(m => m.ship === s && m.side !== s.side && !m.down && !m.leap && !m.yield);
       if (s.alive && inv.length) { const D = this.defence(s); if (s === this.player()) { if (!D.left) this.strike(s); } else if (D.left === 0 || (!D.captain && D.left <= D.all * 0.45)) this.strike(s); }
-      if (s.struck) { for (const m of this.men) if (m.home === s && !m.yield && !m.down) { m.yield = true; m.wind = 0; m.guard = false; m.foe = null; } if (s.side === 1 && inv.length && !this.prize.has(s)) { this.prize.set(s, 4.5); for (const m of inv) m.cheer = 3.5; } } }
+      if (s.struck) { for (const m of this.men) if (m.home === s && !m.yield && !m.down) { m.yield = true; m.wind = 0; m.guard = false; m.foe = null; } if (s.side > 0 && inv.some(m => m.side === 0) && !this.prize.has(s)) { this.prize.set(s, 4.5); for (const m of inv) m.cheer = 3.5; } } }
     for (const [s, t] of this.prize) { if (s.lost) { this.prize.delete(s); continue; } if (t > dt) this.prize.set(s, t - dt); else { this.prize.delete(s); this.take(s); } }
   }
   private strike(s: PShip) { s.struck = true; s.sail = 0; this.w.note(s, 'baisse pavillon, son pont est pris', 2); this.w.tally.out(s, this.men.find(m => m.ship === s && m.side !== s.side && !m.down)?.home ?? null); this.w.emit({ t: 'rend', ship: s }); }
