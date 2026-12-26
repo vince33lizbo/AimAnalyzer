@@ -114,3 +114,12 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `look` choisit corps, chapeau et tenue d'après le camp et le grade ; couleurs dans `wardrobe`. Chef : capitaine roux à jambe de bois et perroquet. Marine du roi : bleu et blanc, tricorne.
 - Gestes : ceux du kit (repos, marche, course, sabre, chute, coup reçu, saut) et des poses composées dans `compose` (pistolet, mousquet, garde, reddition, joie, manœuvre). `MenView.pose` (men.ts) choisit d'après l'état de l'homme, `PModel.crew` (model.ts) pour les marins au poste.
 - Deux finesses : environ 2 600 et 500 triangles par homme ; bascule à 9 m sur téléphone, 24 à 26 m sur PC. Mêlée de 48 navires au format iPhone : 232 ordres et 724 000 triangles, contre 242 et 711 000 avant.
+
+## Jeu avec un ami (branche `naval/ami`, version d'essai séparée)
+- Rien n'est visible dans le jeu normal : l'entrée n'existe que si `VITE_AMI=1` (`npm run ami`, sortie `dist-ami/`). Ne pas réunir ni publier sans l'accord de Vincent.
+- `src/ami/` : `salon.ts` (code, règles, flotte secrète, placement, pavillon, trois manches, coupures), `duel.ts` (branche la partie sur le mode pirate par l'interface `Match` de `game.ts`), `regles.ts` (règles, sans affichage), `reseau.ts` (`Feed` chez celui qui calcule, `Mirror` chez l'autre), `lien.ts` (Trystero, relais Nostr publics, sans compte), `flotte.ts` (prix, terrains, placement), `decor.ts` (coffres, bouées, repères). L'île est dans `src/pirate/ile.ts`, réutilisable contre l'ordinateur.
+- Un seul appareil calcule : le PC s'il n'y en a qu'un, sinon celui qui a créé la partie. Chez l'autre les camps sont inversés : on est toujours le camp 0.
+- Un nouveau champ nombre ou oui/non de `PShip` voyage tout seul ; un nouveau tableau doit être ajouté à la main dans `Feed.ship` et `Mirror.damage`. Augmenter `VERSION` (salon.ts) à chaque changement de règles ou d'échanges.
+- Équilibre : `node tools/ami-prix.mjs` (options en tête du fichier). Nouveau navire : ajouter son prix dans `PRICE`.
+- Essai sans internet : `?relais=ws://localhost:7777` avec un petit relais Nostr local.
+- Pas vérifié : vrais relais publics, vrai iPhone, vraie connexion mobile. Sans serveur de relais payant, une partie des réseaux mobiles refusera la liaison directe.

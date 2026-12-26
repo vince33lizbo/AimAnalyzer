@@ -31,7 +31,7 @@ export class Decor {
   }
   /** Repères d'objectif à l'écran, ramenés au bord quand ils sont hors du champ. */
   private show() {
-    const g = this.d.g, cam = g.g.engine.cam, hf = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect); for (const m of this.marks) { m.e.hidden = !m.on || !!g.result || g.zoom; if (m.e.hidden) continue; const rel = wrapPi(Math.atan2(m.x - cam.position.x, -(m.z - cam.position.z)) - g.yaw), out = Math.abs(rel) > hf * 0.9; let x = rel > 0 ? view.W - 34 : 34, y = view.H * 0.34; if (!out) { P.set(m.x, m.y, m.z).project(cam); x = clamp((P.x * 0.5 + 0.5) * view.W, 34, view.W - 34); y = clamp((-P.y * 0.5 + 0.5) * view.H, 74, view.H * 0.5 - 40); } m.e.className = 'but ' + m.cls; m.e.style.transform = `translate(${x}px,${y}px)`; txt(m.e, `${m.t} ${Math.round(Math.hypot(m.x - g.p.pos.x, m.z - g.p.pos.z) / 10) * 10} m`); }
+    const g = this.d.g, cam = g.g.engine.cam, hf = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect); for (const m of this.marks) { m.e.hidden = !m.on || !!g.result || g.zoom; if (m.e.hidden) continue; const rel = wrapPi(Math.atan2(m.x - cam.position.x, -(m.z - cam.position.z)) - g.yaw), out = Math.abs(rel) > hf * 0.9; let x = rel > 0 ? view.W - 34 : 34, y = view.H * 0.34; if (!out) { P.set(m.x, m.y, m.z).project(cam); x = clamp((P.x * 0.5 + 0.5) * view.W, 34, view.W - 34); y = clamp((-P.y * 0.5 + 0.5) * view.H, 74, view.H * 0.5 - 40); } m.e.className = 'but ' + m.cls + (x > view.W - 130 ? ' fin' : ''); m.e.style.transform = `translate(${x}px,${y}px)`; txt(m.e, `${m.t} ${Math.round(Math.hypot(m.x - g.p.pos.x, m.z - g.p.pos.z) / 10) * 10} m`); }
   }
   /** Quatre fois par seconde : ce qu'il faut faire, en une ligne. */
   line() {
