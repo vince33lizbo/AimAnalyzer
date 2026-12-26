@@ -10,7 +10,7 @@ const DARK: Design['tint'] = [0.042, 0.017, 0.018], WINE: Design['tint'] = [0.34
 const CREWS: Record<string, Design> = {
   pirate: { tint: DARK, pat: 'bas', col: RED, emb: 'crane', ink: BONE },
   // chacun son dessin, inspiré du pavillon que la tradition lui prête
-  qar: { tint: DARK, pat: 'bas', col: RED, emb: 'coeur', ink: BONE }, william: { tint: DARK, pat: 'diagonale', col: RED, emb: 'sabres', ink: BONE }, revenge: { tint: DARK, pat: 'chevrons', col: RED, emb: 'os', ink: BONE }, ranger: { tint: DARK, pat: 'raies', col: RED, emb: 'sablier', ink: BONE },
+  leviathan: { tint: DARK, pat: 'raies', col: RED, emb: 'crane', ink: '#ffffff' }, qar: { tint: DARK, pat: 'bas', col: RED, emb: 'coeur', ink: BONE }, william: { tint: DARK, pat: 'diagonale', col: RED, emb: 'sabres', ink: BONE }, revenge: { tint: DARK, pat: 'chevrons', col: RED, emb: 'os', ink: BONE }, ranger: { tint: DARK, pat: 'raies', col: RED, emb: 'sablier', ink: BONE },
   whydah: { tint: WINE, pat: 'raies', col: BLACK, emb: 'crane', ink: '#ffffff' }, adventure: { tint: WINE, pat: 'bandes', col: BLACK, emb: 'sabres', ink: BONE }, fortune: { tint: DARK, pat: 'quartiers', col: RED, emb: 'deux', ink: BONE }, fancy: { tint: WINE, pat: 'bas', col: BLACK, emb: 'foulard', ink: BONE },
 }, NAVY: Record<string, Design> = {
   roi: { tint: LIGHT, pat: 'galons', col: BLUE, emb: 'couronne', ink: BLUE },
