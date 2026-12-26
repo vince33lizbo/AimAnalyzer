@@ -47,3 +47,5 @@
 - Objectifs de la guerre totale pirate : six scénarios, but, temps limité, repère doré, bilan au nom de l'objectif.
 
 - 2026-12-26 : réunion des équipages gardés (naval/ile 443041d), des brûlots, de la forteresse, de l'amiral rival et du ralenti (9c1fbcd), des objectifs et des coffres (naval/objectifs 4e1d8e4). Ordre au départ : amiral rival, équipages, objectif. La bulle de l'amiral attend la fin du scénario et passe sous la ligne d'objectif. Six objectifs joués par l'ordinateur jusqu'au bilan, sans erreur.
+
+- 2026-12-26 : réunion de l'île des deux camps, de l'or et des travaux (naval/ile 7855781).

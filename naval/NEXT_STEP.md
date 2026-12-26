@@ -163,6 +163,16 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Affichage : `equipage.ts` (onglet « Équipage » du bilan, encadré avant de partir) ; en combat, le grade remplace le mot « Équipage » sous les deux navires.
 - Mesuré sans joueur, 3 suites de 3 à 4 batailles de 6 min : 45 à 82 % des marins rentrent, l'avantage change de camp, aucun emballement constaté.
 
+## Îles des deux camps, or et travaux (2026-12-26)
+
+- Bouton « Notre île » au menu de la guerre totale et au bilan. `escale.ts` : visite (caméra, noms, fiches) ; `village.ts` : maquette, un seul maillage (38 000 triangles avec tous les ouvrages) ; `havre.ts` : plan des lieux tiré de la saga, sans affichage, posé sur un point d'ancrage pour pouvoir servir un jour de champ de bataille ; `travaux.ts` : ouvrages et prix.
+- Lieux : port (navires de la saga à quai et au mouillage), maisons (une par marin aguerri, 16 au plus), salle des coffres, faits d'armes (figure de proue par grand navire vaincu, dernières batailles), cimetière, travaux.
+- Or (`Camp.gold`) : 100 pièces par coffre rapporté (`COFFER`), 500 par tentacule de Kraken vendu (`PRICE`, réserve dans `tresor.ts`). Coffres : victoire 2, grand navire perdu par l'autre camp 1, objectif rempli 2 ou 3 (`bounty`).
+- L'or bâtit 7 ouvrages, de 400 à 3 000 pièces (`WORKS`). Décidé par Vincent : agrandir l'île et le port. Aucun effet au combat, et rien pour les navires sans son accord. Le roi bâtit tout seul (`reign`).
+- Niveaux d'équipage : `perks` donne les gains en pour cent, montrés avant de partir et au bilan, avec le barème des grades.
+- Sans équipage gardé : chasseurs rivaux (`side > 1`), brûlots (`fuse`), marchands et porteurs d'or des objectifs.
+- Reste : avis de Vincent, fluidité sur un vrai iPhone, attaques d'îles (demandées pour plus tard).
+
 ## Brûlots (2026-12-26)
 - `src/pirate/brulots.ts` : un lougre sans équipage (`PShip.fuse`) lancé du bord regardé, vers le navire désigné, sinon droit devant. Il explose au premier navire touché, ami compris, incendie tout à moins de `FIRE.r` mètres et saute sur place si on le met en pièces. Il ne compte dans aucune flotte (`Armada.up`, `Tally.out`, `Tally.point`).
 - Bouton « Brûlot », touche N. Quatre par camp ; le roi lance les siens (`KING`, par difficulté), les pirates aussi quand on regarde.
