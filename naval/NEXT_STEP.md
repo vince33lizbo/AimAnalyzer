@@ -154,3 +154,20 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/bilan.ts` et `bilan.css` : onglets Mes exploits, Honte, Les deux camps, Palmarès, Carrière. Ouvert en fin de bataille, depuis la pause et depuis le bilan de la vue du ciel. Verdicts du tableau de la honte : `verdict`.
 - Carrière et records : gardés sur l'appareil (`merdefer.pirate.carriere`), ajoutés seulement quand une bataille va au bout.
 - Reste : avis de Vincent, essai sur un vrai iPhone.
+
+## Objectifs de la guerre totale pirate (2026-12-26)
+
+- Demande de Vincent : chaque guerre totale est liée à un objectif, avec un scénario. Tout est dans `pirate/quest.ts` : `draw` tire l'objectif (jamais deux fois de suite le même, ou choisi au menu, ligne « Objectif »), `Quest` place ce qu'il faut autour des deux flottes entières, donne des consignes à une partie des navires, et décide de la fin.
+- Six objectifs : piller le convoi, rentrer le butin, couler l'amiral, sauver un des nôtres, briser le blocus, tenir la passe. Pas de trahison : Vincent a écarté la mutinerie.
+- Temps limité de 4 min 30 à 5 min 30 (`QUESTS[..].limit`) pour qu'il reste des survivants dans les deux camps. Au bout du temps, l'objectif tranche. `quest.reward` : 0 si perdu, de 0,6 à 1 si gagné, lu par l'équipage et l'île (`saga.ts`).
+- Écran : scénario au début, ligne d'avancée et temps restant sous le compte des flottes, repère doré sur le navire de l'objectif et cercle doré sur la carte.
+- Équilibre, ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 4 ou 5 batailles par objectif : blocus 3 gagnées sur 4, butin 3 sur 4, sauvetage 3 sur 4, passe 4 sur 5, amiral 2 sur 4. Convoi : 1 sur 5 quand il fallait trois marchands ; il en faut deux maintenant (trois en Commandant), 3 des 5 mêmes batailles en avaient pris deux, les deux autres rejouées sont restées perdues. Peu de batailles, à ajuster après l'avis de Vincent.
+
+## La chasse au Kraken (combat spécial du mode pirate)
+- Choisie à la main (`c.hunt`, écran « Guerre totale pirate », ligne « Bataille ») ; le Kraken n'existe dans aucune autre bataille, demande de Vincent.
+- `src/pirate/chasse.ts` : trois camps, pirates (0), roi (1) et Harponneurs (2, vert et os), en triangle autour de la bête. Bête morte : les pirates se remettent en état (`rally`), l'amiral du roi arrive et il faut le couler. `Hunt` suit l'interface `Mission` de `quest.ts`, comme les objectifs. Réglages : `TIME`, `DUEL`, `TEAM`, solidité de l'amiral dans `admiral()`.
+- Viser un ennemi s'écrit `side > 0`, pas `side === 1` ; `side === 1` reste réservé au roi.
+- Récompense : 1 tentacule pour la victoire, 1 pour le coup de grâce, 1 pour cinq tentacules tranchés. Réserve dans `src/pirate/tresor.ts` (`stash`, `stow`, `spend`).
+- `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`) ; `krakenview.ts` : image, sons. Facile : bête normale ; sinon enragée.
+- Mesuré sans joueur, quatre batailles par difficulté : facile gagnée 3 fois sur 4, moyenne et difficile 0 sur 4 (la bête meurt entre 4 et 8 min quand elle meurt).
+- Jamais vérifié : fluidité sur un vrai iPhone, sons à l'écoute, difficulté ressentie par un joueur.

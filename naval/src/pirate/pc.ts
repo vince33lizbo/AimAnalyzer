@@ -91,7 +91,7 @@ export class Desk {
     else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) p.mend(); }
     else if (c === K.relais && p.war) { eat(); if (first) { const L = p.war.choices().slice(0, 4); if (L.length) p.hud.choose(L); else p.hud.say('Aucun autre navire à prendre', 0); } }
   }
-  private foe(d: number) { const p = this.p, at = (s: PShip) => s.pos.distanceTo(p.p.pos), T = nextFoe(p.w.ships.filter(s => s.side === 1 && s.alive).sort((a, b) => at(a) - at(b)), p.lock?.alive ? p.lock : null, d); if (!T) return; p.pitch = 0.02; this.goal = () => Math.atan2(T.pos.x - p.p.pos.x, -(T.pos.z - p.p.pos.z)); p.hud.say(`${T.name}, ${Math.round(at(T))} m`, 0); }
+  private foe(d: number) { const p = this.p, at = (s: PShip) => s.pos.distanceTo(p.p.pos), T = nextFoe(p.w.ships.filter(s => s.side > 0 && s.alive).sort((a, b) => at(a) - at(b)), p.lock?.alive ? p.lock : null, d); if (!T) return; p.pitch = 0.02; this.goal = () => Math.atan2(T.pos.x - p.p.pos.x, -(T.pos.z - p.p.pos.z)); p.hud.say(`${T.name}, ${Math.round(at(T))} m`, 0); }
   // ------- Image par image -------
   /** À appeler juste avant l'image du mode pirate. */
   frame(now: number) {
@@ -135,8 +135,8 @@ export class Desk {
   private pauseTips() { const d = h('div.pcaide.dedans'); this.tips(d); this.pans.append(btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen()), d); }
   private numbers() { this.choice.querySelectorAll('button').forEach((b, i) => { b.dataset.k = String(i + 1); }); }
   private roll() {
-    const w = this.p.w, W = this.p.war, col = (side: 0 | 1, t: string) => { const L = w.ships.filter(s => s.side === side).sort((a, b) => Number(b.alive) - Number(a.alive) || b.guns.length - a.guns.length), many = L.length > 14; return h('section', {}, h('h3', {}, `${t} : ${L.filter(s => s.alive).length}`), h('div.l' + (many ? '.deux' : ''), {}, ...L.slice(0, 30).map(s => { const [n, c] = condition(s); return h('div' + (s === this.p.p ? '.vous' : s.alive ? '' : '.mort'), {}, h('b', {}, s.name), many ? null : h('span', {}, `${s.gunsOk}/${s.guns.length} canons`), h('span.' + c, {}, n)); }))); };
-    this.fleet.replaceChildren(col(0, 'Pirates'), col(1, 'Marine du roi'));
+    const w = this.p.w, W = this.p.war, col = (side: 0 | 1 | 2, t: string) => { const L = w.ships.filter(s => s.side === side).sort((a, b) => Number(b.alive) - Number(a.alive) || b.guns.length - a.guns.length), many = L.length > 14; return h('section', {}, h('h3', {}, `${t} : ${L.filter(s => s.alive).length}`), h('div.l' + (many ? '.deux' : ''), {}, ...L.slice(0, 30).map(s => { const [n, c] = condition(s); return h('div' + (s === this.p.p ? '.vous' : s.alive ? '' : '.mort'), {}, h('b', {}, s.name), many ? null : h('span', {}, `${s.gunsOk}/${s.guns.length} canons`), h('span.' + c, {}, n)); }))); };
+    this.fleet.replaceChildren(col(0, 'Pirates'), col(1, 'Marine du roi'), ...(this.p.c.hunt ? [col(2, 'Harponneurs')] : []));
   }
   /** Grande carte, nord en haut : côtes, navires, noms, échelle réglée pour tout montrer. */
   private draw() {
@@ -146,7 +146,7 @@ export class Desk {
     x.strokeStyle = 'rgba(240,196,105,.16)'; x.lineWidth = D; for (let r = 200; r < R * 1.4; r += 200) { x.beginPath(); x.arc(N / 2, N / 2, r * k, 0, 7); x.stroke(); }
     /* champ de vision */ const hf = Math.atan(Math.tan((this.g.engine.cam.fov * Math.PI) / 360) * this.g.engine.cam.aspect); x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.moveTo(N / 2, N / 2); x.arc(N / 2, N / 2, 330 * k, p.yaw - hf - Math.PI / 2, p.yaw + hf - Math.PI / 2); x.fill();
     x.font = `600 ${Math.round(12.5 * z * D)}px ${getComputedStyle(app).fontFamily}`; x.textAlign = 'center'; const names: [number, number, number][] = []; const L = p.w.ships.filter(s => !s.lost).sort((a, b) => (b === p.p ? 1 : 0) - (a === p.p ? 1 : 0) || (b === p.lock ? 1 : 0) - (a === p.lock ? 1 : 0) || a.pos.distanceTo(o) - b.pos.distanceTo(o));
-    for (const s of L) { const a = X(s.pos.x), b = Y(s.pos.z); x.save(); x.translate(a, b); x.rotate(s.heading); const l = (5 + s.spec.L * 0.13) * D * z; x.fillStyle = tone(s, p.p); x.beginPath(); x.moveTo(0, -l); x.lineTo(l * 0.45, l * 0.8); x.lineTo(-l * 0.45, l * 0.8); x.fill(); if (s === p.lock) { x.strokeStyle = '#fff'; x.lineWidth = 2 * D; x.stroke(); } x.restore(); const ty = b + l + 13 * D * z, w = x.measureText(s.name).width / 2; /* les noms qui se chevaucheraient sont omis, le plus proche garde le sien */ if (names.some(n => Math.abs(n[1] - ty) < 14 * D * z && Math.abs(n[0] - a) < n[2] + w + 6)) continue; names.push([a, ty, w]); x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s.name, a + D, ty + D); x.fillStyle = s === p.p ? ME : NAME[s.side ? 1 : 0]; x.fillText(s.name, a, ty); }
+    for (const s of L) { const a = X(s.pos.x), b = Y(s.pos.z); x.save(); x.translate(a, b); x.rotate(s.heading); const l = (5 + s.spec.L * 0.13) * D * z; x.fillStyle = tone(s, p.p); x.beginPath(); x.moveTo(0, -l); x.lineTo(l * 0.45, l * 0.8); x.lineTo(-l * 0.45, l * 0.8); x.fill(); if (s === p.lock) { x.strokeStyle = '#fff'; x.lineWidth = 2 * D; x.stroke(); } x.restore(); const ty = b + l + 13 * D * z, w = x.measureText(s.name).width / 2; /* les noms qui se chevaucheraient sont omis, le plus proche garde le sien */ if (names.some(n => Math.abs(n[1] - ty) < 14 * D * z && Math.abs(n[0] - a) < n[2] + w + 6)) continue; names.push([a, ty, w]); x.fillStyle = 'rgba(0,0,0,.65)'; x.fillText(s.name, a + D, ty + D); x.fillStyle = s === p.p ? ME : NAME[s.side]; x.fillText(s.name, a, ty); }
   }
 }
 
