@@ -1,5 +1,5 @@
 /* ---- Mode pirate, bilan de bataille ---- */
-#pir .pan.bilan{width:min(860px,95cqw/var(--z,1));height:min(660px,95cqh/var(--z,1));background:rgba(18,11,7,.97);max-height:none;overflow:hidden;gap:10px;font-size:14px;--c0:#e0573a;--c1:#4a93d9;--fil:rgba(240,196,105,.22)}
+#pir .pan.bilan{width:min(860px,(100cqw - 2*max(var(--sl),var(--sr),20px))/var(--z,1));height:min(660px,95cqh/var(--z,1));background:rgba(18,11,7,.97);max-height:none;overflow:hidden;gap:10px;font-size:14px;--c0:#e0573a;--c1:#4a93d9;--fil:rgba(240,196,105,.22)}
 #pir .btete{display:flex;gap:8px;align-items:center}#pir .btete>div{flex:1;min-width:0}#pir .btete h2{margin:0;line-height:1.1}#pir .btete p{margin:2px 0 0;font-size:14px;opacity:.85}#pir .btete button{flex:none;padding:10px 16px}
 #pir .bonglets{display:flex;gap:4px;flex:none;overflow-x:auto}#pir .bonglets button{flex:1;padding:10px 8px;white-space:nowrap;touch-action:manipulation}
 #pir .bcorps{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:14px;padding-right:4px}#pir .bcorps>*{flex:none}#pir .bcorps h3{margin:0 0 5px;font-size:15px;color:var(--or)}
