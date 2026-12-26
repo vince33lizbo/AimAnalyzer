@@ -40,6 +40,7 @@ export class PView {
       case 'gerbe': if (e.cal < 2) { P.add({ x: e.p.x, y: e.p.y - 0.2, z: e.p.z, s0: 0.3, s1: 1.3, life: 0.6, kind: K.Column, c: [0.86, 0.9, 0.93], a: 0.7, wind: 0 }); } else { fx.splash(e.p.x, e.p.z, 34 + e.cal * 1.6); A.events([{ t: 'splash', pos: e.p, cal: 90 } as any], this.v.w); } break;
       case 'bois': { const D = this.far(e.p), k = this.share(D); if (D < 500) this.burst(e.p, e.d, Math.round(15 * e.k * k), 9 + 7 * e.k, 0.6 + e.k * 0.35); for (let i = 0; i < Math.round(fx.n(4 * e.k) * k); i++) P.add({ x: e.p.x, y: e.p.y, z: e.p.z, vx: (rnd() - 0.5) * 7, vy: rnd() * 4, vz: (rnd() - 0.5) * 7, s0: 0.5, s1: 2.6 + 2 * e.k, life: 0.9 + rnd(), kind: K.Smoke, c: [0.36, 0.28, 0.2], a: 0.55, drag: 2.5, wind: 0.6 }); if (e.k > 0.3) { A.wood(e.p, e.k); fx.jolt(e.p, 0.12 * e.k); } break; }
       case 'mât': A.wood(e.p, 2.4); this.burst(e.p, new THREE.Vector3(0, 1, 0), 34, 13, 1.2); break;
+      case 'mâté': this.models.get(e.ship.id)?.refit(); break;
       case 'chute': fx.splash(e.p.x, e.p.z, 170); A.wood(e.p, 1.6); break;
       case 'pièce': fx.explosion(e.p, 0.34); this.burst(e.p, new THREE.Vector3(0, 1, 0), 14, 12); A.boom(e.p, 0.35); break;
       case 'homme': { if (this.far(e.p) > 260) break; A.cry(e.p); for (let i = 0; i < 4; i++) P.add({ x: e.p.x, y: e.p.y, z: e.p.z, vx: (rnd() - 0.5) * 3, vy: 0.8 + rnd(), vz: (rnd() - 0.5) * 3, s0: 0.35, s1: 1.7, life: 0.8, kind: K.Smoke, c: [0.78, 0.7, 0.56], a: 0.5, drag: 2, wind: 0.3 }); break; }

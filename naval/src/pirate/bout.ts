@@ -31,7 +31,7 @@ const LEAD = 40;
 export async function pirateBout(g: Game, beat: (p: number) => Promise<boolean>): Promise<Bout | null> {
   await loadMen(); const { env, w, sea, sky } = place(SCENE), me = w.add(SCENE.ship, 0, 'Témoin', 0, 190, 0), old = U.uStyle.value > 0.5; me.guard = 0.1; me.u = 5; me.ai = new AI(1.7, w.rng);
   const host = { c: SCENE, w, p: me, lock: null, foot: null, hud: { say() {}, choose() {} }, board() {} } as unknown as Pirate, war = new Armada(host, SCENE.ship), crews = view.touch ? null : new Crews(w, () => me); if (crews) { crews.diff = SCENE.diff; crews.chief(me); }
-  const step = (dt: number) => { env.step(dt); w.advance(dt); crews?.step(dt); war.step(dt); w.notes.length = 0; };
+  const step = (dt: number) => { env.step(dt); w.advance(dt); crews?.step(dt); war.step(dt); w.notes.length = w.crits.length = w.oops.length = w.reaped.length = 0; };
   let t0 = performance.now(); while (w.time < LEAD) { step(1 / 30); w.events.length = 0; if (performance.now() - t0 > 30) { if (await beat(w.time / LEAD)) return null; t0 = performance.now(); } }
   let v: PView | null = null, men: MenView | null = null; const look = new THREE.Vector3(), shed = () => { men?.dispose(); v?.dispose(); men = v = null; };
   return {
