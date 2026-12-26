@@ -53,3 +53,5 @@
 - 2026-12-26 : réunion de la chasse au Kraken (043475e). Pendant la chasse : ni amiral rival, ni forteresse ; équipages gardés et brûlots du joueur conservés.
 
 - 2026-12-26 : réunion des trombes marines (d4f899f), de l'équilibre des objectifs (8f79357) et des capitaines intelligents, étape 1 (3ae3927). 303 tests.
+
+- 2026-12-26 : réunion du spectacle PC (3f5a551), des noms des amiraux et de l'équilibre refait (c30beea), des embuscades (b88d17c). 305 tests.
