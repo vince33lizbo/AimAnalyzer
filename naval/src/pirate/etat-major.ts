@@ -1,6 +1,7 @@
 // Mode pirate, état-major : ce que les navires d'un même camp savent et décident ensemble. Qui vise qui, qui arrive par où,
 // ce que la flotte a compris des habitudes du joueur, et ce qu'il faut lui dire pour que cette intelligence se voie.
 import { DEG, clamp, wrapPi } from '../sim/core';
+import { Ambush } from './embuscade';
 import type { PShip, PWorld } from './sim';
 
 /** Placement des attaquants : écart entre deux voisins, ouverture au plus de part et d'autre du centre. */
@@ -17,7 +18,8 @@ export class Staff {
   /** bordées récentes du joueur : bâbord, tribord */ private fired = [0, 0]; private seen = 0; /** bord que sa flotte ennemie évite : 0, 1, ou rien */ learnt: 0 | 1 | null = null;
   /** navires qui feignent de fuir, et leur cible */ bait = new Map<PShip, { foe: PShip; until: number; near: number }>();
   private t = 0; private quiet = 6; private last = '';
-  constructor(private w: PWorld) {}
+  /** embuscades derrière les îles */ readonly ambush: Ambush;
+  constructor(private w: PWorld) { this.ambush = new Ambush(w, (m, l, q) => this.say(m, l, q)); }
   /** Une bordée part : on retient de quel bord le joueur aime tirer. */
   heard(s: PShip, side: 0 | 1) {
     if (s !== this.w.tally.me || s.ai) return; this.fired[0] *= 0.88; this.fired[1] *= 0.88; this.fired[side]++; this.seen++;
@@ -30,7 +32,7 @@ export class Staff {
   pick(s: PShip, T: PShip, old: PShip | null) { if (old === T) return; if (old) { const L = this.on.get(old), i = L ? L.indexOf(s) : -1; if (i >= 0) L!.splice(i, 1); } const L = this.on.get(T); if (!L) this.on.set(T, [s]); else if (!L.includes(s)) L.push(s); }
   attackers(o: PShip) { return this.on.get(o) ?? NONE; }
   step(dt: number) {
-    this.quiet -= dt; if ((this.t -= dt) > 0) return; this.t = 1; const w = this.w; this.on.clear(); this.berth.clear();
+    this.quiet -= dt; this.ambush.step(dt); if ((this.t -= dt) > 0) return; this.t = 1; const w = this.w; this.on.clear(); this.berth.clear();
     for (const s of w.ships) { const T = s.alive ? s.ai?.target : null; if (T?.alive && !s.ai!.back) { const L = this.on.get(T); if (L) L.push(s); else this.on.set(T, [s]); } }
     for (const [T, L] of this.on) this.ring(T, L);
     for (const [s, b] of this.bait) if (!s.alive || !b.foe.alive || w.time > b.until + 25) this.bait.delete(s);
