@@ -2,7 +2,7 @@
 import { Rng } from '../sim/core';
 import type { Isle } from '../sim/terrain';
 import type { PConfig } from './game';
-import type { PShip, PWorld } from './sim';
+import { type PShip, type PWorld, lure } from './sim';
 import { captain, hasCaptain } from './tales';
 import type { Armada } from './war';
 
@@ -39,7 +39,7 @@ export class Quest implements Mission {
   /** Grands navires d'un camp, le plus gros d'abord. */
   private chiefs(k: number) { return this.w.ships.filter(s => s.side === k && s.alive && (s.spec.tier ?? 0) > 0).sort((a, b) => b.spec.L - a.spec.L || a.id - b.id); }
   /** Le convoi : cinq petits navires, derrière la ligne de leur camp, qui traversent d'un bord à l'autre. */
-  private fret(side: 0 | 1, r: Rng) { const z = side ? -430 : 440, m = this.way; if (side) this.war.size += CARGO; for (let i = 0; i < CARGO; i++) { const s = this.war.add(side, r.pick(['goelette', 'lougre']), m * (-330 - i * 62), z + (i % 2 ? 26 : -26), (m * Math.PI) / 2); s.name = side ? `Marchand ${i + 1}` : `Porteur d’or ${i + 1}`; s.guard = side ? 1.7 : 0.95; s.ai!.order.to = { x: m * 3000, z: z * 1.25 }; s.ai!.order.pace = 0.35; this.marks.push(s); } }
+  private fret(side: 0 | 1, r: Rng) { const z = side ? -430 : 440, m = this.way; if (side) this.war.size += CARGO; for (let i = 0; i < CARGO; i++) { const s = this.war.add(side, r.pick(['goelette', 'lougre']), m * (-330 - i * 62), z + (i % 2 ? 26 : -26), (m * Math.PI) / 2); s.name = side ? `Marchand ${i + 1}` : `Porteur d’or ${i + 1}`; s.gold = r.int(1, 5); s.guard = side ? 1.7 : 0.95; s.ai!.order.to = { x: m * 3000, z: z * 1.25 }; s.ai!.order.pace = 0.35; this.marks.push(s); } }
   /** Navire démâté entre les deux lignes : il file droit et tire ce qu'il peut. */
   private wreck(s: PShip, r: Rng) { s.pos.x = 0; s.pos.z = 70; s.heading = (this.way * Math.PI) / 2; s.u = 0.5; s.set = 0.2; s.guard = 0.26; s.steer = 0.3; s.crew = Math.round(s.spec.crew * 0.75); s.masts.forEach((q, i) => { if (i < 2) { q.top = q.h * r.range(0.15, 0.35); for (const v of q.sails) if (v.y > q.top) v.ok = false; } }); s.ai!.order.to = { x: this.way * 3000, z: 70 }; }
   /** Navires de l'objectif encore en jeu. */
@@ -52,8 +52,8 @@ export class Quest implements Mission {
   }
   /** Consignes liées à l'objectif : une partie de chaque flotte s'en occupe, le reste se bat librement. Les ordres du joueur passent avant. */
   private orders() {
-    const L = this.live, near = (s: PShip) => L.reduce((a, b) => (a.pos.distanceToSquared(s.pos) < b.pos.distanceToSquared(s.pos) ? a : b)); for (const s of this.marks) if (s.ai?.order.to) s.ai.order.follow = s.ai.order.focus = null;
-    if (!L.length) { for (const s of this.w.ships) if (s.side && s.ai) s.ai.order.focus = null; return; } const foe = 1 - L[0].side, k = this.id === 'sauvetage' ? 4 : this.id === 'amiral' ? 3 : 2; if (foe === 0 && this.war.order !== 'attaque') return; if (this.id === 'amiral' && this.time < 25) return; for (const s of this.w.ships) if (s.side === foe && s.ai && s.alive && s !== this.me() && s.id % k === 0) s.ai.order.focus = near(s);
+    const L = this.live, /* le plus proche, ou un peu plus loin s'il est mieux chargé */ far = (a: PShip, s: PShip) => a.pos.distanceTo(s.pos) / lure(a), near = (s: PShip) => L.reduce((a, b) => (far(a, s) < far(b, s) ? a : b)); for (const s of this.marks) if (s.ai?.order.to) s.ai.order.follow = s.ai.order.focus = null;
+    if (!L.length) { for (const s of this.w.ships) if (s.side && s.ai) s.ai.order.focus = null; return; } const foe = 1 - L[0].side, k = this.id === 'sauvetage' ? 4 : 3; if (foe === 0 && this.war.order !== 'attaque') return; if (this.id === 'amiral' && this.time < 25) return; for (const s of this.w.ships) if (s.side === foe && s.ai && s.alive && s !== this.me() && s.id % k === 0) s.ai.order.focus = near(s);
   }
   private say(msg: string, lvl: 0 | 1 | 2) { this.cues.push({ msg, lvl }); }
   private end(win: boolean, title: string, text: string, k = 1) { this.over = { win, title, text }; this.reward = win ? 0.6 + 0.4 * Math.min(1, Math.max(0, k)) : 0; return win ? 1 : -1; }
