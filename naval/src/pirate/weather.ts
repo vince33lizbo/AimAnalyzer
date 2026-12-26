@@ -6,6 +6,10 @@ import type { PSpec } from './specs';
 const POLAR: [number, number][] = [[0, 1], [45, 1.14], [75, 1.12], [95, 1.04], [115, 0.95], [135, 0.85], [157, 0.66], [180, 0.55]];
 /** Avantage du vent, au plus : dispersion et rechargement. Tempête : dispersion, portée de tir de l'ordinateur, vitesse. */
 export const GAGE = { err: 0.18, load: 0.08 }, GALE = { err: 0.55, range: 0.32, speed: 0.08 };
+/** Vagues de côté : pente que tient un petit bateau (15 m), un grand (50 m) ; montée et retour au calme du risque, par seconde ; risque à partir duquel l'ordinateur se met face à la vague. */
+export const SURGE = { small: 0.145, big: 0.31, rise: 0.42, calm: 0.13, dodge: 0.3, warn: 0.2, /** répit au départ, en secondes */ grace: 15 };
+/** Pente de vague, prise de flanc, qu'un bateau tient sans se coucher ; l'eau embarquée l'alourdit. */
+export const steady = (L: number, flood = 0) => lerp(SURGE.small, SURGE.big, smooth(14, 50, L)) * (1 - 0.6 * Math.min(0.6, flood));
 /** Rythme (secondes) : entre deux sautes de vent, préavis, entre deux tempêtes, montée, durée, retombée. */
 export const PACE = { shift: [70, 120], warn: 8, first: [140, 220], calm: [230, 340], alert: 18, rise: 32, hold: [100, 140], fall: 38 } as const;
 /** Petits bateaux à voiles auriques : ils remontent mieux au vent que les grands. */

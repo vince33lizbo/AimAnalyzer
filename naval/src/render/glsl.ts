@@ -11,7 +11,7 @@ export const U = {
   uFog: { value: 3 / 40000 }, uUnder: { value: 0 }, uWater: { value: new THREE.Color(0.0045, 0.029, 0.052) },
   uDisp: { value: [null, null, null] as (THREE.Texture | null)[] }, uDeriv: { value: [null, null, null] as (THREE.Texture | null)[] },
   uCasL: { value: new THREE.Vector3(1024, 167, 19) }, uChop: { value: 1.05 }, uMss: { value: 0.03 }, uWindV: { value: new THREE.Vector2(0, 0) },
-  /** chemin parcouru par le vent (m) : vent × temps, ou cumulé quand il tourne (`Engine.drift`) */ uDrift: { value: new THREE.Vector2(0, 0) },
+  /** chemin parcouru par le vent (m) : vent × temps, ou cumulé quand il tourne (`Engine.drift`) */ uDrift: { value: new THREE.Vector2(0, 0) }, /** hauteur des vagues (m) */ uSeaH: { value: 1 },
   uHMap: { value: null as THREE.Texture | null }, uHSize: { value: 1 }, uRain: { value: 0 }, uFlash: { value: 0 }, uFlashDir: { value: new THREE.Vector3(1, 0.2, 0) },
   /** raz de marée : x, z, rayon, hauteur */ uNuke: { value: new THREE.Vector4() }, /** boule de feu : position, éclat */ uNukeL: { value: new THREE.Vector4() },
   /** style peint du mode pirate : 0 dans le mode moderne, 1 ailleurs (voir pirate/style.ts) */ uStyle: { value: 0 },
