@@ -36,3 +36,5 @@
 - 2026-12-26 : réunion de naval/moderne 5a92534 (retours de Vincent sur le mode moderne) et naval/pirate 2eb9c79 (texte des blessés).
 
 - 2026-12-26 : réunion de naval/moderne 236dd2d (appareils du joueur à 100 % au décollage, 8 s de répit).
+
+- 2026-12-26 : réunion de naval/pirate 441a686 (Le Léviathan) et de 13cbe5f (publication de l'appli : garde le dossier ami/).

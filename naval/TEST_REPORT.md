@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 221 tests automatiques sur 221 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 222 tests automatiques sur 222 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -26,6 +26,7 @@
 - Marins modelés et animés réunis : 191 essais sur 191. Marins au poste au format iPhone ; à pied et à l'abordage sur ordinateur. Aucune erreur. La page doit contenir `textures/marins.bin`.
 - Réunion du 2026-12-26 (vue du ciel bb2d95a, grosses vagues d187233, retours de combat 3e129e4, image enrichie PC 8dbb6ef) : au format iPhone, 48 navires, 141 à 152 ordres de dessin et 0,50 à 0,65 million de triangles ; au format ordinateur, 64 navires, image enrichie chargée, vue du ciel aller et retour, abordage, tempête après 240 s avec des vagues de 8 à 9 m. Aucune erreur. Non vérifié : vrai iPhone, vraie carte graphique, sons.
 - Mode moderne arcade (5a92534, 2026-12-26), formats iPhone et ordinateur, carte Borée : départ, chasseur, contre-missile affiché en vol, bombardier appelé et bombe larguée. Aucune erreur. Non vérifié : vrai iPhone, sons.
+- Le Léviathan (441a686, 2026-12-26), formats iPhone et ordinateur : choisi dans le menu, 100 canons portent et tirent par bord, flottes de 24 et 32 navires. Aucune erreur. Non vérifié : vrai iPhone.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
