@@ -7,6 +7,7 @@ import { DEG, G, Rng, TAU, approach, clamp, sat, smooth, wrapPi } from '../sim/c
 import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './specs';
 import { ALL } from './fleet';
 import { type Lot, Tally, type Volley } from './stats';
+import { SAGA } from './saga';
 import { type Rope, REACH, SNUG, cutRopes, gap, harpoon, stepRopes } from './rope';
 
 export type Ammo = 'boulet' | 'ramé' | 'mitraille';
@@ -42,7 +43,7 @@ let ids = 1;
 
 export class PShip {
   id = ids++; pos = new THREE.Vector3(); quat = new THREE.Quaternion(); inv = new THREE.Quaternion(); heading: number; roll = 0; pitch = 0; wr = 0; wp = 0; vy = 0; u = 0; yaw = 0; /** voilure demandée : 0, 0,5 ou 1 */ sail = 1; set = 1; helm = 0; rudder = 0;
-  /** part des dégâts d'eau et d'équipage réellement subie, et des poudres : ménage le joueur */ guard = 1; /** lenteur au rechargement */ lag = 1; private hurt = 0; /** attente avant le prochain lancer de harpons */ hookCd = 0; /** fatigue de la charpente, en boulets de 18 encaissés : l'équipage peine de plus en plus à garder le bateau à flot */ strain = 0; get worn() { return this.strain / (this.spec.L * 5); }
+  /** part des dégâts d'eau et d'équipage réellement subie, et des poudres : ménage le joueur */ guard = 1; /** lenteur au rechargement */ lag = 1; /** expérience de l'équipage et solidité gagnées aux batailles précédentes, 0 à 1 (saga.ts) */ drill = 0; stout = 0; private hurt = 0; /** attente avant le prochain lancer de harpons */ hookCd = 0; /** fatigue de la charpente, en boulets de 18 encaissés : l'équipage peine de plus en plus à garder le bateau à flot */ strain = 0; get worn() { return this.strain / (this.spec.L * 5); }
   holes: Hole[] = []; guns: Gun[] = []; masts: Mast[]; /** eau embarquée, 0 à 1, par tranche et par bord */ water = new Float64Array(NS * 2); fire = new Float64Array(NS); wear = new Float64Array(NS * 2); steer = 1; crew: number; /** marins du pont : 0 debout, sinon instant de la chute (posts.ts) */ posts: number[]; /** côté où le coup a projeté chacun : 1 tribord, -1 bâbord, 0 sans coup */ knock: number[]; drag = 0; dragS = 0;
   /** a quitté la bataille : plus personne ne le poursuit */ out = false; lost = false; gone = false; broken = false; struck = false; lostT = 0; repair = false; hits = 0; sunkBy: PShip | null = null; lastHit = -99; kick = 0; ai: AI | null = null; jobs = 0;
   private cols: { f: number; x: number; A: number; i: number }[] = []; private mass = 0; private hG = 0; /** moment au repos : le lest le compense */ private trim = 0; private jobT = 0; readonly H: number; readonly vol: number;
@@ -132,7 +133,7 @@ export class PShip {
   private work(dt: number, k: number, w: PWorld) {
     const s = this.spec, p = (0.0001 * s.pump * k * dt * NS * 2) / Math.max(4, this.water.reduce((a, b) => a + (b > 0.001 ? 1 : 0), 0)); for (let i = 0; i < this.water.length; i++) this.water[i] = Math.max(0, this.water[i] - p);
     // charpentiers : les trous noyés d'abord, un par équipe. Au combat on colmate ; à l'abri, tout le bord s'y met (radoub)
-    const c = (0.15 + (0.85 * this.crew) / s.crew) * (this.repair ? (this.calm ? 2.6 : 1.25) : 0.8) * (1 - 0.6 * Math.min(1, this.worn)), dock = this.repair && this.calm;
+    const c = (1 + SAGA.mend * this.drill) * (0.15 + (0.85 * this.crew) / s.crew) * (this.repair ? (this.calm ? 2.6 : 1.25) : 0.8) * (1 - 0.6 * Math.min(1, this.worn)), dock = this.repair && this.calm;
     this.jobs = 0; const L = this.holes.filter(h => h.plug < 1 && (dock || this.wet.has(h) || h.y < 0.9)).sort((a, b) => (this.wet.has(b) ? 1 : 0) - (this.wet.has(a) ? 1 : 0) || b.plug - a.plug); for (const h of L.slice(0, s.teams)) { this.jobs++; h.plug += (dt * c) / (h.burst ? PATCH * 2.6 : PATCH); if (h.plug >= 1) { h.plug = 1; w.note(this, 'trou bouché par les charpentiers', 0); } }
     if (this.steer < 1) { this.steer = Math.min(1, this.steer + dt * c * (this.repair ? 0.02 : 0.009)); if (this.steer >= 1) w.note(this, 'gouvernail réparé', 0); }
     if (dock) this.dock(dt, c, w); this.peak = Math.max(this.peak, this.strain);
@@ -149,10 +150,10 @@ export class PShip {
   /** Soute aux poudres : sous la flottaison, un peu en arrière du milieu. */
   get magF() { return -this.spec.L * 0.1; }
   /** Pertes par le canon, atténuées ; `flat` retire exactement n marins (combat à bord). */
-  kill(n: number, w: PWorld, flat = false) { this.hurt += flat ? n : n * this.guard * HURT; const d = Math.floor(this.hurt + 1e-9); this.hurt -= d; const e = Math.min(d, this.crew); this.hurtMen += e * WOUND; this.crew -= e; w.tally.men(this, e); if (this.alive && this.crew < this.spec.crew * 0.22) { this.struck = true; this.sail = 0; w.note(this, 'baisse pavillon, son équipage est décimé', 2); w.emit({ t: 'rend', ship: this }); } }
+  kill(n: number, w: PWorld, flat = false) { this.hurt += flat ? n : n * this.guard * HURT * (1 - SAGA.spare * this.drill); const d = Math.floor(this.hurt + 1e-9); this.hurt -= d; const e = Math.min(d, this.crew); this.hurtMen += e * WOUND; this.crew -= e; w.tally.men(this, e); if (this.alive && this.crew < this.spec.crew * 0.22) { this.struck = true; this.sail = 0; w.note(this, 'baisse pavillon, son équipage est décimé', 2); w.emit({ t: 'rend', ship: this }); } }
   /** Choc des boulets reçus coup sur coup ; il retombe en quelques secondes. */ private jolt = 0; private joltT = 0;
   /** Une salve bien groupée disloque un petit bateau d'un coup ; un grand navire l'encaisse. */
-  batter(k: number, w: PWorld) { this.jolt = this.jolt * Math.exp(-(w.time - this.joltT) / 4) + k * this.guard; this.joltT = w.time; if (this.jolt > smash(this.spec) && !this.broken) this.shatter(w); }
+  batter(k: number, w: PWorld) { this.jolt = this.jolt * Math.exp(-(w.time - this.joltT) / 4) + k * this.guard * (1 - SAGA.hull * this.stout); this.joltT = w.time; if (this.jolt > smash(this.spec) && !this.broken) this.shatter(w); }
   shatter(w: PWorld) { this.broken = this.wrecked = true; this.crew = 0; for (let i = 0; i < this.water.length; i++) this.water[i] = Math.max(this.water[i], 0.35); w.emit({ t: 'pièces', ship: this }); this.masts.forEach((_, i) => this.fell(i, 0.8 + w.rng.next() * 2, w.rng.range(0, TAU), w)); this.lose(w); } wrecked = false;
   lose(w: PWorld) { if (this.lost) return; this.lost = true; w.note(this, this.wrecked ? 'mis en pièces, coule' : this.broken ? 'explose !' : this.over ? 'chavire, coque en l’air' : Math.abs(this.roll) > 0.8 ? 'chavire et coule' : 'coule', 2); w.emit({ t: 'coule', ship: this }); }
   explode(w: PWorld) { if (this.broken) return; this.broken = true; this.crew = 0; for (let i = 0; i < NS; i++) { this.fire[i] = Math.max(this.fire[i], 0.7); this.water[i * 2] = Math.max(this.water[i * 2], 0.4); this.water[i * 2 + 1] = Math.max(this.water[i * 2 + 1], 0.4); } this.vy += 3; w.emit({ t: 'explosion', ship: this, p: this.world(0, 1, this.magF) }); this.masts.forEach((_, i) => this.fell(i, 1 + w.rng.next() * 3, w.rng.range(0, TAU), w)); this.lose(w); }
@@ -163,7 +164,7 @@ export class PShip {
     w.emit({ t: 'mât', ship: this, mast: i, p: this.world(0, pdeck(this.spec, m.f) + m.top, m.f) }); if (!this.broken) w.note(this, m.top < m.h * 0.42 ? `${m.name.toLowerCase()} abattu !` : `${m.name.toLowerCase()} brisé en haut`, 1);
   }
   hole(x: number, y: number, f: number, cal: number, w: PWorld, burst = false) {
-    const s: 0 | 1 = x >= 0 ? 1 : 0, sec = this.sec(f), r = burst ? 1.15 : 0.2 + cal * 0.0085, h: Hole = { x, y, f, s, sec, r, a: burst ? 0.15 : 0.017 + cal * 0.0011, plug: 0, burst }; this.holes.push(h); this.strain += (cal / 18) * this.guard; w.tally.hole(this, cal); w.emit({ t: 'trou', hole: h, ship: this });
+    const s: 0 | 1 = x >= 0 ? 1 : 0, sec = this.sec(f), r = burst ? 1.15 : 0.2 + cal * 0.0085, h: Hole = { x, y, f, s, sec, r, a: burst ? 0.15 : 0.017 + cal * 0.0011, plug: 0, burst }; this.holes.push(h); this.strain += (cal / 18) * this.guard * (1 - SAGA.hull * this.stout); w.tally.hole(this, cal); w.emit({ t: 'trou', hole: h, ship: this });
     if (!burst && (this.wear[sec * 2 + s] += cal / 18) > BURST) { this.wear[sec * 2 + s] = 0; w.note(this, 'un pan de coque cède', 2); this.hole(x, y * 0.6, f, cal, w, true); }
     return h;
   }
@@ -249,7 +250,7 @@ export class PWorld {
   // ------- Tir -------
   /** Bordée : toutes les pièces chargées du bord `side` qui portent sur le point visé. Rend le nombre de coups partis. */
   broadside(s: PShip, side: 0 | 1, aim: Aim, ammo: Ammo, err = 1, /** toutes les pièces chargées partent, même hors de l'axe : elles tirent alors au plus près du point visé */ free = false) {
-    if (!s.alive) return 0; this.where(aim, P); /* au vent, la fumée part vers l'ennemi : on vise et on recharge mieux ; dans la tempête, tout le monde tire moins juste */ const up = gage(s.pos, P, this.windTo); err *= (1 - GAGE.err * up) * (1 + GALE.err * this.gale); const L = s.guns.filter(g => (g.s === side || g.m) && g.ok && g.cd <= 0 && (free || this.bears(s, g, P))); L.sort((a, b) => b.f - a.f); const v = this.tally.salvo(s, L.length); L.forEach((g, i) => { g.cd = (g.m ? MORTAR.reload : s.spec.reload) * s.lag * (1 - GAGE.load * up) * this.rng.range(0.95, 1.12); this.shots.push({ v, n: L.length, g, s, t: 0.02 + i * (g.m ? 0.4 : Math.min(0.055, 2.4 / L.length)) + this.rng.next() * 0.05, aim, ammo, err }); }); return L.length;
+    if (!s.alive) return 0; this.where(aim, P); /* au vent, la fumée part vers l'ennemi : on vise et on recharge mieux ; dans la tempête, tout le monde tire moins juste */ const up = gage(s.pos, P, this.windTo); err *= (1 - SAGA.aim * s.drill) * (1 - GAGE.err * up) * (1 + GALE.err * this.gale); const L = s.guns.filter(g => (g.s === side || g.m) && g.ok && g.cd <= 0 && (free || this.bears(s, g, P))); L.sort((a, b) => b.f - a.f); const v = this.tally.salvo(s, L.length); L.forEach((g, i) => { g.cd = (g.m ? MORTAR.reload : s.spec.reload) * s.lag * (1 - SAGA.load * s.drill) * (1 - GAGE.load * up) * this.rng.range(0.95, 1.12); this.shots.push({ v, n: L.length, g, s, t: 0.02 + i * (g.m ? 0.4 : Math.min(0.055, 2.4 / L.length)) + this.rng.next() * 0.05, aim, ammo, err }); }); return L.length;
   }
   /** Carcasse qui arrêterait la bordée avant le point visé : on suit la vraie courbe de trois boulets, et il faut qu'au moins deux soient arrêtés. */
   blocked(s: PShip, side: 0 | 1, aim: Aim, ammo: Ammo = 'boulet'): PShip | null {
