@@ -28,7 +28,7 @@ const isle = (side: 0 | 1): Isle => (side ? { x: 0, z: -260, r: 300, h: 125, see
 const LOTS: [number, number][] = [...[-0.42, 0.42, -0.14, 0.14, -0.7, 0.7, -1.02, 1.02].map(a => [a, 66] as [number, number]), ...[-0.2, 0.2, -0.58, 0.58].map(a => [a, 48] as [number, number]), ...[-1.36, 1.36, -1.66, 1.66].map(a => [a, 65] as [number, number])];
 const HOMES = 5;
 /** Les plus aguerris du camp, un par navire au plus tant qu'il y a le choix. */
-export function elders(c: Camp, n: number) { const L = Object.values(c.u).flatMap(u => [...u.fig].sort((a, b) => b.b - a.b).map((fig, i) => ({ fig, ship: u.name, i }))).filter(o => o.fig.b > 0); return L.sort((a, b) => b.fig.b - b.i * 1.5 - (a.fig.b - a.i * 1.5) || a.ship.localeCompare(b.ship)).slice(0, n); }
+export function elders(c: Camp, n: number) { const L = [...Object.values(c.u), ...(c.shore ? [{ name: 'à terre', fig: c.shore.fig }] : [])].flatMap(u => [...u.fig].sort((a, b) => b.b - a.b).map((fig, i) => ({ fig, ship: u.name, i }))).filter(o => o.fig.b > 0); return L.sort((a, b) => b.fig.b - b.i * 1.5 - (a.fig.b - a.i * 1.5) || a.ship.localeCompare(b.ship)).slice(0, n); }
 export function haven(side: 0 | 1, room: number, S = saga()): Haven {
   const camp = S.camps[side], two = has(camp, 'quai'), most = room + (two ? 1 : 0), i = isle(side), at = { x: 0, z: shore(i) - 36 }, own = elders(camp, LOTS.length);
   const houses = LOTS.slice(0, Math.max(HOMES, own.length)).map(([a, r], k) => { const s = Math.sin(a) * r, f = -Math.cos(a) * r; return { s, f, ry: a * -0.9, w: 6 + ((k * 7) % 4) * 0.6, l: 7.5 + ((k * 5) % 3), owner: own[k] ?? null }; });

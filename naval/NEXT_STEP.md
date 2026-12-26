@@ -169,6 +169,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Lieux : port (navires de la saga à quai et au mouillage), maisons (une par marin aguerri, 16 au plus), salle des coffres, faits d'armes (figure de proue par grand navire vaincu, dernières batailles), cimetière, travaux.
 - Or (`Camp.gold`) : 100 pièces par coffre rapporté (`COFFER`), 500 par tentacule de Kraken vendu (`PRICE`, réserve dans `tresor.ts`). Coffres : victoire 2, grand navire perdu par l'autre camp 1, objectif rempli 2 ou 3 (`bounty`).
 - L'or bâtit 7 ouvrages, de 400 à 3 000 pièces (`WORKS`). Décidé par Vincent : agrandir l'île et le port. Aucun effet au combat, et rien pour les navires sans son accord. Le roi bâtit tout seul (`reign`).
+- L'équipage du joueur le suit d'un bateau à l'autre (demandé par Vincent, `embark` dans `saga.ts`) : les anciens embarquent d'abord, ceux qui n'ont pas de place attendent à terre (`Camp.shore`) et remplacent les recrues suivantes ; l'équipage qui était à bord passe sur l'ancien navire. La solidité reste au navire. Pas de fiche par marin (Vincent) : un niveau par équipage et huit noms au plus.
 - Niveaux d'équipage : `perks` donne les gains en pour cent, montrés avant de partir et au bilan, avec le barème des grades.
 - Sans équipage gardé : chasseurs rivaux (`side > 1`), brûlots (`fuse`), marchands et porteurs d'or des objectifs.
 - Reste : avis de Vincent, fluidité sur un vrai iPhone, attaques d'îles (demandées pour plus tard).

@@ -23,7 +23,9 @@ export interface Unit {
   /** modèle (specs) */ id: string; name: string; /** batailles de suite à flot */ b: number; /** batailles en tout, navires perdus, marins morts */ all: number; lost: number; dead: number; /** ennemis mis hors de combat */ sunk: number;
   /** marins par batailles survécues, de 0 à SAGA.top ; les figures en font partie */ men: number[]; fig: Figure[];
 }
-export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'île */ chests: number; /** pièces d'or à dépenser, ouvrages bâtis (travaux.ts) */ gold: number; built: string[]; dead: number; sunk: number; /** grands navires vaincus par ce camp : nom, nombre de fois */ prizes: Record<string, number>; /** dernières figures tombées */ graves: Grave[] }
+/** Des marins : par batailles survécues, dont les figures. */
+export interface Crowd { men: number[]; fig: Figure[] }
+export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'île */ chests: number; /** pièces d'or à dépenser, ouvrages bâtis (travaux.ts) */ gold: number; built: string[]; /** navire où se trouve l'équipage du joueur, et ses anciens restés à terre faute de place */ aboard?: string; shore?: Crowd; dead: number; sunk: number; /** grands navires vaincus par ce camp : nom, nombre de fois */ prizes: Record<string, number>; /** dernières figures tombées */ graves: Grave[] }
 /** Une tombe : nom, navire, batailles survécues, numéro de la bataille fatale. */
 export interface Grave { n: string; s: string; b: number; at: number }
 /** Une bataille au journal de bord. `win` : 1 victoire, -1 défaite. */
@@ -61,7 +63,7 @@ export function recruit(id: string, name: string, side: number, crew: number, r:
   const fig: Figure[] = []; for (let i = 0; i < faces(crew); i++) fig.push({ n: baptize(side, fig, r), r: i, b: 0 }); const men = Array(SAGA.top + 1).fill(0); men[0] = crew;
   return { id, name, b: 0, all: 0, lost: 0, dead: 0, sunk: 0, men, fig };
 }
-const heads = (u: Unit) => u.men.reduce((a, n) => a + n, 0);
+const heads = (u: { men: number[] }) => u.men.reduce((a, n) => a + n, 0);
 /** Ce qu'apporte une expérience de 0 à 1, en pour cent gagnés. */
 export const perks = (k: number): [string, number][] => [['Précision', SAGA.aim], ['Recharge', SAGA.load], ['Réparations', SAGA.mend], ['Hommes épargnés', SAGA.spare]].map(([l, v]) => [l as string, Math.round((v as number) * k * 100)]);
 /** Expérience de l'équipage, 0 à 1. */
@@ -84,6 +86,23 @@ export function age(u: Unit, side: number, alive: number, lost: boolean, r: Rand
   u.all++; u.dead += dead; u.b = lost ? 0 : u.b + 1; if (lost) u.lost++; return { u, dead, fallen, fresh, before, after: rank(u), lost };
 }
 
+// ------- L'équipage du joueur le suit -------
+/** Prend dans `pool` de quoi armer un navire de `crew` marins, les plus anciens d'abord ; des recrues complètent. `rest` : les anciens restés à terre. */
+function board(pool: Crowd, side: number, crew: number, r: Rand): { on: Crowd; rest: Crowd } {
+  const top = SAGA.top, lvl = (f: Figure) => Math.min(top, f.b), n = faces(crew), old = [...pool.fig].sort((a, b) => b.b - a.b).filter((f, i, L) => L.findIndex(q => q.n === f.n) === i) /* deux homonymes : un seul garde son nom */, go = old.slice(0, n), stay = old.slice(n), on = Array(top + 1).fill(0) as number[], rest = [...pool.men];
+  for (const f of go) { on[lvl(f)]++; rest[lvl(f)]--; } let need = crew - go.length; for (let k = top; k >= 0 && need > 0; k--) { const t = Math.min(need, Math.max(0, rest[k] - stay.filter(f => lvl(f) === k).length)); on[k] += t; rest[k] -= t; need -= t; } on[0] += need;
+  /* chacun garde son rôle s'il est libre */ const slot = Array<Figure | undefined>(n), left: Figure[] = []; for (const f of go) if (f.r < n && !slot[f.r]) slot[f.r] = f; else left.push(f); const fig: Figure[] = [];
+  for (let i = 0; i < n; i++) { const f = slot[i] ?? left.shift(); if (f) fig.push({ ...f, r: i }); else { fig.push({ n: baptize(side, [...go, ...fig], r), r: i, b: 0 }); } } /* une figure recrutée compte parmi les novices du bord */ const novices = fig.filter(f => !f.b).length; if (on[0] < novices) { let d = novices - on[0]; on[0] = novices; for (let k = 1; k <= top && d > 0; k++) { const t = Math.min(d, on[k] - fig.filter(f => lvl(f) === k).length); if (t > 0) { on[k] -= t; rest[k] += t; d -= t; } } }
+  /* les novices en trop repartent */ rest[0] = 0; return { on: { men: on, fig }, rest: { men: rest, fig: stay.filter(f => f.b > 0) } };
+}
+/** L'équipage du joueur monte à bord du navire `name` ; celui qui s'y trouvait prend sa place sur l'ancien. Sur le même navire, les anciens restés à terre remplacent des recrues. */
+export function embark(g: Saga, id: string, name: string, crew: number, r: Rand = Math.random): Unit {
+  const c = g.camps[0], from = c.u[c.aboard ?? g.log[g.log.length - 1]?.ship ?? '']; let to = c.u[name]; if (!to || to.id !== id || heads(to) !== crew) to = c.u[name] = recruit(id, name, 0, crew, r); const shore = c.shore ?? { men: Array(SAGA.top + 1).fill(0) as number[], fig: [] }, moved = from && from !== to; c.aboard = name; if (!moved && !heads(shore)) return to;
+  const crowd = moved ? from : to, mine = board({ men: crowd.men.map((n, i) => n + shore.men[i]), fig: [...crowd.fig, ...shore.fig] }, 0, crew, r); if (moved) { const theirs = board(to, 0, heads(from), r).on; from.men = theirs.men; from.fig = theirs.fig; } to.men = mine.on.men; to.fig = mine.on.fig; c.shore = mine.rest; return to;
+}
+/** L'équipage tel qu'il sera à bord, sans rien changer, et les anciens qui attendent à terre. */
+export function boarding(id: string, name: string, crew: number, g: Saga = saga()): { u: Unit; ashore: number } { const c = g.camps[0], q = { ...g, camps: [JSON.parse(JSON.stringify(c)) as Camp, g.camps[1]] as [Camp, Camp] }, u = embark(q, id, name, crew); return { u, ashore: q.camps[0].shore ? heads(q.camps[0].shore) : 0 }; }
+
 // ------- Une bataille -------
 interface Entry { s: PShip; u: Unit; side: 0 | 1 }
 /** Fin de bataille : ce que le bilan raconte. */
@@ -91,7 +110,8 @@ export interface Tale0 { fates: Map<PShip, Fate>; deed: Deed; /** par camp : mor
 /** Lie les navires d'une guerre totale à leurs équipages. */
 export class Muster {
   list: Entry[] = []; tale: Tale0 | null = null;
-  constructor(private g: Saga, private w: PWorld, private r: Rand = Math.random) {
+  constructor(private g: Saga, private w: PWorld, private r: Rand = Math.random, /** navire du joueur : son équipage l'y suit */ me: PShip | null = null) {
+    if (me) embark(g, me.spec.id, me.name, me.spec.crew, r);
     const seen = new Map<string, number>(); for (const s of w.ships) { if (s.side > 1 || (s as { fuse?: number | null }).fuse != null) continue; /* chasseurs rivaux et brûlots : sans équipage gardé */ const side = s.side as 0 | 1, k0 = s.name, c = (seen.get(side + k0) ?? 0) + 1; seen.set(side + k0, c); const key = c > 1 ? `${k0} ${c}` : k0, U = g.camps[side].u; let u = U[key]; if (!u || u.id !== s.spec.id || heads(u) !== s.spec.crew) u = U[key] = recruit(s.spec.id, s.name, side, s.spec.crew, r); this.list.push({ s, u, side }); s.drill = drill(u); s.stout = stout(u); }
   }
   of(s: PShip) { return this.list.find(e => e.s === s)?.u ?? null; } /** camp de départ */ camp(s: PShip) { return this.list.find(e => e.s === s)?.side ?? s.side; }
