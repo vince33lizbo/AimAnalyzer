@@ -40,3 +40,5 @@
 - 2026-12-26 : réunion de naval/pirate 441a686 (Le Léviathan) et de 13cbe5f (publication de l'appli : garde le dossier ami/).
 
 - 2026-12-26 : réunion de naval/pc ba8a03d (qualité automatique calée sur la RTX 4060 Ti de Vincent, sillages et reflet allégés). Ancien fichier riche-KDId8K7t.js gardé une version sur la page, à retirer à la prochaine.
+
+- 2026-12-26 : réunion de naval/pc 04da957 (mesure de la carte graphique allongée, Ultra choisie sur la machine de Vincent).
