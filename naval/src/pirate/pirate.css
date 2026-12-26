@@ -28,3 +28,6 @@
 @container (max-height:480px){#pir .vent{left:calc(var(--sl) + 246px);gap:6px}#pir .vent canvas{width:62px!important;height:62px!important}#pir .vent>div{font-size:11px}#pir .vent b{font-size:12px}}
 
 #pir .repa{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:2px}#pir .repa b{font-weight:600}#pir .repa em{font-style:normal;font-size:10.5px;opacity:.85;white-space:nowrap}#pir .repa.abri:not(.on){box-shadow:inset 0 0 0 2px #7fd68c}#pir .repa.abri:not(.on) em{color:#7fd68c;opacity:1}
+/* Brûlots : au-dessus du harpon */
+#pir .brulot{position:absolute;right:calc(var(--sr) + 244px);bottom:calc(var(--sb) + 78px);width:92px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;border-radius:5px}#pir .brulot[hidden],#pir.fini .brulot,#pir.apied .brulot,#pir.ciel-on .brulot{display:none}#pir .brulot b{font-size:15px}#pir .brulot em{font-style:normal;font-size:11px;white-space:nowrap}#pir .brulot.on{background:#b4501a;color:#fff;border-color:#ffae5c}
+@container (max-height:480px){#pir .brulot{right:calc(var(--sr) + 218px);bottom:calc(var(--sb) + 74px);width:84px;height:50px}}

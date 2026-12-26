@@ -154,3 +154,8 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/bilan.ts` et `bilan.css` : onglets Mes exploits, Honte, Les deux camps, Palmarès, Carrière. Ouvert en fin de bataille, depuis la pause et depuis le bilan de la vue du ciel. Verdicts du tableau de la honte : `verdict`.
 - Carrière et records : gardés sur l'appareil (`merdefer.pirate.carriere`), ajoutés seulement quand une bataille va au bout.
 - Reste : avis de Vincent, essai sur un vrai iPhone.
+
+## Brûlots (2026-12-26)
+- `src/pirate/brulots.ts` : un lougre sans équipage (`PShip.fuse`) lancé du bord regardé, vers le navire désigné, sinon droit devant. Il explose au premier navire touché, ami compris, incendie tout à moins de `FIRE.r` mètres et saute sur place si on le met en pièces. Il ne compte dans aucune flotte (`Armada.up`, `Tally.out`, `Tally.point`).
+- Bouton « Brûlot », touche N. Quatre par camp ; le roi lance les siens (`KING`, par difficulté), les pirates aussi quand on regarde.
+- Statistiques : `Rec.fires`, `Rec.burnt`, et `oops.burnt` au tableau de la honte. Un incendie de brûlot est maîtrisé après `FIRE.burn` secondes. Tests : `tests/brulots.test.ts`.
