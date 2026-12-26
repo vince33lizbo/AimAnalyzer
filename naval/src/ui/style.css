@@ -151,11 +151,10 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 #nuk svg{width:46%;height:46%;fill:currentColor}#nuk span{font-size:12px}
 #nuk.pret{color:#17130a;background:radial-gradient(circle,#ffd23f 78%,#17130a 79%);animation:nuk 1.3s ease-in-out infinite}#nuk.pret.on{animation:none;background:radial-gradient(circle,#fff 78%,#17130a 79%)}#nuk.fly{color:var(--en)}
 @keyframes nuk{50%{box-shadow:0 0 0 7px rgba(255,210,63,.32)}}
-#nukp{left:50%;bottom:150px;transform:translateX(-50%);padding:9px 11px;display:flex;gap:18px;align-items:center;white-space:nowrap;z-index:3;background:rgba(7,16,22,.9);border-color:#ffd23f}#nukp b{font-size:17px}#nukp .seg{flex-wrap:nowrap;gap:5px}#hud #nukp button{padding:12px 14px}#hud #nukp .go{padding:12px 20px;background:#ffd23f;border-color:#ffd23f;font-size:17px}
-#hud.fly #nuk{right:320px;bottom:12px}#hud.fly #nukp{top:8px;bottom:auto}#hud.alert #nukp{top:176px;bottom:auto}
+#hud.fly #nuk{right:320px;bottom:12px}
 @container (max-width:1260px) or (max-height:640px){#nuk{right:200px;bottom:236px;width:62px;height:62px}#hud.fly #nuk{right:266px}}
-@container (max-height:480px){#hud #nuk{right:auto;left:10px;bottom:44px;width:60px;height:60px;padding:0}#nukp{bottom:96px;left:calc(50% - 40px);gap:12px;padding:6px 8px}#nukp b{font-size:14px}#hud #nukp button{padding:11px 10px}#hud #nukp .go{padding:11px 16px;font-size:15px}#hud.fly #nuk{left:auto;right:226px;bottom:50px}#hud.alert #nukp{top:80px;bottom:auto}#hud.fly #nukp{left:calc(50% + 40px);top:6px}}
-@container (max-width:600px) and (min-height:481px){#nuk{right:10px;bottom:424px}#nukp{left:8px;right:8px;transform:none;bottom:400px;flex-direction:column;align-items:stretch;z-index:4}}
+@container (max-height:480px){#hud #nuk{right:auto;left:10px;bottom:44px;width:60px;height:60px;padding:0}#hud.fly #nuk{left:auto;right:226px;bottom:50px}}
+@container (max-width:600px) and (min-height:481px){#nuk{right:10px;bottom:424px}}
 @media (prefers-reduced-motion:reduce){#nuk.pret{animation:none}#nukf{background:rgba(255,250,240,.45)}}
 #nukc{position:absolute;inset:0;z-index:6;border:solid #000;border-width:7cqh 0;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}#nukc span{padding:0 0 10px;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000}#app.film #hud>*:not(#msg),#app.film #ov{visibility:hidden}#app.film #hud #msg{visibility:visible;top:auto;bottom:16cqh}
 #fire small{display:block;font-size:11px;font-weight:600;line-height:1.1;color:#ffd9a8}#fire small:empty{display:none}#hud .tir #fire.non{background:#4a2a24;border-color:#8d5a4c;padding-top:3px;padding-bottom:3px}.tir #fire{min-height:42px}
@@ -165,3 +164,9 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 .home-in nav button:not(.gros){padding-top:clamp(9px,1.6cqh,14px);padding-bottom:clamp(9px,1.6cqh,14px)}
 .home-in{max-width:calc(380px + 10cqw)}
 @container (max-height:480px){.home-in{padding-top:3cqh;padding-bottom:10px;gap:9px}.home-in h1{font-size:34px}.home-in h1+p{margin-top:3px!important;max-width:none!important;font-size:13px!important}.home-in nav button.gros{padding:9px 14px;margin-bottom:6px}.home-in nav button.gros b{font-size:21px}.home-in nav button:not(.gros){padding-top:7px;padding-bottom:7px}}
+/* Bombardier et contre-missile en vol */
+#nuk.dispo{color:#ffd23f}
+#hud.fly #def{right:auto;left:50%;bottom:20px;transform:translateX(-50%)}
+#nuk span{white-space:nowrap}
+@container (max-height:480px){#hud.fly #def{left:calc(50% + 62px);bottom:10px}#nuk span{font-size:10px}}
+#app.film #fly{display:none!important}

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Engine } from './engine';
 import { type FX, K } from './fx';
 import { GLSL_FOG, GLSL_NOISE_T, GLSL_PANO, U, pick } from './glsl';
-import { missileGeo } from './parts';
+import { Geo, MAT, colr } from './geo';
 import { steelMaterial, steelUniforms } from './steel';
 import { NUKE, type NukeShot } from '../sim/nuke';
 import type { World } from '../sim/world';
@@ -45,13 +45,15 @@ void main(){vec3 E=cameraPosition-vW;float D=length(E);vec3 V=E/D;float fp=lengt
  float a=smoothstep(.02,wet?1.:.5,abs(dot(normalize(vN),V))+(fine-.5)*(wet?.5:.3));float th=smoothstep(${(CLOUD * 0.5).toFixed(1)},${CLOUD.toFixed(1)},uB)*1.25;a*=smoothstep(th-.25,th+.02,h*.7+fine*.3);
  if(vK>2.5)a*=.42*smoothstep(3.,6.,uB)*smoothstep(24.,12.,uB)*(.35+vH);if(vK>.5&&vK<1.5)a*=smoothstep(.15,.7,uB);
  if(a<.03)discard;o=vec4(fogAt(c,vW,cameraPosition)*a,a);}`;
+/** Bombe : corps trapu, bande jaune, empennage. Le nez regarde vers -z. */
+function bombGeo() { const b = new Geo(), m = colr(0.2, 0.22, 0.2, 0.5, 0), y = colr(0.7, 0.5, 0.03, 0.5, 0); b.sphere(0, 0, 2.2, 0.75, m, 16); b.tube([0, 0, -2.2], [0, 0, 1], 0.75, 0.75, 18, m); b.tube([0, 0, -1.4], [0, 0, -1], 0.77, 0.77, 18, y); b.tube([0, 0, 1], [0, 0, 3], 0.75, 0.32, 18, m); for (let i = 0; i < 4; i++) { const a = (i + 0.5) * 1.5708, c = Math.cos(a), s = Math.sin(a); b.obox([c * 0.75, s * 0.75, 2.6], [c * 0.55, s * 0.55, 0], [-s * 0.05, c * 0.05, 0], [0, 0, 0.6], MAT.paintD); } return b.all(); }
 export class NukeView {
   private g = new THREE.Group(); private cloud: THREE.Mesh; private dome: THREE.Mesh; private mis: THREE.Mesh; private light: THREE.PointLight | null = null; private seen = 0; private born = 0; private d = 0; private pos = new THREE.Vector3(); private u; private ud = { uA: { value: 0 } }; /** âge du nuage affiché, -1 si aucun */ t = -1;
   constructor(private e: Engine, private fx: FX, private w: World) {
     this.u = { ...pick('uNoi', 'uSunDir', 'uSunCol', 'uAmb', 'uPano', 'uFog', 'uUnder', 'uWater'), uB: { value: 0 }, uR: { value: 1 }, uH: { value: 1 }, /** atténuation de nuit, quand l'exposition est poussée */ uX: { value: 1 }, uG: { value: new THREE.Vector3() }, uDrift: { value: new THREE.Vector2() } }; const blend = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
     this.cloud = new THREE.Mesh(cloudGeo(clamp(e.q.lod, 0.7, 1.3)), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, ...blend, side: THREE.DoubleSide, uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG })); this.cloud.renderOrder = 18;
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 14, 0, TAU, 0, Math.PI / 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, ...blend, depthWrite: false, side: THREE.DoubleSide, uniforms: this.ud, vertexShader: `out vec3 vN,vW;void main(){vec4 p=modelMatrix*vec4(position,1.);vW=p.xyz;vN=normalize(position);gl_Position=projectionMatrix*viewMatrix*p;}`, fragmentShader: `precision highp float;in vec3 vN,vW;layout(location=0) out vec4 o;uniform float uA;void main(){float f=1.-abs(dot(normalize(vN),normalize(cameraPosition-vW)));o=vec4(vec3(7.,7.2,7.5)*uA*(pow(f,5.)*.55+.018),pow(f,5.)*uA*.2);}` })); this.dome.renderOrder = 21;
-    this.mis = new THREE.Mesh(missileGeo('ssmh').all(), steelMaterial(steelUniforms(), {}, true)); this.mis.scale.setScalar(2.2); for (const m of [this.cloud, this.dome, this.mis]) { m.frustumCulled = false; m.visible = false; this.g.add(m); } e.scene.add(this.g);
+    this.mis = new THREE.Mesh(bombGeo(), steelMaterial(steelUniforms(), {}, true)); this.mis.scale.setScalar(2.2); for (const m of [this.cloud, this.dome, this.mis]) { m.frustumCulled = false; m.visible = false; this.g.add(m); } e.scene.add(this.g);
   }
   update(dt: number, cam: THREE.Vector3) {
     const s = this.w.nukes.shot, p = this.w.ocean.pulse, fx = this.fx; U.uNuke.value.set(p?.x ?? 0, p?.z ?? 0, p?.r ?? 0, p?.a ?? 0); this.mis.visible = !!s && s.b < 0; if (s && s.b < 0) this.flight(s, dt, cam);
@@ -72,10 +74,10 @@ export class NukeView {
     for (let i = 0; i < this.fx.n(44); i++) { const a = rnd() * TAU, q = 160 + rnd() * 160, v = 40 + rnd() * 75; P.add({ x: x + Math.cos(a) * q, y: 12 + rnd() * 30, z: z + Math.sin(a) * q, vx: Math.cos(a) * v, vy: 5 + rnd() * 7, vz: Math.sin(a) * v, s0: 70, s1: 170 + rnd() * 130, life: 9 + rnd() * 9, kind: K.Smoke, c: [0.8, 0.84, 0.87], a: 0.7, heat: i % 3 ? 0 : 0.7, drag: 0.16, wind: 0.4, delay: 0.2 + rnd() * 1.4 }); }
     for (let i = 0; i < this.fx.n(14); i++) { const a = rnd() * TAU, q = 140 + rnd() * 330; P.add({ x: x + Math.cos(a) * q, y: -5, z: z + Math.sin(a) * q, s0: 60, s1: 190 + rnd() * 150, life: 6 + rnd() * 4, kind: K.Column, c: [0.86, 0.9, 0.93], a: 0.85, wind: 0.1 }); }
   }
+  /** Bombe en chute : grossie avec la distance pour rester visible, traînée blanche légère et feu de position. */
   private flight(s: NukeShot, dt: number, cam: THREE.Vector3) {
-    const D = s.pos.distanceTo(cam), sp = s.vel.length(), d = V.copy(s.vel).normalize(); this.mis.position.copy(s.pos); this.mis.quaternion.setFromUnitVectors(FW, d); this.mis.scale.setScalar(2.2 + D * 0.0005); this.d += sp * dt; const step = 14 + D * 0.007; let n = 0;
-    while (this.d > step && n++ < 8) { this.d -= step; const r = this.d / Math.max(1, sp); this.fx.parts.add({ x: s.pos.x - s.vel.x * r - d.x * 10, y: Math.max(1, s.pos.y - s.vel.y * r - d.y * 10), z: s.pos.z - s.vel.z * r - d.z * 10, vx: (rnd() - 0.5) * 3, vy: s.t < 1.5 ? -8 : 0, vz: (rnd() - 0.5) * 3, s0: 3, s1: 15 + rnd() * 9 + D * 0.0012, life: 12 + rnd() * 6, kind: K.Smoke, c: [0.86, 0.85, 0.83], a: 0.72, heat: 1.1, drag: 1.4, wind: 0.7 }); }
-    if (n >= 8) this.d = 0; const G = 9 + D * 0.0028; this.fx.parts.add({ x: s.pos.x - d.x * 9, y: s.pos.y - d.y * 9, z: s.pos.z - d.z * 9, s0: G, s1: G, life: dt * 1.4 + 0.001, kind: K.Glow, c: [40, 20, 7], a: 1, wind: 0 }); if (s.t < 1.2) this.fx.flash(s.pos, 40000); void sat;
+    const D = s.pos.distanceTo(cam), d = V.copy(s.vel).normalize(); this.mis.position.copy(s.pos); this.mis.quaternion.setFromUnitVectors(FW, d); this.mis.scale.setScalar(1.6 + D * 0.0012); this.d += s.vel.length() * dt; const step = 16 + D * 0.007;
+    if (this.d > step) { this.d = 0; this.fx.parts.add({ x: s.pos.x, y: s.pos.y + 3, z: s.pos.z, s0: 1.5, s1: 6 + D * 0.0012, life: 7, kind: K.Smoke, c: [0.9, 0.9, 0.9], a: 0.45, drag: 1.4, wind: 0.7 }); } if (s.t % 0.7 < 0.2) this.fx.parts.add({ x: s.pos.x, y: s.pos.y, z: s.pos.z, s0: 2 + D * 0.003, s1: 2 + D * 0.003, life: dt * 1.4 + 0.001, kind: K.Glow, c: [30, 3, 1.5], a: 1, wind: 0 });
   }
   dispose() { this.dark(); U.uNuke.value.set(0, 0, 0, 0); U.uNukeL.value.set(0, 0, 0, 0); for (const m of [this.cloud, this.dome, this.mis]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.g.removeFromParent(); }
 }

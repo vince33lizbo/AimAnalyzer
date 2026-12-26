@@ -13,15 +13,17 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Tirs : une traînée ne part jamais de derrière la bouche (`Tr.age` dans `fx.ts`) et suit la vitesse du tireur. Avions, hélicoptère et navires. Le canon de l'hélicoptère est sur une tourelle stabilisée (`lay()`).
 - Écran allégé par défaut (`settings.hud` : `simple` ou `complet`). Le haut et le centre restent libres pour les alertes de missile. Au toucher, on change d'arme en appuyant sur l'arme affichée.
 
-**Arme nucléaire** (branche `naval/nucleaire`)
-- Réservée au joueur. `src/sim/nuke.ts` : jauge, vol, souffle, dégâts, vague ; tous les réglages sont dans `NUKE`. `src/game/nuke.ts` : nombre par mode (`STOCK`), choix de la cible, caméra de frappe, ralenti. `src/render/nuke.ts` : nuage. `src/ui/nuke.ts` : bouton, panneau, cercles.
-- Bouton rond jaune ou touche K, puis « Autre cible » et « Lancer ». Le missile ne peut pas être intercepté : à revoir avec le système antimissile si l'ennemi en reçoit un jour.
-- Le nuage est un seul maillage, créé avec la scène et donc préparé au chargement : aucun programme graphique n'est compilé pendant le combat.
-- La vague (`ocean.pulse`) est commune au dessin et à la physique : elle soulève vraiment les navires.
-- Jamais vérifié : sons à l'écoute, vrai téléphone.
+**Mode moderne arcade** (branche `naval/moderne`, retours de Vincent du 2026-12-26)
+- Bombe nucléaire : plus de charge ni de stock. Le bouton « Bombe » (ou le hangar) appelle un bombardier qui arrive en vol derrière la flotte (`Pilot.bomber`, `World.addAir`) ; une bombe par bombardier, on peut en rappeler un 25 s après l'explosion. Aucun navire n'en porte : l'ordinateur ne peut pas en avoir. Absent de la campagne et de la simulation (`NONE`, `src/game/nuke.ts`). Réglages : `NUKE` (`src/sim/nuke.ts`), amis touchés à 35 % (`mercy`).
+- Contre-missile en vol : même bouton et mêmes couleurs qu'à bord, zones plus courtes (`FLY`, `FLY_CAP`, `FLY_RELOAD` dans `defense.ts`). L'appareil du joueur encaisse deux missiles ; les canons l'usent seulement (`Aircraft.damage`), et il se remet doucement après 5 s de répit.
+- Munitions infinies pour le navire et l'appareil du joueur hors simulation (`World.endless`, `Flight`). Seules les cadences limitent.
+- Canon d'avion : les obus filent vers la cible choisie (`Shell.seek`, `SWING` et `BLIND` dans `flight.ts`).
+- Combat aérien : quatre chasseurs déjà en l'air par porte-avions, patrouilles plus fournies, hangars regarnis, rafales au canon (`ai.ts`, `air.ts`, `war.ts`).
+- Borée (`offshore`) en guerre totale : plateforme géante au centre (`RIG` dans `session.ts`, `giant()` dans `terrainmesh.ts`), attaquée par la flottille ennemie, objectif facultatif. Autres bâtiments agrandis (`BIG`).
+- À confirmer par Vincent sur son iPhone : force du bombardier, contre-missile en vol, distances.
 
 **Missiles et tirs lointains** (branche `naval/missiles`)
-- Tir de missiles du joueur (Vincent : « je peux plus tirer de missile depuis les bateaux »). Causes : soutes des navires alliés vides en 2 min, donc rien à tirer après un changement de navire, et ennemis plus près que la portée minimale (2,5 à 4 km). En arcade, navire tenu par le joueur seulement : `CLOSE` 600 m, un missile rendu toutes les `RESTOCK` 18 s (`world.ts`), au moins une demi-dotation à la prise de commandement (`takeCommand`). `Game.why()` donne la raison affichée sur le bouton Feu. Choix de l'arme dès l'appui (Safari n'envoie pas de clic si un autre doigt est posé). Une cible coulée ou perdue est remplacée au tir. Tests : `tests/launch.test.ts`.
+- Tir de missiles du joueur (Vincent : « je peux plus tirer de missile depuis les bateaux »). Causes : soutes des navires alliés vides en 2 min, donc rien à tirer après un changement de navire, et ennemis plus près que la portée minimale (2,5 à 4 km). En arcade, navire tenu par le joueur seulement : `CLOSE` 600 m ; soutes sans fin depuis `naval/moderne`. `Game.why()` donne la raison affichée sur le bouton Feu. Choix de l'arme dès l'appui (Safari n'envoie pas de clic si un autre doigt est posé). Une cible coulée ou perdue est remplacée au tir. Tests : `tests/launch.test.ts`.
 - `src/game/defense.ts` : menaces qui visent le joueur, contre-missiles (`World.counter`, touche W en AZERTY), leurres, bilan. Zones de tir : `REACH`, `GREEN`, `LATE` (secondes avant l'impact).
 - `src/game/shots.ts` : suivi du missile et choix du point d'impact, lunette verrouillée (`GameCam.lock`), comptes rendus. `src/ui/combat.ts` : alerte, flèches, silhouettes, boutons, et missiles en approche pendant le vol (`CombatHud.air`).
 - `World.hands` : vrai quand le joueur tient son navire. Ses SAM automatiques et les leurres de l'escorte lui laissent alors les missiles qui le visent (`ESCORT`) ; canons rapprochés et leurres de dernière seconde restent automatiques. Les bancs sans écran n'y passent pas (`hands` faux).

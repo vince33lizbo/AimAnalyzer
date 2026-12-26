@@ -9,10 +9,10 @@ import { U } from '../render/glsl';
 import { clamp, damp, sat } from '../sim/core';
 export type FlyView = 'poursuite' | 'cockpit' | 'cible';
 export const VIEWS: FlyView[] = ['poursuite', 'cockpit', 'cible'];
-export const viewName = (v: FlyView, t: AirType) => (v === 'cockpit' ? (t === 'chasseur' || t === 'helico' ? 'Cockpit' : 'Caméra du drone') : v === 'cible' ? 'Suivi de cible' : 'Poursuite');
-const DIST: Record<AirType, number> = { chasseur: 21, dronec: 19, helico: 22, drone: 15 };
+export const viewName = (v: FlyView, t: AirType) => (v === 'cockpit' ? (t === 'chasseur' || t === 'helico' ? 'Cockpit' : t === 'bombardier' ? 'Caméra de nez' : 'Caméra du drone') : v === 'cible' ? 'Suivi de cible' : 'Poursuite');
+const DIST: Record<AirType, number> = { chasseur: 21, dronec: 19, helico: 22, drone: 15, bombardier: 52 };
 /** Œil du pilote, repère de l'appareil (x à droite, y en haut, z vers l'arrière). */
-export const EYE: Record<AirType, [number, number, number]> = { chasseur: [0, 1.06, -4.55], helico: [0.52, 0.42, -3.1], dronec: [0, -0.62, -5.0], drone: [0, -0.62, -3.5] };
+export const EYE: Record<AirType, [number, number, number]> = { chasseur: [0, 1.06, -4.55], helico: [0.52, 0.42, -3.1], dronec: [0, -0.62, -5.0], drone: [0, -0.62, -3.5], bombardier: [0, 1.5, -8.5] };
 const F = new THREE.Vector3(), R = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), P = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), ZERO = new THREE.Vector3();
 export class FlyCam {
   view: FlyView = 'poursuite'; zoom = 1; /** regard écarté de l'axe (radians), ramené au centre quand on lâche */ lx = 0; ly = 0; held = false; private lt = 0; private f = new THREE.Vector3(0, 0, -1); private u = new THREE.Vector3(0, 1, 0); private fov = 60; private fade = 0; private init = false; private seen = new THREE.Vector3(); noteT = 0; shakeOn = true;
@@ -24,7 +24,7 @@ export class FlyCam {
   get inside() { return this.view === 'cockpit'; }
   update(dt: number, w: World, v: WorldView, a: Aircraft, e: Engine) {
     const c = a.ctl!, cam = e.cam, heli = a.vtol, down = a.dead || a.gone, V = a.speed; this.fade = Math.min(1, this.fade + dt * 3.2); this.noteT -= dt; e.post.fade = this.fade; if (!this.held && (this.lt -= dt) < 0) { this.lx = damp(this.lx, 0, 3.6, dt); this.ly = damp(this.ly, 0, 3.6, dt); }
-    const view = down ? 'poursuite' : this.view; e.post.view = 0; const eye = a.type === 'drone' || a.type === 'dronec'; let fov = heli ? 58 : 58 + 13 * sat((V - 130) / 210) * (e.cam.aspect > 1.2 ? 1 : 0.5), near = 1.6; const tgt = view === 'cible' && c.target ? w.ent(c.target) : null;
+    const view = down ? 'poursuite' : this.view; e.post.view = 0; const eye = a.type !== 'chasseur' && !heli; let fov = heli ? 58 : 58 + 13 * sat((V - 130) / 210) * (e.cam.aspect > 1.2 ? 1 : 0.5), near = 1.6; const tgt = view === 'cible' && c.target ? w.ent(c.target) : null;
     if (down) { // l'appareil est perdu : la caméra le regarde tomber
       if (!a.gone) this.seen.copy(a.pos); P.copy(cam.position).addScaledVector(this.f, dt * 14); P.y = Math.max(P.y - dt * 4, 12, this.floor(w, P) + 6); T.copy(this.seen).sub(P); if (T.lengthSq() > 1) this.f.lerp(T.normalize(), Math.min(1, dt * 4)).normalize(); this.u.lerp(UP, Math.min(1, dt * 2)).normalize(); this.place(cam, P, this.f, this.u); fov = 52; }
     else if (view === 'cockpit') { const o = EYE[a.type]; P.set(o[0], o[1], o[2]).applyQuaternion(a.quat).add(a.pos); E.set(this.ly - (a.type === 'chasseur' ? 0.02 : 0.05), -this.lx, 0); cam.position.copy(P); cam.quaternion.copy(a.quat).multiply(Q.setFromEuler(E)); near = eye ? 0.4 : 0.05; fov = eye ? 46 : e.cam.aspect > 1.9 ? 58 : 64; this.f.set(0, 0, -1).applyQuaternion(a.quat); this.u.set(0, 1, 0).applyQuaternion(a.quat); }
