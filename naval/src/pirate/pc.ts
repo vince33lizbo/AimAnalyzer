@@ -27,7 +27,7 @@ export function nextFoe<T extends { id: number }>(sorted: T[], cur: T | null, di
 const V = new Vector3();
 /** Touche marquée M : elle n'est pas à la même place en AZERTY. */
 const mapKey = () => (keyName('Semicolon') === 'M' ? 'Semicolon' : 'KeyM');
-const condition = (s: PShip): [string, string] => {
+export const condition = (s: PShip): [string, string] => {
   if (s.broken) return ['Explosé', 'r']; if (s.lost) return ['Coule', 'r']; if (s.struck) return ['Se rend', 'a'];
   if (s.flood > 0.25) return ['Sombre', 'r']; if (s.fire.some(x => x > 0.2)) return ['En feu', 'r'];
   if (s.leaking) return ['Prend l’eau', 'a']; if (!s.masts.some(m => m.top > m.h * 0.42)) return ['Démâté', 'a']; return ['En état', 'g'];
@@ -56,7 +56,7 @@ export class Desk {
     el.append(this.ring, this.banner, this.fleet, this.chart, this.help);
   }
   private get foot(): Foot | null { const f = (this.p as unknown as { foot?: Foot | null }).foot; return f?.on ? f : null; }
-  private get live() { return this.on && this.p.active && !this.p.paused && !this.p.result && !this.panel; }
+  private get live() { return this.on && this.p.active && !this.p.paused && !this.p.result && !this.panel && !this.p.sky.on; }
   private get panel() { return !this.choice.hidden || !this.pans.hidden; }
   private mouse(e: PointerEvent) { return this.on && e.pointerType === 'mouse'; }
   private let() { this.firing = false; if (this.p) this.p.zoom = false; }
@@ -97,6 +97,7 @@ export class Desk {
   frame(now: number) {
     const p = this.p, el = p.hud.el, dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now; const on = isDesk(); if (on !== this.on) { this.on = on; el.classList.toggle('pc', on); if (on) this.caps(); else { this.release(); for (const e of [this.ring, this.banner, this.help, this.fleet, this.chart]) e.hidden = true; } }
     if (!on) { this.plain(); return; }
+    if (p.sky.on) { /* vue du ciel : souris libre, rien de la barre à l'écran */ this.release(); this.goal = null; for (const e of [this.ring, this.banner, this.help, this.fleet, this.chart]) e.hidden = true; return; }
     el.style.setProperty('--z', clamp(Math.min(view.W / 1440, view.H / 820), 0.8, 2.4).toFixed(3)); const q = this.g.engine, S = this.g.profile.settings; p.lens.helm = damp(p.lens.helm, this.helm && !this.foot && !p.p.lost ? 1 : 0, 5, dt); p.lens.base = 55 + 11 * p.lens.helm; el.classList.toggle('pur', S.hud !== 'complet'); /* ombres des navires voisins, tant que la machine a de la marge */ p.lens.shadow = q.level === 0 && q.q.shadow >= 3072 ? 135 : 0;
     const pan = this.panel; if (pan !== this.open) { this.open = pan; if (pan) { this.release(); this.let(); this.fleet.hidden = this.help.hidden = this.chart.hidden = true; if (p.paused && !p.result) this.pauseTips(); if (!this.choice.hidden) this.numbers(); } else void this.grab(); } else if (pan && p.paused && !p.result && !this.pans.querySelector('.dedans')) this.pauseTips(); /* le panneau vient d'être refait */
     const live = this.live; this.banner.hidden = !live || this.locked || this.free; this.ring.hidden = !live || !!this.foot; if (!live) return; this.age += dt;
@@ -109,7 +110,7 @@ export class Desk {
     if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${keyName('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.reveal(B.bear); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
   }
   /** Début de partie : appelé après la mise en place. */
-  begin() { this.goal = null; this.age = 0; this.helm = false; this.seen.clear(); this.open = false; this.firing = false; this.land = null; this.plain(); this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.hdg = this.p.p.heading; this.p.onView = () => this.clear(); this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour prendre la barre'); void this.grab(); }
+  begin() { this.goal = null; this.age = 0; this.helm = false; this.seen.clear(); this.open = false; this.firing = false; this.land = null; this.plain(); this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.hdg = this.p.p.heading; if (this.p.sky.on) return; this.p.onView = () => this.clear(); this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour prendre la barre'); void this.grab(); }
   /** Retour au menu. */
   end() { this.release(); this.let(); this.plain(); }
   /** Réglages de caméra d'origine, ceux du téléphone. */
@@ -129,7 +130,7 @@ export class Desk {
   /** Rappel des touches sur les boutons. */
   private caps() { const el = this.p.hud.el, K = this.g.profile.settings.keys, set = (s: string, L: string[]) => el.querySelectorAll(s).forEach((b, i) => { if (L[i]) (b as HTMLElement).dataset.k = L[i]; }); set('.arme .am:first-child button', ['1', '2', '3']); set('.arme .am:nth-child(2) button', [keyName(K.viseur), 'R']); set('.voiles button', [keyName(K.plus), keyName(K.moins)]); set('.ord button', ['4', '5', '6', '7']); set('.haut button', ['P']); }
   private keys(): [string, string][] { const K = this.g.profile.settings.keys, k = (n: string) => keyName(K[n]), war = !!this.p.war; return this.foot ? this.foot.tips ?? [] : [['Souris', 'Regarder et viser'], ['Clic gauche', 'Feu, maintenir pour enchaîner'], ['Clic droit', 'Longue-vue'], ['Molette', 'Reculer, ou grossir en longue-vue'], [`${k('gauche')} ${k('droite')}`, 'Barre'], [`${k('plus')} ${k('moins')}`, 'Voiles'], [`${keyName('KeyQ')} ${keyName('KeyE')}`, 'Regarder à bâbord, à tribord'], [keyName('KeyC'), 'Vue à la barre ou de derrière'], [keyName('KeyT'), 'Ennemi suivant'], ['1 2 3', 'Projectiles'], ['R', 'Réparer'], [`${keyName('KeyG')} ${keyName('KeyX')}`, 'Harpons : accrocher, couper la corde'], [keyName('KeyB'), 'Quitter la barre, se battre à pied'], ...(war ? [['4 5 6', 'Ordres à la flotte'], [k('relais'), 'Changer de navire']] as [string, string][] : [])]; }
-  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [keyName(mapKey()), 'Grande carte'], ['Tab', 'État des flottes'], [keyName('KeyF'), 'Plein écran'], [keyName('KeyP'), 'Pause'], [keyName('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
+  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [keyName(mapKey()), 'Grande carte'], ['Tab', 'État des flottes'], [keyName('KeyO'), 'Vue du ciel'], [keyName('KeyF'), 'Plein écran'], [keyName('KeyP'), 'Pause'], [keyName('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
   private pauseTips() { const d = h('div.pcaide.dedans'); this.tips(d); this.pans.append(btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen()), d); }
   private numbers() { this.choice.querySelectorAll('button').forEach((b, i) => { b.dataset.k = String(i + 1); }); }
   private roll() {

@@ -5,7 +5,7 @@ import type { Game } from '../game/game';
 import { WEATHER } from '../game/session';
 import { U } from '../render/glsl';
 import { Rng, TAU } from '../sim/core';
-import { Terrain } from '../sim/terrain';
+import { type Isle, Terrain } from '../sim/terrain';
 import { World } from '../sim/world';
 import { view } from '../ui/view';
 import { Crews } from './crew';
@@ -18,9 +18,9 @@ import { paint } from './style';
 import { PView } from './view';
 import { Armada } from './war';
 /** Mer, ciel, îles et monde vide pour ce choix de combat. */
-export function place(c: PConfig) {
+export function place(c: PConfig, own: Isle[] | null = null) {
   const r = new Rng(c.seed), W = WEATHER[c.weather === 'tempete' ? 'pluie' : c.weather], windDir = r.range(0, TAU), wind = Math.min(W.wind, 15), swell = Math.min(W.swell, 2.1), sea = { wind, windDir, swell, swellDir: windDir + 0.4, swellLen: 90 + swell * 34 }, kind = 'tropical' as const;
-  const isles = !c.isles ? [] : c.fight === 'guerre' ? [{ x: 1050, z: -250, r: 400, h: 150, seed: 3 + (c.seed % 5), kind }, { x: -1150, z: 150, r: 440, h: 170, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1500, r: 560, h: 210, seed: 17, kind }] : [{ x: 620, z: -150, r: 330, h: 105, seed: 3 + (c.seed % 5), kind }, { x: -780, z: 260, r: 400, h: 140, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1250, r: 520, h: 190, seed: 17, kind }];
+  const isles = own ?? (!c.isles ? [] : c.fight === 'guerre' ? [{ x: 1050, z: -250, r: 400, h: 150, seed: 3 + (c.seed % 5), kind }, { x: -1150, z: 150, r: 440, h: 170, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1500, r: 560, h: 210, seed: 17, kind }] : [{ x: 620, z: -150, r: 330, h: 105, seed: 3 + (c.seed % 5), kind }, { x: -780, z: 260, r: 400, h: 140, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1250, r: 520, h: 190, seed: 17, kind }]);
   const terrain = new Terrain(isles.length ? 9000 : 40000, isles, [], isles.length ? -60 : -180), env = new World({ seed: c.seed, sea, vis: W.vis, rain: W.rain, storm: W.storm, terrain, hour: c.hour }); env.dayRate = 6; const w = new PWorld(env.ocean, terrain, c.seed); w.windTo = windDir; w.rain = W.rain;
   return { env, w, sea, wx: W, sky: { cover: W.cover, storm: W.storm, vis: W.vis, cirrus: W.cirrus } };
 }
