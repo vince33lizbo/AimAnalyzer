@@ -42,3 +42,5 @@
 - 2026-12-26 : réunion de naval/pc ba8a03d (qualité automatique calée sur la RTX 4060 Ti de Vincent, sillages et reflet allégés). Ancien fichier riche-KDId8K7t.js gardé une version sur la page, à retirer à la prochaine.
 
 - 2026-12-26 : réunion de naval/pc 04da957 (mesure de la carte graphique allongée, Ultra choisie sur la machine de Vincent).
+
+- 2026-12-26 : réunion du bilan et des statistiques du mode pirate (a2e7be5).
