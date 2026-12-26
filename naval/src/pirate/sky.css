@@ -15,5 +15,5 @@
 #pir .cfin{width:min(560px,80cqw)}#pir .cmom{display:grid;gap:3px;font-size:14px;line-height:1.35;margin:2px 0 4px}#pir .cmom>div{display:grid;grid-template-columns:42px 1fr;gap:8px}#pir .cmom span:first-child{color:var(--or);font-variant-numeric:tabular-nums}#pir .cdeux{display:flex;gap:8px}#pir .cdeux button{flex:1}
 #pir .ciel.fin .cbas,#pir .ciel.fin .cfiche{visibility:hidden}
 #pir .haut{display:flex;flex-direction:row-reverse;gap:6px}#pir .haut .vc{height:38px;padding:0 10px;font-size:12px;white-space:nowrap}
-@container (max-height:480px){#pir .ctitre h2{font-size:2.3em}#pir .ctitre p{font-size:1.2em}#pir .cfin{padding:10px 18px;gap:6px}#pir .cmom{font-size:12.5px;gap:1px}#pir .cbas button{height:38px}}
+@container (max-height:480px){#pir .haut .vc{position:absolute;right:92px;top:97px;height:40px}#pir .ctitre h2{font-size:2.3em}#pir .ctitre p{font-size:1.2em}#pir .cfin{padding:10px 18px;gap:6px}#pir .cmom{font-size:12.5px;gap:1px}#pir .cbas button{height:38px}}
 @media (prefers-reduced-motion:reduce){#pir .cdit,#pir .ctitre{animation:none!important}}

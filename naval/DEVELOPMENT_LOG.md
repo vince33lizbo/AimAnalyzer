@@ -27,3 +27,4 @@
 - Réunis : carcasses qui bloquent boulets et route, réparation lente avec repli, bordée qui pulvérise une chaloupe, galiotes à bombes, mitraille et compteur d'hommes fauchés, couleurs distinctes des deux camps.
 - Réunis : vent, tempêtes, petits bateaux qui chavirent sous les gros, flottes « Que des géants », compteur d'hommes corrigé (tir allié en rouge).
 - Réunis : marins et combattants modelés et animés (Quaternius, CC0).
+- Vue du ciel et histoires inventées : regarder la bataille d'en haut, en partie ou en spectateur, et cinq genres d'histoires racontées par l'ordinateur.

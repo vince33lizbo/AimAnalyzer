@@ -114,3 +114,13 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `look` choisit corps, chapeau et tenue d'après le camp et le grade ; couleurs dans `wardrobe`. Chef : capitaine roux à jambe de bois et perroquet. Marine du roi : bleu et blanc, tricorne.
 - Gestes : ceux du kit (repos, marche, course, sabre, chute, coup reçu, saut) et des poses composées dans `compose` (pistolet, mousquet, garde, reddition, joie, manœuvre). `MenView.pose` (men.ts) choisit d'après l'état de l'homme, `PModel.crew` (model.ts) pour les marins au poste.
 - Deux finesses : environ 2 600 et 500 triangles par homme ; bascule à 9 m sur téléphone, 24 à 26 m sur PC. Mêlée de 48 navires au format iPhone : 232 ordres et 724 000 triangles, contre 242 et 711 000 avant.
+
+## Vue du ciel et histoires inventées du mode pirate (2026-12-26)
+
+- Deux entrées. Au menu de la guerre totale pirate, « Votre place » : « Je commande », ou « Je regarde du ciel » avec une liste (au hasard, cinq genres d'histoires, grande bataille). Pendant un combat : bouton « Vue du ciel », touche O, ou menu de pause ; le second tient alors la barre, « Reprendre la barre » la rend. Pas de nouveau mode à l'accueil.
+- `pirate/tales.ts`, sans affichage : `invent(graine)` choisit genre, vedettes, lieu, heure, temps et coups de théâtre ; `Tale` place les navires, donne des ordres (`AI.order` : `to`, `pace`, `wait`, `focus`) et décide de la fin ; `Chronicle` raconte et sert aussi en partie normale. Rien n'est joué d'avance, la bataille est simulée. `PShip.out` : navire sorti de l'histoire (hors d'atteinte), plus une cible.
+- `pirate/sky.ts` : caméra (glisser, pincer ou molette, pivoter, suivre), vitesses `SPEEDS`, noms, fiche, phrases, bilan. Caméra automatique : plan d'ensemble puis là où ça chauffe.
+- Pas d'histoire de nuit : vu de haut, on n'y distinguait plus les navires.
+- Réglages d'équilibre : `guard` du navire vedette dans `Tale` (0,42 pour le dernier carré, 0,17 pour le sauvetage : sauvé 8 fois sur 10 avec 0,14), `LIMIT` = 9 min au plus.
+- Coût vu de haut, 48 navires, format iPhone : 73 à 177 ordres de dessin et 0,29 à 0,41 million de triangles, contre 150 et 0,51 à la barre. Sur PC de près : jusqu'à 552 et 1,07 million, comme à la barre dans la mêlée.
+- Reste : avis de Vincent, essai sur un vrai iPhone et un vrai PC, sons d'en haut jamais écoutés.
