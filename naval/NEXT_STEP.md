@@ -155,6 +155,35 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Carrière et records : gardés sur l'appareil (`merdefer.pirate.carriere`), ajoutés seulement quand une bataille va au bout.
 - Reste : avis de Vincent, essai sur un vrai iPhone.
 
+## Saga : équipages et navires gardés d'une bataille à l'autre (2026-12-26)
+
+- `src/pirate/saga.ts`, sans affichage : une seule sauvegarde (`merdefer.pirate.saga`, `saga()` et `keepSaga()`) pour les deux camps : équipages (`Unit`), coffres, journal de bord (`log`), prises. Le champ `rival` est réservé à l'amiral rival. Guerre totale commandée par le joueur seulement, pas la vue du ciel seule.
+- Un navire est reconnu par son nom dans son camp. `Muster` lie les navires aux équipages au départ ; `rules()` appelle `settle` une seule fois dès que `result` est posé, d'où que vienne la fin. Quitter en cours de bataille ne compte pas.
+- Réglages : `SAGA`. Survivants : marins debout et blessés ; navire coulé, 70 % repêchés ; explosé ou en pièces, 25 %. Un navire perdu est remplacé par un neuf, sans solidité gagnée. Effets au sommet (5 batailles) : rechargement -20 %, dispersion -25 %, pertes -15 %, réparations +30 %, coque +18 %.
+- Affichage : `equipage.ts` (onglet « Équipage » du bilan, encadré avant de partir) ; en combat, le grade remplace le mot « Équipage » sous les deux navires.
+- Mesuré sans joueur, 3 suites de 3 à 4 batailles de 6 min : 45 à 82 % des marins rentrent, l'avantage change de camp, aucun emballement constaté.
+
+## Îles des deux camps, or et travaux (2026-12-26)
+
+- Bouton « Notre île » au menu de la guerre totale et au bilan. `escale.ts` : visite (caméra, noms, fiches) ; `village.ts` : maquette, un seul maillage (38 000 triangles avec tous les ouvrages) ; `havre.ts` : plan des lieux tiré de la saga, sans affichage, posé sur un point d'ancrage pour pouvoir servir un jour de champ de bataille ; `travaux.ts` : ouvrages et prix.
+- Lieux : port (navires de la saga à quai et au mouillage), maisons (une par marin aguerri, 16 au plus), salle des coffres, faits d'armes (figure de proue par grand navire vaincu, dernières batailles), cimetière, travaux.
+- Or (`Camp.gold`) : 100 pièces par coffre rapporté (`COFFER`), 500 par tentacule de Kraken vendu (`PRICE`, réserve dans `tresor.ts`). Coffres : victoire 2, grand navire perdu par l'autre camp 1, objectif rempli 2 ou 3 (`bounty`).
+- L'or bâtit 7 ouvrages, de 400 à 3 000 pièces (`WORKS`). Décidé par Vincent : agrandir l'île et le port. Aucun effet au combat, et rien pour les navires sans son accord. Le roi bâtit tout seul (`reign`).
+- Niveaux d'équipage : `perks` donne les gains en pour cent, montrés avant de partir et au bilan, avec le barème des grades.
+- Sans équipage gardé : chasseurs rivaux (`side > 1`), brûlots (`fuse`), marchands et porteurs d'or des objectifs.
+- Reste : avis de Vincent, fluidité sur un vrai iPhone, attaques d'îles (demandées pour plus tard).
+
+## Brûlots (2026-12-26)
+- `src/pirate/brulots.ts` : un lougre sans équipage (`PShip.fuse`) lancé du bord regardé, vers le navire désigné, sinon droit devant. Il explose au premier navire touché, ami compris, incendie tout à moins de `FIRE.r` mètres et saute sur place si on le met en pièces. Il ne compte dans aucune flotte (`Armada.up`, `Tally.out`, `Tally.point`).
+- Bouton « Brûlot », touche N. Quatre par camp ; le roi lance les siens (`KING`, par difficulté), les pirates aussi quand on regarde.
+- Statistiques : `Rec.fires`, `Rec.burnt`, et `oops.burnt` au tableau de la honte. Un incendie de brûlot est maîtrisé après `FIRE.burn` secondes. Tests : `tests/brulots.test.ts`.
+
+## Forteresse (2026-12-26)
+- `src/pirate/fort.ts` (règles) et `fortview.ts` (image, un seul maillage d'environ 2 400 triangles, refait à chaque brèche). Place et camp en paramètres : `new Fort(w, x, z, side, diff)` et `rock(x, z)` à donner au `Terrain`. En guerre totale : `site` dans `bout.ts`, sur un flanc, choix « Lieu » du menu (`PConfig.fort`).
+- Le fort n'est pas un navire : `PWorld.forts`, et un `PShip` factice (`Fort.crew`) sert de tireur et de fiche de statistiques. Le joueur le vise comme un point du monde (`Fort.pick`, `target()` dans `game.ts`).
+- Un pan de mur cède, puis les coups passent au donjon ; `FORT.open` brèches ou donjon à zéro : tout tombe, et la poudre donne deux brûlots. Sous ses canons on n'est pas à l'abri.
+- Mesure sans joueur (graines 4 à 7) : le roi gagne avec ou sans fort et brûlots ; le fort coule 0 à 5 navires. Les alliés l'usent à peine : l'abattre revient au joueur. Tests : `tests/fort.test.ts`.
+
 ## Objectifs de la guerre totale pirate (2026-12-26)
 
 - Demande de Vincent : chaque guerre totale est liée à un objectif, avec un scénario. Tout est dans `pirate/quest.ts` : `draw` tire l'objectif (jamais deux fois de suite le même, ou choisi au menu, ligne « Objectif »), `Quest` place ce qu'il faut autour des deux flottes entières, donne des consignes à une partie des navires, et décide de la fin.
@@ -163,6 +192,14 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Écran : scénario au début, ligne d'avancée et temps restant sous le compte des flottes, repère doré sur le navire de l'objectif et cercle doré sur la carte.
 - Coffres (demande de Vincent, 2026-12-26) : `PShip.gold` = coffres à bord, 0 par défaut. `lure` (sim.ts) rapproche d'autant le navire aux yeux de l'ennemi, avec un plafond à 6 coffres, et ses alliés s'en prennent à ceux qui le visent. Mesuré : un grand navire est visé par 5 % des ennemis sans coffre, 11 % avec 2, 20 % avec 6, 35 % au plus à un instant donné. Le joueur est prévenu quand au moins trois ennemis visent ses coffres. Les navires de convoi en portent de 1 à 5.
 - Équilibre, ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 4 ou 5 batailles par objectif : convoi 3 gagnées sur 4 et butin 2 sur 4 (mesurés avec les coffres) ; blocus 3 sur 4, sauvetage 3 sur 4, passe 4 sur 5, amiral 2 sur 4. Peu de batailles, à ajuster après l'avis de Vincent.
+
+## Amiral rival (2026-12-26)
+- `src/pirate/rival.ts` : quatre caractères (`WHO`), répliques par situation, mémoire sur l'appareil (clé `merdefer.pirate.rival`, `Memory`). Il prend la place d'un navire du roi, vise toujours le joueur, revient sur plus gros après chaque défaite (`SHIPS`) et part à la retraite après `LIFE` défaites, un autre le remplace. Absent quand on regarde du ciel dès le départ et de la mesure de fluidité.
+- `rivalui.ts` : portrait dessiné (trois humeurs) et bulle sous le compte des flottes. Cercle jaune sur la petite carte. Score ajouté au titre du bilan. Tests : `tests/rival.test.ts`.
+
+## Ralenti de légende (2026-12-26)
+- `src/pirate/legend.ts` : `Finish` (règle, sans image) et `Legend` (temps, caméra, bandes noires). Bordée du joueur sur un géant (`LEGEND.L`) ou sur l'amiral rival, déjà sous `LEGEND.weak` d'état : assez de coups au but, et la soute saute. Au plus `LEGEND.max` par bataille, `LEGEND.rest` secondes entre deux. Environ 5 s à l'écran.
+- Un toucher, un clic ou une touche passe la scène sans changer l'issue. Rien ne s'affiche si l'appareil demande moins d'animations. Tests : `tests/legend.test.ts`.
 
 ## La chasse au Kraken (combat spécial du mode pirate)
 - Choisie à la main (`c.hunt`, écran « Guerre totale pirate », ligne « Bataille ») ; le Kraken n'existe dans aucune autre bataille, demande de Vincent.

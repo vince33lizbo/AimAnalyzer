@@ -1,0 +1,126 @@
+// Mode pirate, escale : on visite son île, ou celle du roi. Rien à gérer : les lieux racontent les batailles passées (saga.ts).
+import * as THREE from 'three';
+import './escale.css';
+import type { Game } from '../game/game';
+import { K } from '../render/fx';
+import { U } from '../render/glsl';
+import { Rng, clamp, damp, wrapPi } from '../sim/core';
+import { Terrain } from '../sim/terrain';
+import { World } from '../sim/world';
+import { btn, h } from '../ui/dom';
+import { app, pt, view } from '../ui/view';
+import { stripes } from './equipage';
+import { type Haven, PIER, PLACES, type PlaceId, YARD, haven } from './havre';
+import { COFFER, PRICE, RANKS, ROLES, rank, saga, sell } from './saga';
+import { PWorld } from './sim';
+import { stash } from './tresor';
+import { paint } from './style';
+import { type Work, WORKS, has, raise } from './travaux';
+import { Troupe, loadMen, look } from './troupe';
+import { PView } from './view';
+import { spot, village } from './village';
+const nf = (n: number) => n.toLocaleString('fr-FR'), s = (n: number) => (n > 1 ? 's' : ''), fights = (n: number) => `${n} bataille${s(n)}`;
+const V = new THREE.Vector3(), o3 = new THREE.Object3D(), LOOK = new THREE.Vector3();
+/** Habitant : il va et vient entre deux points, s'arrêtant à chaque bout. */
+interface Folk { a: [number, number]; b: [number, number]; y: number; v: number; t0: number; n: number; chief: boolean; still: boolean }
+interface Tag { e: HTMLElement; p: THREE.Vector3; place: PlaceId | null }
+export class Escale {
+  active = false; loading = false; side: 0 | 1 = 0; hv!: Haven; env!: World; w!: PWorld; private view: PView | null = null; private town: ReturnType<typeof village> | null = null; private folk: Folk[] = []; private troupe: Troupe | null = null; private tags: Tag[] = []; private last = 0; private t = 0; private smoke = 0;
+  private el = h('div#ile', { hidden: true }); private pad = h('div.pad'); private card = h('div.fiche', { hidden: true }); private top = h('div.tete'); private bar = h('div.lieux'); private lay = h('div.noms'); private ptr = new Map<number, { x: number; y: number }>();
+  private at: PlaceId | null = null; private yaw = 0.5; private up = 0.3; private dist = 260; private tyaw = 0.5; private tup = 0.3; private tdist = 230; private foc = new THREE.Vector3(); private tfoc = new THREE.Vector3(); /** la caméra tourne doucement tant qu'on ne touche à rien */ private drift = true;
+  constructor(private g: Game, private act: { /** retour au menu */ back(): void; /** partir en guerre */ war(): void; /** change d'île : recharge tout */ go(side: 0 | 1): void }) {
+    this.el.append(this.pad, this.lay, this.top, this.bar, this.card); app.append(this.el); const P = this.pad;
+    P.addEventListener('pointerdown', e => { P.setPointerCapture(e.pointerId); const q = pt(e); this.ptr.set(e.pointerId, q); this.drift = false; g.audio.start(); });
+    P.addEventListener('pointermove', e => { const a = this.ptr.get(e.pointerId); if (!a) return; const q = pt(e), o = [...this.ptr].find(([i]) => i !== e.pointerId)?.[1]; if (o) { const l0 = Math.hypot(a.x - o.x, a.y - o.y), l1 = Math.hypot(q.x - o.x, q.y - o.y); this.zoom(l0 / Math.max(20, l1)); } else { this.tyaw -= (q.x - a.x) * 0.005; this.tup = clamp(this.tup + (q.y - a.y) * 0.004, 0.09, 1.3); } a.x = q.x; a.y = q.y; });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) P.addEventListener(t, e => { this.ptr.delete((e as PointerEvent).pointerId); }); P.addEventListener('contextmenu', e => e.preventDefault());
+    this.el.addEventListener('wheel', e => { if ((e.target as HTMLElement).closest('.fiche')) return; e.preventDefault(); this.drift = false; this.zoom(Math.exp(clamp(e.deltaMode ? e.deltaY * 33 : e.deltaY, -240, 240) * 0.0014)); }, { passive: false });
+    addEventListener('keydown', e => { if (!this.active) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (this.at) this.visit(null); else act.back(); } }, true);
+  }
+  private zoom(k: number) { this.tdist = clamp(this.tdist * k, 12, 420); }
+  // ------- Mise en place -------
+  async open(side: 0 | 1, progress: (p: number, t: string) => void) { this.loading = true; try { await this.setup(side, progress); } finally { this.loading = false; } }
+  private async setup(side: 0 | 1, progress: (p: number, t: string) => void) {
+    const tick = () => new Promise(r => setTimeout(r, 30)), g = this.g; if (this.active) this.close(); this.side = side; progress(0.2, side ? 'On approche de l’île du roi' : 'Terre en vue'); await Promise.all([tick(), loadMen()]);
+    const hv = (this.hv = haven(side, view.touch ? 5 : 8)), windDir = 2.2, sea = { wind: 5, windDir, swell: 0.35, swellDir: 0.5, swellLen: 70 }, terrain = new Terrain(3200, [hv.isle], hv.flats, -60), sky = { cover: 0.32, storm: 0, vis: 26000, cirrus: 0.5 };
+    this.env = new World({ seed: 4, sea, vis: sky.vis, terrain, hour: side ? 10.2 : 17.3 }); this.env.dayRate = 0; this.w = new PWorld(this.env.ocean, terrain, 5); this.w.windTo = windDir;
+    for (const m of hv.ships) { const q = this.w.add(m.spec.id, side, m.name, hv.at.x + m.s, hv.at.z + m.f, m.h); q.sail = 0; q.set = 0; }
+    progress(0.5, 'On jette l’ancre'); await tick(); g.audio.hush(); g.audio.alarm(null); paint(true); g.stage(this.env, sky, sea); this.own = new Set(g.view.root.children); g.guest = this; this.view = new PView(g.view, this.w, g.audio, (x, z) => this.env.ocean.height(x, z, 1)); this.settle(); this.build(); this.people();
+    this.at = null; this.t = 0; this.drift = true; this.tyaw = 0.55; this.yaw = 0.95; this.tup = this.up = 0.3; this.tdist = 215; this.dist = 330; this.place(this.tfoc, 0, 34, 6); this.foc.copy(this.tfoc); this.ui(); progress(0.85, 'À terre'); await tick(); g.audio.paused = false; g.audio.timeScale = 1; g.audio.apply(); this.camera(0); await g.engine.prepare(); progress(1, 'À terre'); this.el.hidden = false; this.active = true; this.last = performance.now();
+  }
+  /** Les navires se posent sur l'eau avant la première image. */
+  private settle() { for (let i = 0; i < 240; i++) { this.env.ocean.advance(this.w.time); this.w.step(1 / 60); } this.w.events.length = this.w.notes.length = 0; }
+  private build() { this.town?.dispose(); this.town = village(this.hv, U.uLamp.value > 0.03); this.g.view.root.add(this.town.root); }
+  private place(o: THREE.Vector3, sx: number, f: number, y: number) { return o.set(this.hv.at.x + sx, YARD.h + y, this.hv.at.z + f); }
+  private people() {
+    const lo = has(this.hv.camp, 'marche') ? -20 : -40; /* les étals restent libres */
+    const r = new Rng(9 + this.side), n = view.touch ? 14 : 30, R = (a: number, b: number) => r.range(a, b); this.folk = []; this.troupe?.dispose(); this.troupe = new Troupe(this.g.view.root, 60, view.touch ? 14 : 34, !view.touch);
+    for (let i = 0; i < n; i++) { const dock = i % 4 === 1, a: [number, number] = dock ? [R(-1.6, 1.6), R(PIER.f0 + 4, PIER.f1 - 40)] : [Math.max(lo, R(-24, 24)), R(20, 44)], b: [number, number] = dock ? [R(-1.6, 1.6), R(PIER.f0 + 4, PIER.f1 - 6)] : [Math.max(lo, a[0] + R(-16, 16)), R(20, 46)]; this.folk.push({ a, b, y: dock ? PIER.y + 0.09 : YARD.h, v: R(0.9, 1.4), t0: R(0, 60), n: i, chief: i === 0, still: i % 5 === 0 }); }
+  }
+  // Le moteur d'image change de qualité pendant la visite.
+  private own = new Set<THREE.Object3D>(); private held: THREE.Object3D[] = [];
+  leave() { this.held = this.g.view.root.children.filter(o => !this.own.has(o)); for (const o of this.held) o.removeFromParent(); }
+  async enter() { const v = this.g.view; paint(true); this.own = new Set(v.root.children); this.view!.move(v); v.root.add(...this.held); this.troupe!.move(v.root); this.held = []; this.camera(0); await this.g.engine.prepare(); this.last = performance.now(); }
+  close() { this.active = false; this.el.hidden = true; this.g.guest = null; paint(false); this.town?.dispose(); this.town = null; this.troupe?.dispose(); this.troupe = null; this.view?.dispose(); this.view = null; this.ptr.clear(); }
+  // ------- Écran -------
+  private ui() { this.head(); this.label(); this.visit(null, false); }
+  private head() {
+    const click = (f: () => void) => () => { this.g.audio.ui('clic'); f(); }; this.el.classList.toggle('roi', !!this.side);
+    this.top.replaceChildren(btn('Retour', click(() => this.act.back())), h('div.deux', { role: 'group', 'aria-label': 'Île à visiter' }, ...(['Notre île', 'Île du roi'] as const).map((l, i) => btn(l, click(() => { if (i !== this.side) this.act.go(i as 0 | 1); }), { className: i === this.side ? 'on' : '', 'aria-pressed': String(i === this.side) }))), btn('Partir en guerre', click(() => this.act.war()), { className: 'go' }));
+    this.bar.replaceChildren(...Object.values(PLACES).map(p => btn(p.name, click(() => this.visit(this.at === p.id ? null : p.id)), { 'data-l': p.id })));
+  }
+  /** Noms des lieux, refaits quand l'île change. */
+  private label() {
+    const hv = this.hv, c = hv.camp; this.tags = []; this.lay.replaceChildren();
+    const tag = (t: string, sub: string, p: THREE.Vector3, place: PlaceId | null) => { const e = h('div', { hidden: true }, h('b', {}, t), sub && h('span', {}, sub)); this.lay.append(e); this.tags.push({ e, p, place }); }, P = (a: number, f: number, y: number) => this.place(new THREE.Vector3(), a, f, y);
+    tag('Salle des coffres', `${nf(c.chests)} coffre${s(c.chests)}`, P(-34, -8, 12), null); tag('Faits d’armes', '', P(0, 6, 25), null); tag('Port', '', P(0, 150, 9), null); tag('Cimetière', '', P(52, 24, 5), null); hv.houses.slice(0, 9).forEach(o => { if (o.owner) tag(o.owner.fig.n, o.owner.ship, P(o.s, o.f, 9.5), 'maisons'); });
+    hv.trophies.forEach((o, i) => { const [a, f] = spot(i, Math.max(3, hv.trophies.length)); tag(o.name, o.n > 1 ? `vaincu ${o.n} fois` : 'vaincu', P(a, f, 6.4), 'faits'); }); hv.ships.forEach(o => tag(o.name, o.unit ? RANKS[rank(o.unit)] : '', new THREE.Vector3(hv.at.x + o.s, o.spec.masts.reduce((a, m) => Math.max(a, m.h), 0) + o.spec.D + 3, hv.at.z + o.f), 'port')); for (const w of WORKS) if (has(c, w.id)) tag(w.name, '', P(w.s, w.f, w.y + 9), 'travaux'); }
+  /** Va voir un lieu, ou reprend de la hauteur. */
+  visit(id: PlaceId | null, move = true) {
+    this.at = id; for (const b of this.bar.children as unknown as HTMLElement[]) { const on = b.dataset.l === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } this.card.hidden = !id;
+    if (id) { const p = PLACES[id]; this.place(this.tfoc, p.s, p.f, p.y); this.tyaw = this.yaw + wrapPi(p.yaw - this.yaw); this.tup = p.up; this.tdist = p.dist; this.drift = false; this.card.replaceChildren(...this.tell(id)); this.card.scrollTop = 0; } else if (move) { this.place(this.tfoc, 0, 34, 6); this.tyaw = this.yaw + wrapPi(0.55 - this.yaw); this.tup = 0.3; this.tdist = 215; this.drift = true; }
+  }
+  /** Ce que raconte un lieu. */
+  private tell(id: PlaceId): Node[] {
+    const hv = this.hv, c = hv.camp, S = saga(), us = !this.side, li = (a: string, b: string, x: Node | null = null) => h('li', {}, h('b', {}, a, x), h('span', {}, b)), none = (t: string) => h('p', {}, t), head = (t: string) => h('h2', {}, t), K0 = Object.values(c.u);
+    if (id === 'port') return [head('Port'), none(us ? 'Vos navires reviennent ici après chaque guerre totale.' : 'La flotte du roi se répare ici.'), h('ul', {}, ...hv.ships.map(m => li(m.name, m.unit ? `${RANKS[rank(m.unit)]}, ${m.unit.b ? `${fights(m.unit.b)} de suite à flot` : 'navire neuf'}${m.unit.sunk ? `, ${m.unit.sunk} vaincu${s(m.unit.sunk)}` : ''}` : 'Attend sa première bataille', m.unit && stripes(m.unit))))];
+    if (id === 'maisons') { const L = hv.houses.filter(o => o.owner); return [head('Maisons'), none(L.length ? 'Une maison pour chacun des plus aguerris. Le village grandit avec eux.' : 'Le village attend ses héros : les marins qui survivent à une bataille y bâtissent leur maison.'), h('ul', {}, ...L.map(o => li(o.owner!.fig.n, `${ROLES[o.owner!.fig.r]}, ${o.owner!.ship}, ${fights(o.owner!.fig.b)}`)))]; }
+    if (id === 'coffres') return [head('Salle des coffres'), h('p.gros', {}, h('b', {}, nf(c.chests)), ` coffre${s(c.chests)}`), none(`Une victoire rapporte 2 coffres, et chaque grand navire ennemi mis hors de combat 1 de plus. ${us ? 'Le roi' : 'Notre île'} en garde ${nf(S.camps[us ? 1 : 0].chests)}.`), ...(us ? this.trade() : [])];
+    if (id === 'tombes') return [head('Cimetière'), none(c.dead ? `${nf(c.dead)} marin${s(c.dead)} tombé${s(c.dead)} depuis la première bataille.` : 'Personne n’est encore tombé.'), h('ul', {}, ...hv.graves.map(q => li(q.n, `${q.s}, ${fights(q.b)}. Bataille fatale : la ${q.at}`)))];
+    if (id === 'travaux') return [head('Travaux'), h('p.gros', {}, h('b', {}, nf(c.gold)), ` pièce${s(c.gold)} d’or`), none(us ? `Chaque coffre rapporté contient ${COFFER} pièces. Elles servent à agrandir l’île et le port.` : 'Le roi dépense son or tout seul, du moins cher au plus cher.'), h('ul.ouvrages', {}, ...WORKS.map(w => this.site(w, us)))];
+    const all = K0.reduce((a, u) => a + u.sunk, 0), W0 = us ? S.wins : S.n - S.wins, log = [...S.log].reverse().slice(0, 12); return [head('Faits d’armes'), h('p.gros', {}, h('b', {}, nf(W0)), ` victoire${s(W0)} sur ${fights(S.n)}`), none(`${nf(c.sunk)} navire${s(c.sunk)} ennemi${s(c.sunk)} hors de combat${all && us ? `, dont ${nf(Object.values(S.mine).reduce((a, n) => a + n, 0))} grand${s(all)} par vous` : ''}.`), hv.trophies.length ? h('ul', {}, ...hv.trophies.map(o => li(o.name, `${o.spec?.desc.match(/^[^.]*/)![0] ?? 'Grand navire'}${o.n > 1 ? `, vaincu ${o.n} fois` : ''}`))) : none('Les figures de proue des grands navires vaincus orneront cette place.'), ...(log.length ? [h('h3', {}, 'Dernières batailles'), h('ul', {}, ...log.map(d => li(`Bataille ${d.n} : ${(d.win > 0) === us ? 'victoire' : 'défaite'}`, `${us ? `sur ${d.ship}, ${d.mine ? `${d.mine} navire${s(d.mine)} vaincu${s(d.mine)} par vous, ` : ''}` : ''}${d.lost[this.side]} perdu${s(d.lost[this.side])} contre ${d.lost[1 - this.side]}`)))] : [])];
+  }
+  /** Trophées du Kraken et or : ce qui se vend. */
+  private trade(): Node[] {
+    const n = this.hv.kraken, g = saga().camps[0].gold, b = (k: number, t: string) => btn(t, () => this.sale(k), { className: 'go' }); if (!n && !g) return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, `Aucun pour l’instant. Un tentacule rapporté d’une chasse au Kraken se vend ${nf(PRICE)} pièces d’or.`)];
+    return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, n ? `${nf(n)} tentacule${s(n)}, ${nf(PRICE)} pièces d’or ${n > 1 ? 'chacun' : 'à la vente'}.` : 'Tous vendus.'), n ? h('div.vente', {}, b(1, 'Vendre un tentacule'), n > 1 && b(n, 'Tout vendre')) : h('div'), h('p.gros', {}, h('b', {}, nf(g)), ` pièce${s(g)} d’or`)];
+  }
+  /** Un ouvrage dans la liste : on le bâtit, ou on va le voir. */
+  private site(w: Work, us: boolean) {
+    const c = this.hv.camp, done = has(c, w.id), lack = w.cost - c.gold, b = done ? btn('Voir', () => this.aim(w)) : us ? btn(lack > 0 ? `Il manque ${nf(lack)}` : 'Bâtir', () => this.found(w), { className: lack > 0 ? '' : 'go', disabled: lack > 0 }) : null;
+    return h('li', {}, h('div', {}, h('b', {}, w.name), h('span', {}, done ? w.desc : `${w.desc}. ${nf(w.cost)} pièces`)), b);
+  }
+  private aim(w: Work) { this.g.audio.ui('clic'); this.place(this.tfoc, w.s, w.f, w.y); this.tyaw = this.yaw + wrapPi(w.yaw - this.yaw); this.tup = w.up; this.tdist = w.dist; this.drift = false; }
+  private found(w: Work) { if (!raise(w.id)) return; this.g.audio.ui('ok'); this.build(); this.label(); this.people(); this.aim(w); const y = this.card.scrollTop; this.card.replaceChildren(...this.tell('travaux')); this.card.scrollTop = y; }
+  private sale(n: number) { const ok = sell(n); this.g.audio.ui(ok ? 'ok' : 'clic'); this.hv.kraken = stash().tentacule; if (ok) this.build(); const y = this.card.scrollTop; this.card.replaceChildren(...this.tell('coffres')); this.card.scrollTop = y; }
+  // ------- Boucle -------
+  frame(now: number) {
+    if (this.g.bench) return; if (view.touch && now - this.last < 12.4) return; const real = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000)); this.last = now; if (document.hidden) return; const g = this.g, e = g.engine, cam = e.cam, t0 = performance.now(), dt = real; this.t += dt;
+    this.env.step(dt); this.w.advance(dt); this.w.events.length = this.w.notes.length = 0; this.camera(real); const F = V.copy(this.foc).setY(0).clone(); this.view!.update(dt, cam.position); this.walk(cam.position); const lee = this.w.windTo; for (const [i, m] of this.town!.flags.entries()) m.rotation.y = Math.PI - lee + Math.sin(this.t * 0.7 + i) * 0.12; this.hearths(dt); g.view.update(dt, F); this.view!.wakes(cam.position); cam.updateMatrixWorld();
+    try { g.audio.update(cam, this.env, false, false, real); } catch { /* le son ne doit jamais bloquer l'image */ } e.post.hit = 0; e.render(this.env.time, Math.max(dt, 1e-4), F, clamp(this.dist * 1.6, 300, 900)); this.names(); g.pulse(real, performance.now() - t0);
+  }
+  private camera(dt: number) {
+    if (this.drift) this.tyaw += dt * 0.025; const k = dt || 0.016; this.yaw = damp(this.yaw, this.tyaw, 3, k); this.up = damp(this.up, this.tup, 3, k); this.dist = damp(this.dist, this.tdist, 2.4, k); this.foc.lerp(this.tfoc, 1 - Math.exp(-3 * k));
+    /* la fiche couvre un côté de l'écran : on vise un peu à côté du lieu pour le garder au milieu du reste */ const e = this.g.engine, cam = e.cam, d = this.dist, c = Math.cos(this.up); cam.position.set(this.foc.x + Math.sin(this.yaw) * d * c, this.foc.y + Math.sin(this.up) * d, this.foc.z + Math.cos(this.yaw) * d * c); const land = this.env.terrain; cam.position.y = Math.max(cam.position.y, land.exact(cam.position.x, cam.position.z) + 2.4, 2.6); const side = this.at && view.W > 600 ? d * 0.2 : 0; LOOK.copy(this.foc); LOOK.x += Math.cos(this.yaw) * side; LOOK.z -= Math.sin(this.yaw) * side;
+    cam.fov = 48; cam.near = 0.5; cam.lookAt(LOOK); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); U.uUnder.value = 0; e.hs = this.env.ocean.hs; e.shadowAt.copy(this.foc); e.shadowR = clamp(d * 0.75, 30, 150); e.post.view = 0; e.post.fade = 1;
+  }
+  private walk(eye: THREE.Vector3) {
+    const T = this.troupe!; T.begin(); T.eye.copy(eye); for (const q of this.folk) { const L = look(this.side, q.chief ? 'chef' : q.n % 9 === 4 ? 'officier' : 'matelot', q.n), D = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]), go = D / q.v, rest = 6, p = (this.t + q.t0) % (2 * (go + rest)), back = p > go + rest, u = back ? p - go - rest : p, move = !q.still && u < go, k = q.still ? 0 : Math.min(1, u / go), w = back ? 1 - k : k, dx = (q.b[0] - q.a[0]) * (back ? -1 : 1), dz = (q.b[1] - q.a[1]) * (back ? -1 : 1);
+      o3.position.set(this.hv.at.x + q.a[0] + (q.b[0] - q.a[0]) * w, q.y, this.hv.at.z + q.a[1] + (q.b[1] - q.a[1]) * w); o3.rotation.set(0, Math.atan2(dx, dz) + (q.still ? q.n : 0), 0); o3.scale.setScalar(1); o3.updateMatrix(); const c = move ? T.step(L.who, 'Walk', (this.t * q.v) / 1.5 + q.n * 0.3, true) : T.step(L.who, q.n % 7 === 0 ? 'Wave' : 'Idle', this.t * 0.5 + q.n * 0.37, true); T.add(o3.matrix, L, c, c, o3.position.distanceTo(eye)); } T.end();
+  }
+  /** Fumée des cheminées. */
+  private hearths(dt: number) { if ((this.smoke -= dt) > 0) return; this.smoke = view.touch ? 0.6 : 0.3; const L = this.hv.houses, o = L[Math.floor(Math.random() * Math.min(L.length, 7))], c = Math.cos(o.ry), n = Math.sin(o.ry), a = o.w * 0.27, b = -o.l * 0.2, p = this.place(V, o.s + a * c + b * n, o.f - a * n + b * c, 8); this.g.view.fx.parts.add({ x: p.x, y: p.y, z: p.z, vy: 1.6, s0: 0.5, s1: 4, life: 7, kind: K.Smoke, c: [0.62, 0.6, 0.58], a: 0.3, drag: 0.2, wind: 0.5 }); }
+  /** Noms posés sur l'image : les lieux vus de haut, puis le détail de celui qu'on visite. */
+  private names() {
+    const cam = this.g.engine.cam, box: number[][] = []; for (const t of this.tags) { V.copy(t.p).project(cam); const x = (V.x * 0.5 + 0.5) * view.W, y = (0.5 - V.y * 0.5) * view.H, w = Math.max(60, t.e.childElementCount ? t.e.textContent!.length * 3.6 : 0); let on = t.place === this.at && V.z < 1 && x > 40 && x < view.W - 40 && y > 74 && y < view.H - 66; if (on && box.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < 34)) on = false; if (t.e.hidden === on) t.e.hidden = !on; if (on) { box.push([x, y, w]); t.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`; } }
+  }
+}

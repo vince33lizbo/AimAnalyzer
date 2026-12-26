@@ -13,8 +13,8 @@ export interface Volley { n: number; hit: number }
 export interface Lot { hit: boolean; m: Vector3; v: Volley }
 export class Rec {
   shots = 0; ammo: Record<Ammo | 'bombe', number> = { boulet: 0, ramé: 0, mitraille: 0, bombe: 0 }; /** poids de fer tiré, en livres */ iron = 0; salvos = 0;
-  hits = 0; /** plus long coup au but (m) */ far = 0; /** le plus de coups au but en une bordée */ best = 0; holes = 0; masts = 0; guns = 0; men = 0; crits = 0; rams = 0; hooks = 0; sunk: Out[] = []; assists = 0;
-  /** la même chose, sur son propre camp */ oops = { hits: 0, holes: 0, masts: 0, guns: 0, men: 0, rams: 0, sunk: [] as Out[], assists: 0 }; /** coups sur un navire déjà rendu */ dis = 0;
+  hits = 0; /** plus long coup au but (m) */ far = 0; /** le plus de coups au but en une bordée */ best = 0; holes = 0; masts = 0; guns = 0; men = 0; crits = 0; rams = 0; hooks = 0; /** brûlots lancés, navires ennemis qu'ils ont incendiés */ fires = 0; burnt = 0; /** forteresses écrasées */ forts = 0; /** géants achevés au ralenti */ legends = 0; sunk: Out[] = []; assists = 0;
+  /** la même chose, sur son propre camp */ oops = { hits: 0, holes: 0, masts: 0, guns: 0, men: 0, rams: 0, burnt: 0, sunk: [] as Out[], assists: 0 }; /** coups sur un navire déjà rendu */ dis = 0;
   /** face au Kraken : coups au but, tentacules tranchés, part de sa vie enlevée, navires libérés (et ennemis libérés par mégarde), fois où il a saisi ce navire, fois où ce navire s'en est sorti, coup de grâce */ beast = { hits: 0, cut: 0, harm: 0, freed: 0, foes: 0, seized: 0, fled: 0, slain: 0 };
   /** ce qu'il a subi, tir allié compris */ got = { hits: 0, friend: 0, holes: 0, masts: 0, guns: 0, men: 0 }; lost: Out[] = []; damage = 0;
   constructor(public name = '', public side = 0, public spec: PSpec | null = null) {}
@@ -38,7 +38,7 @@ export class Tally {
     const m = this.me; if (m?.alive) { this.held.add(m); this.helm += dt; this.dist += Math.abs(m.u) * dt; this.top = Math.max(this.top, m.u); } this.time += dt; if (this.time >= this.next) { this.next = this.time + this.every; this.point(ships); }
   }
   /** Ajoute un point à la courbe. Trop de points : on en garde un sur deux, deux fois plus espacés. */
-  point(ships: PShip[]) { const n = [0, 0, 0]; for (const s of ships) if (s.alive && !s.out) n[s.side]++; if (!this.curve.length) this.start = [...n]; if (this.curve[this.curve.length - 1]?.t === this.time) this.curve.pop(); this.curve.push({ t: this.time, n }); if (this.curve.length > POINTS) { this.curve = this.curve.filter((_, i) => i % 2 === 0); this.every *= 2; } }
+  point(ships: PShip[]) { const n = [0, 0, 0]; for (const s of ships) if (s.alive && !s.out && !s.fuse) n[s.side]++; if (!this.curve.length) this.start = [...n]; if (this.curve[this.curve.length - 1]?.t === this.time) this.curve.pop(); this.curve.push({ t: this.time, n }); if (this.curve.length > POINTS) { this.curve = this.curve.filter((_, i) => i % 2 === 0); this.every *= 2; } }
   /** Bordée qui part : rend sa fiche. */
   salvo(s: PShip, n: number): Volley { if (n) this.give(s, r => r.salvos++); return { n, hit: 0 }; }
   shot(s: PShip, kind: Ammo | 'bombe', cal: number, m: Vector3, v: Volley): Lot { this.give(s, r => { r.shots++; r.ammo[kind]++; r.iron += cal; }); return { hit: false, m, v }; }
@@ -56,6 +56,8 @@ export class Tally {
   }
   hole(s: PShip, cal: number) { this.hurt(s, 'holes', 1, cal / 18 / (s.spec.L * 5)); }
   men(s: PShip, n: number) { if (n > 0) this.hurt(s, 'men', n, n / s.spec.crew / 0.78); }
+  raze(s: PShip) { this.give(s, r => r.forts++); }
+  launch(s: PShip) { this.give(s, r => r.fires++); } /** Un brûlot de `f` met le feu à `s`. */ scorch(f: PShip, s: PShip) { if (s.struck) return; const ami = f.side === s.side; this.give(f, r => { if (ami) r.oops.burnt++; else r.burnt++; }); if (ami && s !== f) this.give(s, r => r.got.friend++); }
   crit() { if (this.by) this.give(this.by, r => r.crits++); }
   /** `by` ouvre le flanc de `s` avec son étrave. */
   ram(by: PShip, s: PShip) { if (s.lost || by.lost) return; this.give(by, r => { if (by.side === s.side) r.oops.rams++; else r.rams++; }); }
@@ -65,7 +67,7 @@ export class Tally {
   }
   /** Navire hors de combat. Il revient à qui l'a le plus abîmé ; explosion, bateau renversé ou pont pris (`boss`) : à l'auteur du coup. Un navire rendu puis sabordé ne compte qu'une fois, un navire pris puis perdu par ses nouveaux maîtres compte pour eux. */
   out(s: PShip, boss: PShip | null = null) {
-    if (this.gone.get(s) === s.side) return; this.gone.set(s, s.side); const L = [...(this.log.get(s) ?? [])], sum = L.reduce((a, [, o]) => a + o.k, 0), direct = boss ?? ((s.broken || s.over) && this.by !== s ? this.by : null); this.log.delete(s);
+    if (s.fuse || this.gone.get(s) === s.side) return; this.gone.set(s, s.side); const L = [...(this.log.get(s) ?? [])], sum = L.reduce((a, [, o]) => a + o.k, 0), direct = boss ?? ((s.broken || s.over) && this.by !== s ? this.by : null); this.log.delete(s);
     let who: { r: Rec; ship: PShip | null } | null = this.wild && !this.by && !boss ? { r: this.wild, ship: null } : direct ? { r: direct === this.me ? this.mine : this.rec(direct), ship: direct } : null; if (!who && !s.over) { let m = 0; for (const [r, o] of L) if (o.k > m) { m = o.k; who = { r, ship: o.ship }; } }
     const mine = who?.r === this.mine, how: End = s.eaten ? 'emporté' : s.over ? 'renversé' : s.broken ? (s.wrecked ? 'mis en pièces' : 'explosé') : s.struck ? 'rendu' : 'coulé', o: Out = { ship: s, id: s.spec.id, name: s.name, side: s.side, tier: s.spec.tier ?? 0, guns: s.guns.length, how, t: this.time, by: who?.ship?.name ?? who?.r.name ?? null, bySide: who?.ship?.side ?? -1, mine };
     this.outs.push(o); for (const r of [this.rec(s), this.camp[s.side], ...(s === this.me ? [this.mine] : [])]) r.lost.push(o);
@@ -105,6 +107,6 @@ export function keep(c: Career) { kept = c; try { localStorage.setItem(KEY, JSON
 
 /** Le tableau de la honte : un verdict, d'irréprochable à traître. */
 export function verdict(m: Rec): { rank: string; say: string } {
-  const n = m.oops.sunk.length, h = m.oops.hits + m.oops.rams; if (n >= 5) return { rank: 'Meilleur atout du roi', say: 'La marine du roi vous propose une médaille. Votre flotte, une planche.' }; if (n >= 3) return { rank: 'Danger public', say: 'Les survivants demandent à naviguer dans l’autre camp, par sécurité.' }; if (n === 2) return { rank: 'Mauvais collègue', say: 'Une fois, c’est un accident. Deux fois, c’est une habitude.' }; if (n === 1) return { rank: 'Un collègue de moins', say: 'Il était devant. Tout le monde l’avait vu, sauf vous.' };
+  const n = m.oops.sunk.length, h = m.oops.hits + m.oops.rams + m.oops.burnt * 9; if (n >= 5) return { rank: 'Meilleur atout du roi', say: 'La marine du roi vous propose une médaille. Votre flotte, une planche.' }; if (n >= 3) return { rank: 'Danger public', say: 'Les survivants demandent à naviguer dans l’autre camp, par sécurité.' }; if (n === 2) return { rank: 'Mauvais collègue', say: 'Une fois, c’est un accident. Deux fois, c’est une habitude.' }; if (n === 1) return { rank: 'Un collègue de moins', say: 'Il était devant. Tout le monde l’avait vu, sauf vous.' };
   if (h > 25) return { rank: 'Voisin redouté', say: 'Personne n’a coulé, mais plus personne ne veut naviguer à côté de vous.' }; if (h) return { rank: 'Quelques excuses à présenter', say: 'Des planches abîmées et des regards noirs, rien de plus.' }; return m.shots ? { rank: 'Irréprochable', say: 'Pas un seul boulet sur un allié. Vos collègues n’en reviennent pas.' } : { rank: 'Innocent', say: 'Aucun coup de canon tiré : difficile de vous accuser.' };
 }

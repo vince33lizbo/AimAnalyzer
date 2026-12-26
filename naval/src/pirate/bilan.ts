@@ -4,7 +4,7 @@ import { btn, h, txt } from '../ui/dom';
 import { SMALL } from './fleet';
 import { BESTS, type Career, type Out, type Rec, type Tally, career, verdict } from './stats';
 
-type Kid = Node | string | null | false;
+export type Kid = Node | string | null | false;
 const nf = (n: number, d = 0) => n.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 }), s = (n: number) => (n > 1 ? 's' : '');
 const pc = (k: number) => nf(k * 100, k < 0.1 && k > 0 ? 1 : 0) + ' %', clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const span = (t: number) => (t >= 3600 ? `${Math.floor(t / 3600)} h ${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}` : t >= 60 ? `${Math.floor(t / 60)} min` : `${Math.floor(t)} s`), km = (m: number) => (m < 1000 ? `${nf(m)} m` : `${nf(m / 1000, 1)} km`), mass = (lb: number) => { const k = lb * 0.4895; return k < 1000 ? `${nf(k)} kg` : `${nf(k / 1000, 1)} t`; };
@@ -22,7 +22,7 @@ function mine(T: Tally, won: Set<string>): Kid[] {
     h('div.btuiles', {}, tile(nf(m.sunk.length), `navire${s(m.sunk.length)} ennemi${s(m.sunk.length)} hors de combat`, won.has('sunk')), tile(pc(m.acc), 'de coups au but', won.has('acc')), tile(nf(m.men), `marin${s(m.men)} fauché${s(m.men)}`, won.has('men')), tile(m.far ? `${nf(m.far)} m` : '–', 'plus long coup au but', won.has('far')), tile(nf(m.best), 'coups au but en une bordée', won.has('salvo'))),
     m.sunk.length > 0 && h('section', {}, h('h3', {}, 'Vos prises'), preys(m.sunk)),
     beast(T), spouts(T), h('div.bcols', {}, rows('Vos canons', [['Bordées', nf(m.salvos)], ['Coups tirés', nf(m.shots)], ['Coups au but', nf(m.hits)], ...([['boulet', 'dont boulets'], ['ramé', 'dont chaînes'], ['mitraille', 'dont mitraille'], ['bombe', 'dont bombes']] as const).filter(([k]) => m.ammo[k] && m.ammo[k] < m.shots).map(([k, l]) => [l, nf(m.ammo[k])] as [string, string]), ['Fer envoyé', mass(m.iron)]]),
-      rows('Dégâts infligés', [['Trous percés', nf(m.holes)], ['Mâts brisés', nf(m.masts)], ['Canons détruits', nf(m.guns)], ['Coups critiques', nf(m.crits)], ['Éperonnages', nf(m.rams)], ['Harpons accrochés', nf(m.hooks)], ['Coulés avec votre aide', nf(m.assists)], ...(top ? [['Plus grosse prise', top.name] as [string, string]] : [])]),
+      rows('Dégâts infligés', [['Trous percés', nf(m.holes)], ['Mâts brisés', nf(m.masts)], ['Canons détruits', nf(m.guns)], ['Coups critiques', nf(m.crits)], ['Éperonnages', nf(m.rams)], ['Harpons accrochés', nf(m.hooks)], ...(m.fires ? [['Brûlots lancés', nf(m.fires)], ['Navires incendiés', nf(m.burnt)]] as [string, string][] : []), ['Coulés avec votre aide', nf(m.assists)], ...(m.legends ? [['Coups de légende', nf(m.legends)]] as [string, string][] : []), ...(m.forts ? [['Fort du roi', 'écrasé par vous']] as [string, string][] : []), ...(top ? [['Plus grosse prise', top.name] as [string, string]] : [])]),
       rows('Dégâts reçus', [['Coups encaissés', nf(m.got.hits + m.got.friend)], ['Trous', nf(m.got.holes)], ['Mâts brisés', nf(m.got.masts)], ['Canons perdus', nf(m.got.guns)], ['Marins touchés', nf(m.got.men)], ['Navires perdus sous vos pieds', nf(m.lost.length)]]),
       rows('Votre navigation', [['À la barre', span(T.helm)], ['Route parcourue', km(T.dist)], ['Vitesse maximale', `${nf(T.top * 1.944, 1)} nœuds`], ['Navires commandés', nf(T.held.size)]])),
   ];
@@ -39,7 +39,7 @@ function shame(T: Tally, won: Set<string>): Kid[] {
     h('div.bverdict', {}, h('b', {}, v.rank), h('p', {}, v.say)),
     h('div.btuiles', {}, tile(nf(o.sunk.length), `allié${s(o.sunk.length)} coulé${s(o.sunk.length)}`, won.has('allies')), tile(nf(o.hits), `coup${s(o.hits)} de canon sur un allié`), tile(nf(o.men), `collègue${s(o.men)} fauché${s(o.men)}`), tile(pc(all ? o.hits / all : 0), 'de vos coups au but étaient pour un ami')),
     o.sunk.length > 0 && h('section', {}, h('h3', {}, 'À la mémoire de'), preys(o.sunk)),
-    h('div.bcols', {}, rows('Chez les collègues', [['Trous percés', nf(o.holes)], ['Mâts brisés', nf(o.masts)], ['Canons détruits', nf(o.guns)], ['Alliés éperonnés', nf(o.rams)], ['Perdus un peu à cause de vous', nf(o.assists)]]), rows('Autres écarts', [['Coups sur un navire déjà rendu', nf(m.dis)], ['Tirs alliés reçus en retour', nf(m.got.friend)]])),
+    h('div.bcols', {}, rows('Chez les collègues', [['Trous percés', nf(o.holes)], ['Mâts brisés', nf(o.masts)], ['Canons détruits', nf(o.guns)], ['Alliés éperonnés', nf(o.rams)], ['Alliés incendiés par vos brûlots', nf(o.burnt)], ['Perdus un peu à cause de vous', nf(o.assists)]]), rows('Autres écarts', [['Coups sur un navire déjà rendu', nf(m.dis)], ['Tirs alliés reçus en retour', nf(m.got.friend)]])),
   ];
 }
 /** Deux valeurs face à face, avec une barre partagée. */
@@ -72,8 +72,8 @@ function life(c: Career, won: Set<string>): Kid[] {
     h('div.bcols', {}, h('section', {}, h('h3', {}, 'Vos records'), h('dl', {}, ...(Object.keys(BESTS) as (keyof typeof BESTS)[]).flatMap(k => [h('dt', {}, BESTS[k], won.has(k) && h('em', {}, 'Nouveau !')), h('dd', {}, show[k])]))), rows('Depuis le début', [['Coups tirés', nf(c.shots)], ['Précision', pc(c.shots ? c.hits / c.shots : 0)], ['Fer envoyé', mass(c.iron)], ['Marins fauchés', nf(c.men)], ['Mâts brisés', nf(c.masts)], ['Trous percés', nf(c.holes)], ['Coups sur un allié', nf(c.oops)], ['Navires perdus', nf(c.lost)], ['Tentacules tranchés', nf(c.limbs)], ['Krakens tués', nf(c.krakens)], ['Route parcourue', km(c.dist)]]))];
 }
 /** Remplit le panneau `P`. `won` : records battus. `foot` : boutons du bas. */
-export function board(P: HTMLElement, T: Tally, o: { title: string; sub: string; won?: Set<string>; foot: HTMLElement[]; click?: () => void }) {
-  const won = o.won ?? new Set<string>(), n = T.mine.oops.sunk.length, body = h('div.bcorps'), played = T.held.size > 0; const tabs: [string, () => Kid[]][] = [...(played ? ([['Mes exploits', () => mine(T, won)], [n ? `Honte (${n})` : 'Honte', () => shame(T, won)]] as [string, () => Kid[]][]) : []), [T.start[2] ? 'Les trois camps' : 'Les deux camps', () => fleets(T)], ['Palmarès', () => podium(T)], ...(played ? ([['Carrière', () => life(career(), won)]] as [string, () => Kid[]][]) : [])];
+export function board(P: HTMLElement, T: Tally, o: { title: string; sub: string; won?: Set<string>; foot: HTMLElement[]; click?: () => void; /** onglets en plus, après les exploits */ more?: [string, () => Kid[]][] }) {
+  const won = o.won ?? new Set<string>(), n = T.mine.oops.sunk.length, body = h('div.bcorps'), played = T.held.size > 0; const tabs: [string, () => Kid[]][] = [...(played ? ([['Mes exploits', () => mine(T, won)], ...(o.more ?? []), [n ? `Honte (${n})` : 'Honte', () => shame(T, won)]] as [string, () => Kid[]][]) : []), [T.start[2] ? 'Les trois camps' : 'Les deux camps', () => fleets(T)], ['Palmarès', () => podium(T)], ...(played ? ([['Carrière', () => life(career(), won)]] as [string, () => Kid[]][]) : [])];
   const B = tabs.map(([l], i) => btn(l, () => { o.click?.(); go(i); }, { role: 'tab' })), go = (i: number) => { B.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', String(k === i)); }); body.replaceChildren(...tabs[i][1]().filter((k): k is Node | string => !!k)); body.scrollTop = 0; };
   P.classList.add('bilan'); P.replaceChildren(h('div.btete', {}, h('div', {}, h('h2', {}, o.title), h('p', {}, o.sub)), ...o.foot), h('div.bonglets', { role: 'tablist' }, ...B), body); go(0);
 }
