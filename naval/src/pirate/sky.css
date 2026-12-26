@@ -5,7 +5,7 @@
 #pir .ciel button{font-size:1em;touch-action:manipulation}
 #pir .cg{position:absolute;left:calc(var(--sl) + 10px);top:calc(var(--st) + 8px);display:flex;gap:8px;align-items:center}#pir .cg button{height:40px;padding:0 14px}
 #pir .cscore{display:flex;height:40px;align-items:center;background:var(--pp);border-radius:4px;padding:0 4px;white-space:nowrap}#pir .cscore b{padding:0 10px}#pir .cscore .ro{border-left:1px solid rgba(240,196,105,.4)}
-#pir .ciel .pi{color:var(--ami)}#pir .ciel .ro{color:var(--roi)}
+#pir .ciel .pi{color:var(--ami)}#pir .ciel .ro{color:var(--roi)}#pir .ciel .ha{color:#7fe08d}#pir .ciel .ha:empty{display:none}
 #pir .cpz{position:absolute;right:calc(var(--sr) + 10px);top:calc(var(--st) + 8px);width:42px;height:40px;padding:0;font-weight:700}
 #pir .cbas{position:absolute;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 10px);display:flex;flex-direction:column;gap:6px;align-items:stretch}#pir .cbas button{height:42px;padding:0 12px}#pir .cvit{display:flex}#pir .cvit button{border-radius:0;margin-left:-1px;min-width:44px}
 #pir .cfiche{position:absolute;left:calc(var(--sl) + 10px);bottom:calc(var(--sb) + 10px);max-width:26cqw;background:var(--pp);border-radius:4px;padding:7px 12px;display:flex;flex-direction:column;gap:2px;pointer-events:none;border-left:3px solid currentColor}#pir .cfiche b{font-size:1.15em}#pir .cfiche span{color:#f1e7d2}#pir .cfiche em{font-style:normal;color:#cfd8c4}#pir .cfiche em.r{color:#ff9478}#pir .cfiche em.a{color:var(--or)}

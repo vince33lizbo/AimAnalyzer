@@ -11,6 +11,7 @@ import { SAGA } from './saga';
 import type { Fuse } from './brulots';
 import type { Fort } from './fort';
 import type { Kraken } from './kraken';
+import { Spouts } from './trombe';
 import { type Rope, SNUG, cutRopes, harpoon, stepRopes } from './rope';
 import { AI } from './capitaine';
 import { Staff } from './etat-major';
@@ -186,14 +187,14 @@ export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
   ships: PShip[] = []; /** forteresses (fort.ts) */ forts: Fort[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; /** tempête, 0 à 1 */ gale = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** coups critiques depuis la dernière image */ crits: { from: PShip; to: PShip; what: 'gouvernail' | 'coque' }[] = []; /** longueur où le treuil des harpons s'arrête (m) : bord à bord, ou à distance si on ne peut pas aborder */ snug = SNUG; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
-  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null;
-  constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
+  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null; /** trombes marines, en pleine tempête */ spouts: Spouts;
+  constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); this.spouts = new Spouts(this, seed); }
   add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? ALL.find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
   /** ce que chaque flotte sait et prépare */ staff = new Staff(this); /** ennemis qui s'en prennent au joueur en même temps, à peu près */ press = 3; /** statistiques de la bataille */ tally = new Tally(); emit(e: PEvent) { this.events.push(e); this.tally.event(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; this.tick++; this.tally.step(dt, this.ships); this.staff.step(dt); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt);
+    this.time += dt; this.tick++; this.tally.step(dt, this.ships); this.staff.step(dt); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt); this.spouts.step(dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }

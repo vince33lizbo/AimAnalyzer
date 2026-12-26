@@ -29,7 +29,7 @@ export class Tally {
   /** navire tenu par le joueur en ce moment, ou nul */ me: PShip | null = null; mine = new Rec('Vous'); ships = new Map<PShip, Rec>(); camp = [new Rec('Pirates', 0), new Rec('Marine du roi', 1), /* chasse au Kraken seulement */ new Rec('Harponneurs', 2)]; outs: Out[] = []; start = [0, 0, 0];
   /** navires en état de se battre, au fil du temps */ curve: { t: number; n: number[] }[] = []; time = 0;
   /** temps à la barre (s), route parcourue (m), vitesse maxi (m/s), navires commandés */ helm = 0; dist = 0; top = 0; held = new Set<PShip>();
-  /** auteur du coup en cours, et son coup de canon */ by: PShip | null = null; /** ou la bête, la mer : ce qui frappe sans être un navire */ wild: Rec | null = null; /** le Kraken s'est montré ; sa mort */ beast = { met: false, dead: null as { t: number; by: string | null } | null }; lot: Lot | null = null;
+  /** auteur du coup en cours, et son coup de canon */ by: PShip | null = null; /** ou la bête, la mer : ce qui frappe sans être un navire */ wild: Rec | null = null; /** le Kraken s'est montré ; sa mort */ beast = { met: false, dead: null as { t: number; by: string | null } | null }; lot: Lot | null = null; /** trombes marines : combien, mâts arrachés, navires pris, fois où le joueur y est passé */ spout = { seen: 0, masts: 0, ships: new Set<PShip>(), me: 0 };
   private log = new Map<PShip, Map<Rec, { k: number; ship: PShip | null }>>(); private gone = new Map<PShip, number>(); private every = EVERY; private next = 0;
   rec(s: PShip) { let r = this.ships.get(s); if (!r) this.ships.set(s, (r = new Rec(s.name, s.side, s.spec))); return r; }
   private give(s: PShip, f: (r: Rec) => void) { f(this.rec(s)); f(this.camp[s.side]); if (s === this.me) f(this.mine); }
@@ -74,6 +74,9 @@ export class Tally {
     if (who && !who.ship) who.r.sunk.push(o); if (who?.ship) { const ami = who.ship.side === s.side; for (const r of [this.rec(who.ship), this.camp[who.ship.side], ...(mine ? [this.mine] : [])]) (ami ? r.oops.sunk : r.sunk).push(o); }
     for (const [r, x] of L) if (r !== who?.r && x.k > sum * HELP) { if (!x.ship) continue; if (x.ship.side === s.side) r.oops.assists++; else r.assists++; }
   }
+  // ------- Trombes marines -------
+  whirl(s: PShip) { this.spout.ships.add(s); if (s === this.me) this.spout.me++; }
+  torn() { this.spout.masts++; }
   // ------- Le Kraken -------
   /** Un tir touche la bête : il compte comme un coup au but. */
   strike(b: Ball | null) { const f = b?.from ?? this.by, L = b ? b.lot : this.lot; if (!f || !L || L.hit) return; L.hit = true; L.v.hit++; this.give(f, r => { r.hits++; r.beast.hits++; r.best = Math.max(r.best, L.v.hit); }); }

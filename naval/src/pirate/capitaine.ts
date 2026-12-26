@@ -118,7 +118,7 @@ export class AI {
     const tied = w.ropes.length ? w.linked(s) : []; if (tied.length && w.snug < 10) risk = 0; const dt = 0.05; if ((this.grab -= dt) < 0) { this.grab = 9 + w.rng.next() * 9; /* de près, certains capitaines tentent l'accrochage */ if (d < 70 && !tied.length && w.ropes.length < 18 && w.rng.chance(this.trait.grab) && gap(s, T) < REACH * 0.55) w.hook(s, T); }
     if (risk > 0.15) turn = clamp(turn + dodge * 2.2 * risk, -1.6, 1.6);
     if (ram && !this.order.to && risk < 0.3 && !tied.length && s.health > 0.45) { const t = clamp(ram.pos.distanceTo(s.pos) / Math.max(4, s.u), 0, 12), x = ram.pos.x + ram.fx * ram.u * t - s.pos.x, z = ram.pos.z + ram.fz * ram.u * t - s.pos.z; turn = clamp(wrapPi(Math.atan2(x, -z) - s.heading), -0.6, 0.6); risk = 0; }
-    this.risk = risk; turn = this.brave(s, turn); const land = w.away(s); return land !== null ? wrapPi(land - s.heading) : turn;
+    this.risk = risk; turn = this.brave(s, turn); const land = w.away(s) ?? w.spouts.flee(s); return land !== null ? wrapPi(land - s.heading) : turn;
   }
   /** Vagues dangereuses de côté : on tourne la proue ou la poupe vers elles, au plus court. */
   private brave(s: PShip, turn: number) { if (this.wave ? s.heel < 0.08 : s.heel < SURGE.dodge) { this.wave = false; return turn; } this.wave = true; return s.dodge; }
@@ -132,7 +132,7 @@ export class AI {
     if ((this.back += dt) > (s.health < 0.35 ? 130 : 105) || (s.calm && this.back > 20 && s.health > this.goal && s.leaking < 2)) { this.back = 0; this.t = 0; s.repair = false; w.note(s, 'revient au combat', 1); return false; }
     if ((this.refuge -= dt) < 0) { this.refuge = 1.6; this.haven = this.shelter(s, w, foes); } this.salvo(s, w, foes);
     let turn = wrapPi(tack(s.spec, s.heading, this.haven, w.windTo) - s.heading); for (const o of w.ships) if (o !== s && o.afloat) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, room = (o.spec.L + s.spec.L) * 0.5 + 25; if (Math.hypot(ox, oz) < room && ox * s.fx + oz * s.fz > 0) turn = (s.fx * oz - s.fz * ox > 0 ? -1 : 1) * 1.2; }
-    turn = this.brave(s, turn); const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = s.near > SAFE * 1.2 ? 0 : 1; s.repair = s.calm || s.near > 170 || (s.leaking > 2 && s.near > 100); return true;
+    turn = this.brave(s, turn); const land = w.away(s) ?? w.spouts.flee(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = s.near > SAFE * 1.2 ? 0 : 1; s.repair = s.calm || s.near > 170 || (s.leaking > 2 && s.near > 100); return true;
   }
   /** Où s'abriter : loin des canons, derrière une île ou derrière les siens, sans filer au bout de la mer. */
   private shelter(s: PShip, w: PWorld, foes: PShip[]) {

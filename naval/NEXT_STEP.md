@@ -209,3 +209,22 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`) ; `krakenview.ts` : image, sons. Facile : bête normale ; sinon enragée.
 - Mesuré sans joueur, quatre batailles par difficulté : facile gagnée 3 fois sur 4, moyenne et difficile 0 sur 4 (la bête meurt entre 4 et 8 min quand elle meurt).
 - Jamais vérifié : fluidité sur un vrai iPhone, sons à l'écoute, difficulté ressentie par un joueur.
+
+## Trombes marines (tempête du mode pirate)
+- `src/pirate/trombe.ts`, réglages dans `SPOUT` : seulement quand la tempête dépasse 0,8, trois à la fois au plus. Elles attirent les navires, les font tourner, arrachent des mâts pendant 6,5 s puis les rejettent. Un navire de l'ordinateur sur deux s'écarte (`flee`). Dégâts au compte d'« une trombe marine » dans les statistiques, section « Dans les trombes » au bilan.
+- `src/pirate/trombeview.ts` : un seul ordre de dessin pour toutes, environ 1 500 triangles chacune sur téléphone ; aucun programme ajouté en cours de partie. Son : `audio.whirl`.
+- Mesuré sur 130 s de tempête, 40 navires sans joueur, quatre tirages : 6 trombes, 5 à 9 navires pris, 6 à 14 mâts arrachés.
+- Jamais vérifié : fluidité sur un vrai iPhone (surtout quand la trombe remplit l'écran), sons à l'écoute.
+
+## Capitaines de l'ordinateur (2026-12-26)
+
+- Demande de Vincent : l'intelligence des autres navires est l'aspect le plus développé du jeu. Trois fichiers dans `src/pirate/` : `capitaine.ts` (classe `AI`, toujours exportée aussi par `sim.ts`), `etat-major.ts` (`PWorld.staff`, ce qu'un camp décide ensemble), `caracteres.ts` (six caractères ; ceux des capitaines connus sont fixés, les autres tirés de l'identité du navire).
+- Manœuvre (`think`) : une à deux fois par seconde, le capitaine imagine douze caps à 4, 9 et 15 s, compare ce qu'il donnerait et recevrait (canons chargés de chaque bord, distance, enfilade, vent, place dans la tenaille, îles, forts), et garde le meilleur. Poids : `WEIGH`.
+- Choix de la proie (`choose`) : proche, abîmée, chargée d'or, ou qui menace un ami ; deux ou trois navires par proie. Contre le joueur, `w.press` (`PRESS`, war.ts) limite à 2, 3 ou 4,5 ennemis à la fois selon la difficulté, sans être un plafond strict.
+- Jugement `wit` (`WIT`, war.ts) : 0,4, 0,8 ou 1 selon la difficulté ; alliés 0,8. Ruse et lecture des habitudes demandent un jugement élevé (feinte à partir de 0,7, habitudes au-dessus de 0,6) : absentes en facile.
+- Ruse : un capitaine rusé et poursuivi feint de fuir vers les siens, puis se retourne avec eux. Une fois par bataille et par navire.
+- Habitudes : après cinq bordées, si plus de 72 % partent du même bord, l'ennemi arrive par l'autre, et le joueur en est prévenu.
+- À l'écran : caractère et intention du capitaine sous le schéma de l'ennemi (intention seule sur téléphone), et dans la fiche de la vue du ciel. Avertissements au plus toutes les 13 s environ (`QUIET`).
+- Mesuré à flottes égales, 12 contre 12, même précision : les nouveaux capitaines gagnent 11 batailles sur 16 contre les anciens et tirent environ 20 % plus souvent. Le rechargement des navires de l'ordinateur a donc été rallongé de 20 % (`g0.lag`) pour garder des survivants.
+- Coût : environ 40 µs par décision contre 27 avant, sur la machine d'essai. Fluidité à vérifier sur l'iPhone de Vincent.
+- Pas encore fait : tenir compte des îles pour tendre une embuscade, se rassembler contre le Kraken, lier `Spouts.flee` et les niveaux d'équipage au jugement.
