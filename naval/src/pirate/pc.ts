@@ -45,7 +45,7 @@ export class Desk {
     desk = this;
     // Posés avant ceux du mode pirate : ce qui est traité ici ne va pas plus loin.
     addEventListener('keydown', e => this.key(e, true), true); addEventListener('keyup', e => this.key(e, false), true);
-    addEventListener('pointerdown', e => { if (this.mouse(e) && e.target === this.pad) e.stopImmediatePropagation(); }, true);
+    addEventListener('pointerdown', e => { this.p.legend?.pass(); if (this.mouse(e) && e.target === this.pad) e.stopImmediatePropagation(); }, true);
     addEventListener('mousedown', e => this.press(e, true), true); addEventListener('mouseup', e => this.press(e, false), true);
     addEventListener('mousemove', e => this.move(e), true); addEventListener('blur', () => this.let());
     addEventListener('wheel', e => { if (!this.live || (!this.locked && e.target !== this.pad)) return; const d = e.deltaMode ? e.deltaY * 33 : e.deltaY, L = this.p.lens; if (this.foot) return; if (this.p.zoom) L.fov = notch(L.fov, d, LENS.tight, LENS.wide); else if (this.helm) { if (d > 0) { this.helm = false; L.far = 0.9; } } else { L.far = notch(L.far, d, LENS.near, LENS.far); if (L.far <= LENS.near) this.helm = true; } }, { capture: true, passive: true });

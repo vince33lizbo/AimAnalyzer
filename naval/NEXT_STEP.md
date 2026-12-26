@@ -182,3 +182,11 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Écran : scénario au début, ligne d'avancée et temps restant sous le compte des flottes, repère doré sur le navire de l'objectif et cercle doré sur la carte.
 - Coffres (demande de Vincent, 2026-12-26) : `PShip.gold` = coffres à bord, 0 par défaut. `lure` (sim.ts) rapproche d'autant le navire aux yeux de l'ennemi, avec un plafond à 6 coffres, et ses alliés s'en prennent à ceux qui le visent. Mesuré : un grand navire est visé par 5 % des ennemis sans coffre, 11 % avec 2, 20 % avec 6, 35 % au plus à un instant donné. Le joueur est prévenu quand au moins trois ennemis visent ses coffres. Les navires de convoi en portent de 1 à 5.
 - Équilibre, ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 4 ou 5 batailles par objectif : convoi 3 gagnées sur 4 et butin 2 sur 4 (mesurés avec les coffres) ; blocus 3 sur 4, sauvetage 3 sur 4, passe 4 sur 5, amiral 2 sur 4. Peu de batailles, à ajuster après l'avis de Vincent.
+
+## Amiral rival (2026-12-26)
+- `src/pirate/rival.ts` : quatre caractères (`WHO`), répliques par situation, mémoire sur l'appareil (clé `merdefer.pirate.rival`, `Memory`). Il prend la place d'un navire du roi, vise toujours le joueur, revient sur plus gros après chaque défaite (`SHIPS`) et part à la retraite après `LIFE` défaites, un autre le remplace. Absent quand on regarde du ciel dès le départ et de la mesure de fluidité.
+- `rivalui.ts` : portrait dessiné (trois humeurs) et bulle sous le compte des flottes. Cercle jaune sur la petite carte. Score ajouté au titre du bilan. Tests : `tests/rival.test.ts`.
+
+## Ralenti de légende (2026-12-26)
+- `src/pirate/legend.ts` : `Finish` (règle, sans image) et `Legend` (temps, caméra, bandes noires). Bordée du joueur sur un géant (`LEGEND.L`) ou sur l'amiral rival, déjà sous `LEGEND.weak` d'état : assez de coups au but, et la soute saute. Au plus `LEGEND.max` par bataille, `LEGEND.rest` secondes entre deux. Environ 5 s à l'écran.
+- Un toucher, un clic ou une touche passe la scène sans changer l'issue. Rien ne s'affiche si l'appareil demande moins d'animations. Tests : `tests/legend.test.ts`.
