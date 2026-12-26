@@ -140,7 +140,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 
 - `src/pirate/riche.ts` (qualité et paliers), `cine.ts` (rayons, reflets d'objectif), `vie.ts` (mouettes, dauphins, gabiers, épaves flottantes, camps sur les îles). Chargés par `import()` seulement hors tactile : fichier `dist/assets/riche-*.js` à publier avec les autres. S'il manque, la bataille se joue sans.
 - `BUILD` : réglages fixés à la création du moteur. `STEPS` : cinq paliers ; `TOP` : palier le plus haut de chaque qualité. En cas de ralentissement, `Game.adapt` retire d'abord ces paliers, puis suit `LADDER`.
-- Qualité « Automatique » : `probe()` mesure la carte graphique au premier combat ; seuils `POWER` **jamais calés sur une vraie carte**. Premier réglage à revoir quand Vincent aura son ordinateur, avec « Mesurer la fluidité ».
+- Qualité « Automatique » : `probe()` mesure la carte au premier combat, après 0,2 s d'échauffement (une carte au repos rend un résultat jusqu'à sept fois trop bas). Seuils `POWER` calés le 2026-12-26 sur l'ordinateur de Vincent (RTX 4060 Ti, 12 fils, écran 1920 × 1080). Mesures : Ultra palier 4, 64 navires, processeur 8 à 9 ms par image (12,5 avant l'allègement des sillages et du reflet), carte 9 à 13 ms ; 96 navires en Haute, 10 ms.
 - 32 navires en ligne par camp par défaut sur ordinateur (`LINE_PC`), jusqu'à 48 au menu ; 24 sur téléphone, inchangé.
 - Barrettes sous la visée : une par canon du bord regardé (`Desk.guns`), dorée quand il est prêt, rouge s'il est détruit. Bouton de tir maintenu : chaque canon part dès qu'il est prêt.
 - Son ample (`audio.ample`) : sons proches placés autour de la tête, écho des canons. Jamais écouté.

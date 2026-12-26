@@ -81,3 +81,4 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - Conseil de qualité jugé sur la cadence (52 images/s, 42 dans les moments lents) et non plus sur le temps de la carte. `MEASURE_V` = 3 : l'ancienne mesure ne force plus la Basse en Automatique.
 - Tempête lancée au format iPhone : aucune erreur. 191 essais réussis, construction correcte.
 - 2026-12-26, image enrichie sur ordinateur : 194 tests réussis ; navigateur sans carte graphique : bataille, retour au menu, nouvelle bataille, changement de qualité en plein combat, mode moderne ensuite ; iPhone 15 Pro simulé : `riche` non demandé, 48 navires. Non essayé : vraie carte graphique, son.
+- 2026-12-26, ordinateur de Vincent (RTX 4060 Ti), version en ligne modifiée sur place : bataille de 112 s avec 64 navires, puis 96 navires, sans erreur ; mesures dans NEXT_STEP.md. Image calculée hors affichage : cadence réelle à l'écran et son non vérifiés.
