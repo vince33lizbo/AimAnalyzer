@@ -29,7 +29,7 @@ export class Sky {
   private el: HTMLElement; private pad: HTMLElement; private E: Record<string, HTMLElement> = {}; private tags: Tag[] = []; private ptr = new Map<number, { x: number; y: number }>(); private moved = 0; private turn = false; private keys = new Set<string>();
   constructor(private g: Pirate) {
     const E = this.E, b = (l: string, f: () => void, cls = '') => h('button' + cls, { type: 'button', onclick: f }, l);
-    this.el = h('div.ciel', { hidden: true }, (this.pad = h('div.cpad')), (E.tags = h('div.ctags')), h('div.cg', {}, (E.back = b('Reprendre la barre', () => this.leave(), '.cret')), (E.score = h('div.cscore', {}, (E.n0 = h('b.pi')), (E.n1 = h('b.ro'))))), (E.pz = b('II', () => g.pause(true), '.cpz')),
+    this.el = h('div.ciel', { hidden: true }, (this.pad = h('div.cpad')), (E.tags = h('div.ctags')), h('div.cg', {}, (E.back = b('Reprendre la barre', () => this.leave(), '.cret')), (E.score = h('div.cscore', {}, (E.n0 = h('b.pi')), (E.n1 = h('b.ro')))), (E.goal = h('div.cscore.cbut', { hidden: true }))), (E.pz = b('II', () => g.pause(true), '.cpz')),
       (E.card = h('div.cfiche', { hidden: true }, (E.cn = h('b')), (E.cc = h('span')), (E.cs = h('em')))), (E.cap = h('button.cdit', { type: 'button', hidden: true, onclick: () => { const s = this.now?.at; if (s && !s.gone) { this.auto = false; this.track(s); } } })),
       h('div.cbas', {}, (E.auto = b('Caméra auto', () => { this.auto = !this.auto; this.shot = 0; if (!this.auto) this.follow = null; })), h('div.cvit', {}, ...SPEEDS.map((v, i) => (E['v' + i] = b(['Ralenti', '×1', '×2', '×4'][i], () => { this.speed = v; }))))),
       (E.title = h('div.ctitre', { hidden: true }, (E.th = h('h2')), (E.tp = h('p')))), (E.end = h('div.pan.cfin', { hidden: true })));
@@ -47,7 +47,7 @@ export class Sky {
     g.zoom = false; g.helm.x = 0; g.helm.keyL = g.helm.keyR = false; g.lock = null; this.yaw = alone ? 0 : g.yaw; this.x = this.gx = p.pos.x; this.z = this.gz = p.pos.z; this.dist = alone ? 620 : 70; this.gd = 420;
     if (!alone) { /* le second prend la barre, sans changer la solidité du navire */ const { guard, lag } = p; if (g.war) g.war.crew(p); else p.ai = new AI(1.7, g.w.rng); p.guard = guard; p.lag = lag; }
     this.chron = g.tale ?? new Chronicle(g.w, g.c.seed, { venge: alone, duel: alone, traitor: alone && g.c.seed % 2 === 0 }); this.chron.onTurn = s => g.view.turned(s); g.view.all = true; g.g.engine.reflTop = 140;
-    g.hud.el.classList.add('ciel-on'); this.el.hidden = false; E.back.hidden = alone; E.end.hidden = E.card.hidden = E.cap.hidden = true; this.titleT = 0; E.title.hidden = true; if (alone) { txt(E.th, plan?.title ?? 'La grande bataille'); txt(E.tp, plan?.intro ?? 'Deux flottes entières, aucun joueur. L’ordinateur commande les deux camps.'); E.title.hidden = false; this.titleT = 8; } else this.heard('Votre second tient la barre.', 1); this.el.classList.toggle('fin', false);
+    g.hud.el.classList.add('ciel-on'); this.el.hidden = false; E.back.hidden = alone; E.end.hidden = E.card.hidden = E.cap.hidden = true; this.titleT = 0; E.title.hidden = true; if (alone) { txt(E.th, plan?.title ?? g.quest?.title ?? 'La grande bataille'); txt(E.tp, plan?.intro ?? (g.quest ? `${g.quest.intro} ${g.quest.goal}.` : 'Deux flottes entières, aucun joueur.')); E.title.hidden = false; this.titleT = 8; } else this.heard('Votre second tient la barre.', 1); this.el.classList.toggle('fin', false);
   }
   /** Le joueur reprend la barre. */
   leave() { const g = this.g, p = g.p; if (!this.on || g.c.watch) return; this.close(); if (p.alive) { p.ai = null; p.repair = false; if (p.sail < 0.5) p.sail = 0.5; } g.yaw = p.heading + 0.4; g.pitch = 0.06; g.g.audio.ui('clic'); }
@@ -95,7 +95,7 @@ export class Sky {
   }
   // ------- Affichage -------
   private draw(dt: number) {
-    this.names(); if ((this.tick -= dt) > 0) return; this.tick = 0.15; const g = this.g, E = this.E, C = this.chron!, n = (k: 0 | 1) => (g.war ? g.war.left(k) : C.up(k).length); txt(E.n0, `Pirates ${n(0)}`); txt(E.n1, `${n(1)} Roi`); SPEEDS.forEach((v, i) => E['v' + i].classList.toggle('on', this.speed === v)); E.auto.classList.toggle('on', this.auto);
+    this.names(); if ((this.tick -= dt) > 0) return; this.tick = 0.15; const g = this.g, E = this.E, C = this.chron!, n = (k: 0 | 1) => (g.war ? g.war.left(k) : C.up(k).length); txt(E.n0, `Pirates ${n(0)}`); txt(E.n1, `${n(1)} Roi`); E.goal.hidden = !g.quest; if (g.quest) txt(E.goal, `${g.quest.progress}, ${g.quest.clock}`); SPEEDS.forEach((v, i) => E['v' + i].classList.toggle('on', this.speed === v)); E.auto.classList.toggle('on', this.auto);
     const s = this.follow, on = !!s && this.titleT <= 0 && !this.done; E.card.hidden = !on; if (on && s) { txt(E.cn, s.name); E.card.className = 'cfiche ' + (s.side ? 'ro' : 'pi'); txt(E.cc, [hasCaptain(s.spec.id) ? captain(s).replace(/^./, c => c.toUpperCase()) : '', `${s.gunsOk} canon${s.gunsOk > 1 ? 's' : ''}`, `${Math.max(0, Math.round(s.crew))} marins`].filter(Boolean).join(', ')); const [t, c] = condition(s); txt(E.cs, s.alive && s.ai?.back ? 'Se replie pour réparer' : t); E.cs.className = c; }
   }
   /** Noms des grands navires, sans chevauchement ; l'état se lit à la barre sous le nom. */
@@ -106,7 +106,7 @@ export class Sky {
   }
   /** Bilan : la fin de l'histoire et ses temps forts. */
   epilogue() {
-    if (this.done) return; this.done = true; const g = this.g, C = this.chron!, P = this.E.end, o = C.over ?? { title: g.result?.win ? 'Les pirates l’emportent' : 'La marine du roi l’emporte', text: `La grande bataille a duré ${Math.max(1, Math.round(C.time / 60))} minutes.`, side: null }, T = C.best, L = T.length > 6 ? [...T.slice(0, 2), ...T.slice(-4)] : T; this.now = null; this.queue = []; this.E.cap.hidden = true;
+    if (this.done) return; this.done = true; const g = this.g, C = this.chron!, P = this.E.end, o = C.over ?? g.quest?.over ?? { title: g.result?.win ? 'Les pirates l’emportent' : 'La marine du roi l’emporte', text: `La grande bataille a duré ${Math.max(1, Math.round(C.time / 60))} minutes.`, side: null }, T = C.best, L = T.length > 6 ? [...T.slice(0, 2), ...T.slice(-4)] : T; this.now = null; this.queue = []; this.E.cap.hidden = true;
     P.replaceChildren(h('h2', {}, o.title), h('p', {}, o.text), h('div.cmom', {}, ...L.map(l => h('div', {}, h('span', {}, `${Math.floor(l.time / 60)}:${String(Math.floor(l.time % 60)).padStart(2, '0')}`), h('span', {}, l.t)))), btn(g.tale ? 'Une autre histoire' : 'Une autre bataille', () => g.hud.again(), { className: 'go' }), h('div.cdeux', {}, btn('Statistiques', () => { P.hidden = true; g.hud.stats(() => { P.hidden = false; }); }), btn('Continuer à regarder', () => { P.hidden = true; this.el.classList.remove('fin'); }), btn('Quitter', () => g.onQuit()))); P.hidden = false; this.el.classList.add('fin');
   }
 }
