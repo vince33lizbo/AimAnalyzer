@@ -75,7 +75,7 @@ void U;
 export class FX {
   parts: Particles; tr = new Tracers(); deb = new Debris(); lights: THREE.PointLight[] = []; private li = 0; discs: { x: number; z: number; r0: number; r1: number; t: number; life: number; st: number; amp: number }[] = []; shake = 0; cam = new THREE.Vector3(); k = 1;
   constructor(r: THREE.WebGLRenderer, scene: THREE.Scene, max: number) { this.parts = new Particles(r, Math.min(max, 16000)); for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffb066, 0, 600, 2); this.lights.push(l); scene.add(l); } scene.add(this.parts.mesh, this.tr.mesh, this.deb.mesh); this.k = max / 8000; }
-  flash(p: THREE.Vector3, power: number, color = 0xffa050) { const l = this.lights[(this.li = (this.li + 1) % 3)]; l.position.copy(p); l.color.setHex(color); l.intensity = power; }
+  flash(p: THREE.Vector3, power: number, color = 0xffa050) { const l = this.lights[(this.li = (this.li + 1) % this.lights.length)]; l.position.copy(p); l.color.setHex(color); l.intensity = power; }
   jolt(p: THREE.Vector3, s: number) { const d = p.distanceTo(this.cam); this.shake = Math.min(1.6, this.shake + s * Math.exp(-d / (140 + 90 * s))); }
   n(x: number) { return Math.max(1, Math.round(x * Math.min(1.4, 0.45 + this.k * 0.6))); }
   explosion(p: THREE.Vector3, s: number, base?: { x: number; z: number }) {

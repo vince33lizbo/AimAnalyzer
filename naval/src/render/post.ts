@@ -5,6 +5,7 @@ import { GLSL_NOISE, U } from './glsl';
 export class Post {
   hdr!: THREE.WebGLRenderTarget; private bl: THREE.WebGLRenderTarget[] = []; private ao!: THREE.WebGLRenderTarget; private ao2!: THREE.WebGLRenderTarget; private ldr!: THREE.WebGLRenderTarget; private ldr2!: THREE.WebGLRenderTarget; private big: THREE.WebGLRenderTarget | null = null; private q = new FullScreenQuad();
   private down: THREE.ShaderMaterial; private up: THREE.ShaderMaterial; private aoM: THREE.ShaderMaterial; private aoB: THREE.ShaderMaterial; private comp: THREE.ShaderMaterial; private fxaa: THREE.ShaderMaterial; private easu: THREE.ShaderMaterial; private rcas: THREE.ShaderMaterial; private outW = 2; private outH = 2; /** accentuation, 0 à 1 */ sharp = 0.7;
+  /** passe de cinéma, sur l'image étalonnée : ordinateur seulement (pirate/cine.ts) */ cine: ((r: THREE.WebGLRenderer, image: THREE.WebGLRenderTarget, hdr: THREE.WebGLRenderTarget, sun: THREE.Vector3) => THREE.WebGLRenderTarget) | null = null;
   exposure = 0.2; ssao = true; view = 0; hit = 0; fade = 1; shafts = 1; levels = 6;
   constructor(public samples: number) {
     this.down = fsMat(`out vec4 o;uniform sampler2D t;uniform vec2 px;uniform float th;void main(){vec3 c=texture(t,vUv).rgb*.5;for(int i=0;i<4;i++){vec2 s=vec2(i&1,i>>1)*2.-1.;c+=texture(t,vUv+s*px).rgb*.125;}if(th>0.){c=min(c,vec3(th*60.));float l=max(c.r,max(c.g,c.b));c*=smoothstep(th*.6,th*2.5,l);}o=vec4(c,1);}`, { t: { value: null }, px: { value: new THREE.Vector2() }, th: { value: 0 } });
@@ -74,7 +75,7 @@ void main(){vec3 e=texture(t,vUv).rgb,b=texture(t,vUv+vec2(0,-1)*px).rgb,d=textu
     for (let i = this.bl.length - 1; i > 0; i--) { this.up.uniforms.t.value = this.bl[i].texture; this.up.uniforms.px.value.set(1 / this.bl[i].width, 1 / this.bl[i].height); this.pass(r, this.up, this.bl[i - 1]); }
     const c = this.comp.uniforms; c.t.value = this.hdr.texture; c.b.value = this.bl[0].texture; c.a.value = this.ao2.texture; c.uAO.value = this.ssao ? 1 : 0; c.uE.value = this.exposure; c.uFade.value = this.fade; c.uHit.value = this.hit; c.uAsp.value = w / h; c.uView.value = this.view;
     const s = sun.clone().multiplyScalar(1e4).add(cam.position).project(cam), f = sun.dot(cam.getWorldDirection(new THREE.Vector3())); c.uSP.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, f > 0.1 && Math.abs(s.x) < 1.4 && Math.abs(s.y) < 1.4 ? 1 : 0); c.uSh.value = this.shafts * sunVis;
-    this.pass(r, this.comp, this.ldr); this.fxaa.uniforms.t.value = this.ldr.texture; this.fxaa.uniforms.px.value.set(1 / w, 1 / h); this.pass(r, this.fxaa, this.ldr2); let last = this.ldr2;
+    this.pass(r, this.comp, this.ldr); const img = this.cine ? this.cine(r, this.ldr, this.hdr, c.uSP.value) : this.ldr; this.fxaa.uniforms.t.value = img.texture; this.fxaa.uniforms.px.value.set(1 / w, 1 / h); this.pass(r, this.fxaa, this.ldr2); let last = this.ldr2;
     if (this.big) { const u = this.easu.uniforms; u.t.value = last.texture; u.uIn.value.set(w, h); u.uOut.value.set(this.outW, this.outH); this.pass(r, this.easu, this.big); last = this.big; }
     const u = this.rcas.uniforms; u.t.value = last.texture; u.px.value.set(1 / last.width, 1 / last.height); u.uS.value = this.sharp; this.pass(r, this.rcas, null); r.autoClear = ac;
   }
