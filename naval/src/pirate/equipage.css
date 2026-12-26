@@ -1,0 +1,7 @@
+/* ---- Mode pirate : équipages ---- */
+.crans{display:inline-flex;gap:3px;margin-left:8px;vertical-align:middle}.crans i{width:5px;height:11px;border-radius:1px;background:rgba(240,196,105,.25)}.crans i.on{background:#f0c469}
+#pir .bequip{display:flex;flex-direction:column;gap:9px}#pir .bequip h4{margin:2px 0 0;font-size:14px;font-weight:600}#pir .bcorps .bequip h3{margin:0}#pir .bprises .mort b{color:#ff9478}
+#pir .bcamps td:first-child,#pir .bcamps th:first-child{text-align:left;border-left:0;width:auto}#pir .bcamps :is(td,th){text-align:right}#pir .bcamps :is(td,th):nth-child(2){text-align:right}
+.gains{list-style:none;margin:5px 0 0!important;padding:0;display:flex!important;flex-wrap:wrap;gap:4px 16px!important}.gains li{display:flex;flex-direction:row!important;align-items:baseline;gap:6px}.gains b{color:#f0c469;font-variant-numeric:tabular-nums}.gains span{font-size:13px}
+#pir .grades td,#pir .grades th{text-align:right;border-left:0;width:auto}#pir .grades :is(td,th):first-child{text-align:left}#pir .grades :is(td,th):nth-child(2){text-align:right}#pir .grades .icigrade td{color:#f0c469;font-weight:600}
+.attend p{margin:0;line-height:1.5}.attend ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 20px}.attend li{display:flex;flex-direction:column}.attend li span{font-size:13px;opacity:.8}

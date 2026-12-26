@@ -13,6 +13,7 @@ import type { PConfig, Pirate } from './game';
 import { MenView } from './men';
 import { loadMen } from './troupe';
 import { AI, PWorld } from './sim';
+import { rock } from './fort';
 import { pdeck } from './specs';
 import { paint } from './style';
 import { PView } from './view';
@@ -21,8 +22,9 @@ import { Armada } from './war';
 export function place(c: PConfig, own: Isle[] | null = null) {
   const r = new Rng(c.seed), W = WEATHER[c.weather === 'tempete' ? 'pluie' : c.weather], windDir = r.range(0, TAU), wind = Math.min(W.wind, 15), swell = Math.min(W.swell, 2.1), sea = { wind, windDir, swell, swellDir: windDir + 0.4, swellLen: 90 + swell * 34 }, kind = 'tropical' as const;
   const isles = own ?? (!c.isles ? [] : c.fight === 'guerre' ? [{ x: 1050, z: -250, r: 400, h: 150, seed: 3 + (c.seed % 5), kind }, { x: -1150, z: 150, r: 440, h: 170, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1500, r: 560, h: 210, seed: 17, kind }] : [{ x: 620, z: -150, r: 330, h: 105, seed: 3 + (c.seed % 5), kind }, { x: -780, z: 260, r: 400, h: 140, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1250, r: 520, h: 190, seed: 17, kind }]);
-  const terrain = new Terrain(isles.length ? 9000 : 40000, isles, [], isles.length ? -60 : -180), env = new World({ seed: c.seed, sea, vis: W.vis, rain: W.rain, storm: W.storm, terrain, hour: c.hour }); env.dayRate = 6; const w = new PWorld(env.ocean, terrain, c.seed); w.windTo = windDir; w.rain = W.rain;
-  return { env, w, sea, wx: W, sky: { cover: W.cover, storm: W.storm, vis: W.vis, cirrus: W.cirrus } };
+  /* la forteresse garde un flanc de la bataille, un peu du côté du roi : à portée de l'aile, pas du centre */ const site = c.fort && !c.hunt && c.fight === 'guerre' && isles.length && !own ? { x: c.seed % 2 ? 440 : -480, z: -70 } : null;
+  const terrain = new Terrain(isles.length ? 9000 : 40000, isles, site ? [rock(site.x, site.z)] : [], isles.length ? -60 : -180), env = new World({ seed: c.seed, sea, vis: W.vis, rain: W.rain, storm: W.storm, terrain, hour: c.hour }); env.dayRate = 6; const w = new PWorld(env.ocean, terrain, c.seed); w.windTo = windDir; w.rain = W.rain;
+  return { env, w, sea, site, wx: W, sky: { cover: W.cover, storm: W.storm, vis: W.vis, cirrus: W.cirrus } };
 }
 const SCENE: PConfig = { ship: 'qar', fight: 'guerre', diff: 1, hour: 10, weather: 'nuageux', isles: true, seed: 4 };
 /** Secondes de combat jouées avant la première image mesurée : les flottes sont alors bord à bord et tirent sans arrêt. */

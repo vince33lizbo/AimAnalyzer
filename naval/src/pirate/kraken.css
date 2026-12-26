@@ -1,0 +1,4 @@
+/* Jauge du Kraken : ce qui lui reste de vie, et combien de tentacules nous tiennent */
+#pir .kjauge{position:absolute;left:50%;top:calc(var(--st) + 84px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:3px 10px;background:rgba(30,8,26,.66);border-radius:4px;pointer-events:none;white-space:nowrap;font-size:12px;text-shadow:0 1px 3px #000;z-index:2}#pir .kjauge[hidden]{display:none}
+#pir .kjauge b{color:#e9a6d0}#pir .kjauge i{position:relative;width:110px;height:6px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden}#pir .kjauge u{position:absolute;inset:0 auto 0 0;background:#c94b97;border-radius:3px}#pir .kjauge span:empty{display:none}
+#pir .kjauge.pris{background:linear-gradient(90deg,rgba(190,24,40,.85) calc(var(--d,0)*100%),rgba(60,10,26,.8) 0)}#pir .kjauge.pris span{font-weight:700;color:#ffd9a8}#pir.fini .kjauge{display:none}

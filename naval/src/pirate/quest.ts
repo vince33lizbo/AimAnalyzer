@@ -23,7 +23,9 @@ export function draw(c: Pick<PConfig, 'seed' | 'quest'>, last: QuestId | null = 
 export function shores(id: QuestId, seed: number): Isle[] | null { if (id !== 'convoi' && id !== 'butin') return null; const k = id === 'convoi' ? 1 : -1, I = (x: number, z: number, r: number, h: number, s: number): Isle => ({ x, z: z * k, r, h, seed: s, kind: 'tropical' }); return [I(1080, 420, 400, 150, 3 + (seed % 5)), I(-1130, 480, 430, 170, 11 + (seed % 7)), I(80, -1330, 540, 210, 17)]; }
 const big1 = (t: string) => t[0].toUpperCase() + t.slice(1), who = (s: PShip | undefined) => (s && hasCaptain(s.spec.id) ? captain(s) : null);
 
-export class Quest {
+/** Ce que l'écran montre d'un but de bataille, et ce que la partie lui demande. */
+export interface Mission { id: string; title: string; intro: string; goal: string; limit: number; /** secondes restantes, puis en clair */ left: number; clock: string; progress: string; /** navires au cœur du but, et ceux encore en jeu */ marks: PShip[]; live: PShip[]; reward: number; cues: { msg: string; lvl: 0 | 1 | 2 }[]; over: { win: boolean; title: string; text: string } | null; step(dt: number): number }
+export class Quest implements Mission {
   title = ''; intro = ''; /** consigne, en une phrase */ goal: string; limit: number; time = 0; /** navires au cœur de l'objectif */ marks: PShip[] = []; over: { win: boolean; title: string; text: string } | null = null;
   /** réussite : 0 si perdu, sinon de 0,6 à 1 */ reward = 0; /** annonces à faire au joueur */ cues: { msg: string; lvl: 0 | 1 | 2 }[] = []; private safe = 0; private dead = 0; private need = 0; private start = 0; private seen = new Set<PShip>(); private told = 0; private way = 1;
   constructor(public id: QuestId, private w: PWorld, private war: Armada, private me: () => PShip, seed: number, diff = 1) {

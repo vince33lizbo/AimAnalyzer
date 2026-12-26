@@ -86,7 +86,7 @@ export class AI {
           }
           if (j) continue; /* distance voulue, place dans la tenaille, vent */ v -= wt * (d > want ? ((d - want) / 150) * WEIGH.far : ((want - d) / want) * WEIGH.close); if (berth !== undefined && d < 420) v += wt * (nimble ? WEIGH.swarm : WEIGH.berth) * Math.cos(b + Math.PI - berth); else if (nimble && d < 330) v += wt * 0.45 * -Math.cos(b + Math.PI - ho); v += wt * WEIGH.gage * gage({ x, z }, { x: x + ox, z: z + oz }, w.windTo);
         }
-        const R = Math.hypot(x, z); if (R > 650) v -= (wt * (R - 650)) / 90; if (!w.land.empty && w.land.depth(x, z) < s.spec.T + 4) v -= 4;
+        const R = Math.hypot(x, z); if (R > 650) v -= (wt * (R - 650)) / 90; /* sous le feu d'un fort ennemi, on ne traîne pas */ for (const f of w.forts) if (!f.fallen && f.side !== s.side) v -= wt * 0.9 * this.wit * clamp(1.15 - Math.hypot(x - f.x, z - f.z) / 320, 0, 1); if (!w.land.empty && w.land.depth(x, z) < s.spec.T + 4) v -= 4;
       }
       v += clamp(give, 0, 6) * WEIGH.give - clamp(take, 0, 6) * WEIGH.take * c.fear * (0.35 + 0.65 * this.wit) - Math.abs(dh) * 0.08 - Math.abs(wrapPi(h1 - this.course)) * 0.1 + w.rng.gauss() * 0.35 * (1 - this.wit); if (!k) idle = [give, take, rk, 0]; if (v > best) { best = v; H = h1; why = [give, take, rk, dh]; }
     }
@@ -111,8 +111,8 @@ export class AI {
     let risk = 0, dodge = 0, ram: PShip | null = null;
     for (const o of w.ships) if (o !== s && o.afloat) {
       const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, half = (o.spec.L + s.spec.L) * 0.5; if (Math.abs(ox) > half + 170 || Math.abs(oz) > half + 170) continue;
-      /* un gros ne s'écarte pas devant un petit ennemi : il lui passe dessus */ if (o.side !== s.side && o.alive && s.vol > 5 * o.vol) { const l = Math.hypot(ox, oz); if (l < 120 && (ox * s.fx + oz * s.fz) / l > 0.82 && (!ram || l < ram.pos.distanceTo(s.pos))) ram = o; continue; }
-      const vx = o.fx * o.u - s.fx * s.u, vz = o.fz * o.u - s.fz * s.u, vv = vx * vx + vz * vz, tc = vv > 0.01 ? clamp(-(ox * vx + oz * vz) / vv, 0, 10) : 0, mx = ox + vx * tc, mz = oz + vz * tc, near = Math.hypot(mx, mz), room = half * (o.side === s.side ? 0.95 : 0.75) + 7 + (o.vol > 4 * s.vol ? 14 : 0); if (near > room) continue;
+      /* un gros ne s'écarte pas devant un petit ennemi : il lui passe dessus */ if (o.side !== s.side && o.alive && !o.fuse && s.vol > 5 * o.vol) { const l = Math.hypot(ox, oz); if (l < 120 && (ox * s.fx + oz * s.fz) / l > 0.82 && (!ram || l < ram.pos.distanceTo(s.pos))) ram = o; continue; }
+      const vx = o.fx * o.u - s.fx * s.u, vz = o.fz * o.u - s.fz * s.u, vv = vx * vx + vz * vz, tc = vv > 0.01 ? clamp(-(ox * vx + oz * vz) / vv, 0, 10) : 0, mx = ox + vx * tc, mz = oz + vz * tc, near = Math.hypot(mx, mz), room = half * (o.side === s.side ? 0.95 : 0.75) + 7 + (o.vol > 4 * s.vol ? 14 : 0) + (o.fuse ? 16 : 0); if (near > room) continue;
       const r = (1 - near / room) * 0.6 + 1 - tc / 11; if (r > risk) { risk = r; const m = Math.abs(mx) + Math.abs(mz) > 4; dodge = s.fx * (m ? mz : oz) - s.fz * (m ? mx : ox) > 0 ? -1 : 1; }
     }
     const tied = w.ropes.length ? w.linked(s) : []; if (tied.length && w.snug < 10) risk = 0; const dt = 0.05; if ((this.grab -= dt) < 0) { this.grab = 9 + w.rng.next() * 9; /* de près, certains capitaines tentent l'accrochage */ if (d < 70 && !tied.length && w.ropes.length < 18 && w.rng.chance(this.trait.grab) && gap(s, T) < REACH * 0.55) w.hook(s, T); }
