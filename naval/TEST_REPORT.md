@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 173 tests automatiques sur 173 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 191 tests automatiques sur 191 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -21,6 +21,9 @@
 - Style peint et marins fauchés réunis : 171 essais sur 171. Format iPhone, Moyenne, départ de la guerre totale : environ 220 ordres de dessin et 0,77 million de triangles. En 70 s de bataille simulée, 128 marins touchés par des tirs ; ils tombent à leur poste, vus au format iPhone. Vue à la roue et abordage sur ordinateur, flotte, avion et nuage du mode moderne : aucune erreur.
 - Mesure de fluidité pirate réunie : 171 essais sur 171. Mesure lancée au doigt depuis le menu pirate et depuis la pause (format iPhone), puis sur ordinateur : résultat affiché, partie en pause retrouvée intacte. Aucune erreur. Les chiffres obtenus ici, sans carte graphique, ne valent rien.
 - Accueil simplifié réuni : 173 essais sur 173. Chaque écran de l'accueil ouvert puis refermé, guerre totale pirate lancée en deux gestes, au format iPhone et sur ordinateur. Aucune erreur.
+- Carcasses, repli, galiotes à bombes, tirs sur l'équipage et couleurs des deux camps réunis : 180 essais sur 180. Au format iPhone (Queen Anne's Revenge) et sur ordinateur (La Cruelle) : départ, mitraille, puis 60 s de mêlée ; aucun bouton ne se recouvre, aucune erreur. iPhone, Moyenne, au départ : environ 224 ordres de dessin et 0,77 million de triangles ; simulation 0,65 ms par pas (rendu logiciel).
+- Vent, tempête, chavirage et flottes de géants réunis : 191 essais sur 191. Au format iPhone et sur ordinateur : tempête après 4 min de combat simulé (vagues de 6 m, mâture du joueur effacée, mâts pleins à pied), départ « Que des géants », 3 min de mêlée. Aucune erreur. iPhone, Moyenne, au départ : environ 225 ordres de dessin et 0,77 million de triangles. Fluidité de la tempête non mesurée sur un vrai téléphone.
+- Marins modelés et animés réunis : 191 essais sur 191. Marins au poste au format iPhone ; à pied et à l'abordage sur ordinateur. Aucune erreur. La page doit contenir `textures/marins.bin`.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 

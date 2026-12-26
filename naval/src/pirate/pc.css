@@ -20,7 +20,7 @@
 #pir .pcaide>div{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center}#pir .pcaide kbd{justify-self:end}
 #pir .pcaide.dedans{position:static;transform:none;padding:8px 0 0;background:none;border:0;grid-template-columns:1fr 1fr;font-size:13px}#pir.pc>.pan:not(.choix):has(.dedans){width:min(620px,86cqw)}#pir.pc>.pan:has(.dedans)>p{display:none}
 #pir .pcflotte{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:34px;padding:18px 24px;background:rgba(18,11,7,.9);border:1px solid rgba(240,196,105,.4);border-radius:4px;pointer-events:none;z-index:4}
-#pir .pcflotte h3{font-size:18px;margin-bottom:8px;color:var(--ami)}#pir .pcflotte section+section h3{color:#ff9478}#pir .pcflotte small{font-weight:400;font-size:13px;opacity:.8}
+#pir .pcflotte h3{font-size:18px;margin-bottom:8px;color:var(--ami)}#pir .pcflotte section+section h3{color:var(--roi)}#pir .pcflotte small{font-weight:400;font-size:13px;opacity:.8}
 #pir .pcflotte .l{display:grid;gap:3px 22px}#pir .pcflotte .deux{grid-template-columns:1fr 1fr}#pir .pcflotte .l>div{display:grid;grid-template-columns:minmax(130px,1fr) 92px 78px;gap:8px;white-space:nowrap;font-size:13px}#pir .pcflotte .vous b{color:var(--or)}#pir .pcflotte .mort{opacity:.45}
 #pir .pccarte{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid rgba(240,196,105,.5);border-radius:4px;box-shadow:0 8px 40px rgba(0,0,0,.6);pointer-events:none;opacity:.94;z-index:3}
 #pir.fini .anneau,#pir.fini .prise{display:none}
@@ -28,7 +28,7 @@
 #pir.pc.pur>.haut{display:none}
 #pir.pc.pur>.moi,#pir.pc.pur>.lui,#pir.pc.pur>.voiles,#pir.pc.pur>.roue,#pir.pc.pur>.arme,#pir.pc.pur>.flotte{opacity:0;transition:opacity .35s;pointer-events:none}
 #pir.pc.pur.v-moi>.moi,#pir.pc.pur.v-lui>.lui,#pir.pc.pur.v-voiles>.voiles,#pir.pc.pur.v-voiles>.roue,#pir.pc.pur.v-arme>.arme,#pir.pc.pur.v-flotte>.flotte{opacity:1}
-#pir.pc.pur>.lui{right:12px}#pir.pc.pur .croix i{width:0;height:0;box-shadow:none}#pir.pc.pur .croix::before{content:"";position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}#pir.pc.pur.sur .croix::before{background:#ff7a55}#pir.pc.pur.prêt.sur .croix::before{background:var(--or)}
+#pir.pc.pur>.lui{right:12px}#pir.pc.pur .croix i{width:0;height:0;box-shadow:none}#pir.pc.pur .croix::before{content:"";position:absolute;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#fff;box-shadow:0 0 3px #000}#pir.pc.pur.sur .croix::before{background:var(--roi)}#pir.pc.pur.prêt.sur .croix::before{background:var(--or)}
 #pir.pc.pur .anneau{opacity:.8}#pir.pc.pur .anneau.hors{opacity:0}#pir.pc.pur .rep.am{opacity:.6}
 @media (prefers-reduced-motion:reduce){#pir.pc.pur>*{transition:none!important}}
 #pir .pcflotte .deux>div{grid-template-columns:minmax(156px,1fr) 72px}

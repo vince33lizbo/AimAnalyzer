@@ -1,20 +1,24 @@
 // Guerre totale pirate : deux flottes entières, réserves qui montent en ligne, ordres, relève quand on perd son navire.
 import { clamp } from '../sim/core';
-import { CORSAIRS, ROYALS, SMALL } from './fleet';
+import { CORSAIRS, GIANTS, GIANTS_ROYAL, ROYALS, SMALL } from './fleet';
 import type { Pirate } from './game';
 import { view } from '../ui/view';
 import { AI, type PShip } from './sim';
 import type { PSpec } from './specs';
 /** Bateaux en ligne par camp, grands et petits mêlés, sur téléphone et sur ordinateur ; les autres attendent en réserve. */
 export const LINE = 24, LINE_PC = 24;
+/** Bataille de géants : moins de navires, mais les plus gros de l'époque. */
+export const LINE_G = 11, LINE_G_PC = 13; /** les vaisseaux du roi, plus puissants, sont moins nombreux */ const KING = 0.73;
 export type Order = 'attaque' | 'suivre' | 'cible';
 export const ORDERS: Record<Order, { name: string; say: string }> = { attaque: { name: 'À l’attaque', say: 'Chaque navire choisit son adversaire' }, suivre: { name: 'Suivez-moi', say: 'La flotte se range derrière vous' }, cible: { name: 'Tous sur ma cible', say: 'Toute la flotte vise le navire que vous regardez' } };
 export class Armada {
   /** noms des deux camps, à l'écran */ tags: [string, string] = ['Pirates', 'Roi'];
   /** navires en ligne par camp, et flotte entière de chaque camp */ line: number; total: number; reserve: [PSpec[], PSpec[]]; order: Order = 'attaque'; /** choix d'un nouveau navire en cours : secondes avant la relève d'office */ pick = 0; private focus: PShip | null = null; private wait = [0, 0]; private down = new Map<PShip, number>(); private away = 0; private names = new Map<string, number>();
+  private lineK = 0;
   constructor(private g: Pirate, ship: string) {
-    const mine = CORSAIRS.filter(s => s.id !== ship), turn = <T,>(L: T[], n: number) => [...L.slice(n % L.length), ...L.slice(0, n % L.length)]; const big = ROYALS.filter(s => s.tier! > 3), rest = ROYALS.filter(s => s.tier! < 4);
-    const line = (this.line = clamp(g.c.line ?? (view.touch ? LINE : LINE_PC), 4, 60)), n = (this.total = Math.round(line * 1.5)), nb = Math.min(n - 2, Math.max(8, Math.round(line / 3))), fill = (L: PSpec[], k: number) => Array.from({ length: k }, (_, i) => L[i % L.length]);
+    this.names.set(ship + 0, 1); const mine = CORSAIRS.filter(s => s.id !== ship), turn = <T,>(L: T[], n: number) => [...L.slice(n % L.length), ...L.slice(0, n % L.length)]; const big = ROYALS.filter(s => s.tier! > 3), rest = ROYALS.filter(s => s.tier! < 4);
+    const big_ = !!g.c.giants, line = (this.line = big_ ? clamp(view.touch ? LINE_G : LINE_G_PC, 4, g.c.line ?? 60) : clamp(g.c.line ?? (view.touch ? LINE : LINE_PC), 4, 60)), n = (this.total = Math.round(line * 1.5)), nb = Math.min(n - 2, Math.max(8, Math.round(line / 3))), fill = (L: PSpec[], k: number) => Array.from({ length: k }, (_, i) => L[i % L.length]);
+    if (big_) { /* géants : deux rangs espacés, chacun son type à tour de rôle, réserve de même taille */ const own = GIANTS.filter(s => s.id !== ship); this.reserve = [fill([...turn(own, g.c.seed), GIANTS.find(s => s.id === ship) ?? own[0]], n - 1), fill(turn(GIANTS_ROYAL, g.c.seed), Math.round(n * KING))]; this.lineK = Math.round(line * KING); for (const side of [1, 0] as const) for (let i = side ? 0 : 1, m = side ? this.lineK : line; i < m; i++) { const row = Math.ceil(m / 2), r = Math.floor(i / row), q = i % row, k = q % 2 ? -(q + 1) / 2 : q / 2, x = k * 118 + (r % 2) * 59, z = r * 125 + (Math.abs(k) % 2) * 26; if (side) this.add(1, x, -245 - z, Math.PI); else this.add(0, x, 235 + z, 0); } return; }
     const L = [SMALL[3], SMALL[0], SMALL[2], SMALL[1], SMALL[0], SMALL[2]], first = Math.max(2, Math.round(line / 4)); // grands navires présents dès le début
     const mix = (B: PSpec[], own: number) => { const front = B.slice(0, first - own), back = B.slice(first - own), sm = fill(L, n - own - B.length), start = sm.slice(0, line - first), rest = sm.slice(line - first), out = [...front, ...start]; /* réserve : un grand tous les trois petits, le vaisseau amiral en dernier */ while (rest.length || back.length) { out.push(...rest.splice(0, 2)); if (back.length > 1 || !rest.length) { const s = back.shift(); if (s) out.push(s); } } return out; };
     this.reserve = [mix(fill(turn(mine, g.c.seed), nb - 1), 1), mix([...fill(turn(rest, g.c.seed), nb - big.length), ...big], 0)];
@@ -35,7 +39,7 @@ export class Armada {
     let k = 1; for (const s of w.ships) if (s.side === 0 && s.ai) { const o = s.ai.order; o.focus = this.order === 'cible' ? this.focus : null; o.follow = this.order === 'suivre' && g.p.alive ? g.p : null; o.slot = k++; }
     // un navire rendu est sabordé : la mer se dégage et la place revient à la réserve
     for (const s of w.ships) if (s.struck && !s.lost) { const t = (this.down.get(s) ?? 0) + dt; this.down.set(s, t); if (t > (this.line > 12 ? 14 : 28)) { s.lose(w); this.down.delete(s); } }
-    for (const side of [0, 1] as const) { const n = this.up(side).length; if (!this.reserve[side].length || n >= this.line) { this.wait[side] = 0; continue; } if ((this.wait[side] += dt) < (n ? 42 / this.line : 1.5)) continue; this.wait[side] = 0; const [x, z] = this.entry(side), T = this.up(1 - side)[0]?.pos ?? g.p.pos, s = this.add(side, x, z, Math.atan2(T.x - x, -(T.z - z))); if (s.spec.tier! > 0) hud.say(side ? `Renfort du roi : ${s.name}` : `Renfort pirate : ${s.name}`, side ? 2 : 1); }
+    for (const side of [0, 1] as const) { const n = this.up(side).length; if (!this.reserve[side].length || n >= (side && this.lineK ? this.lineK : this.line)) { this.wait[side] = 0; continue; } if ((this.wait[side] += dt) < (n ? 42 / this.line : 1.5)) continue; this.wait[side] = 0; const [x, z] = this.entry(side), T = this.up(1 - side)[0]?.pos ?? g.p.pos, s = this.add(side, x, z, Math.atan2(T.x - x, -(T.z - z))); if (s.spec.tier! > 0) hud.say(side ? `Renfort du roi : ${s.name}` : `Renfort pirate : ${s.name}`, side ? 2 : 1); }
     if (!this.left(1)) return 1; if (!this.left(0)) return -1;
     if (!g.p.alive) { const L = this.choices(); if (!L.length) return 0; this.away += dt; if (this.away < 2.2) return 0; if (!this.pick) { this.pick = 9; hud.choose(L.slice(0, 4)); } else if ((this.pick -= dt) <= 0) this.take(L[0]); } else this.away = 0; return 0;
   }
