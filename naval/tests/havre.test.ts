@@ -2,9 +2,10 @@
 import { describe, expect, test } from 'vitest';
 import { PWorld } from '../src/pirate/sim';
 import { PIER, YARD, haven } from '../src/pirate/havre';
-import { Muster, freshSaga } from '../src/pirate/saga';
+import { Muster, PRICE, bounty, freshSaga, saga, sell } from '../src/pirate/saga';
 import { Terrain } from '../src/sim/terrain';
 import { Rng } from '../src/sim/core';
+import { stash, stow } from '../src/pirate/tresor';
 const world = () => new PWorld({ height: () => 0 }, { depth: () => 200, empty: true }, 1);
 describe('îles pirates', () => {
   test('le village est à plat au sec, les navires sont à flot sans se toucher', () => {
@@ -17,4 +18,9 @@ describe('îles pirates', () => {
     const g = freshSaga(), r = new Rng(3); for (let i = 0; i < 3; i++) { const w = world(), a = w.add('qar', 0, 'A', 0, 0, 0), b = w.add('soleil', 1, 'Le Soleil Royal', 300, 0, 0), c = w.add('rose', 2 as never, 'Rival', 600, 0, 0), m = new Muster(g, w, () => r.next()); expect(m.of(c)).toBe(null); b.explode(w); m.settle(w.tally, true, a); }
     const v = haven(0, 8, g); expect(Object.keys(g.camps[0].u)).toEqual(['A']); expect(v.houses.filter(o => o.owner).length).toBe(8); expect(v.trophies[0]).toMatchObject({ n: 3 }); expect(v.ships[0].name).toBe('A'); expect(haven(1, 8, g).graves.length).toBeGreaterThan(0);
   });
+  test('un tentacule se vend contre de l’or, jamais plus qu’on n’en a', () => {
+    const m = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } });
+    expect(sell(1)).toBe(false); stow('tentacule', 3); expect(haven(0, 5).kraken).toBe(3); expect(haven(1, 5).kraken).toBe(0); expect(sell(2)).toBe(true); expect(sell(2)).toBe(false); expect(stash().tentacule).toBe(1); expect(saga().gold).toBe(2 * PRICE); expect(JSON.parse(m.get('merdefer.pirate.saga')!).gold).toBe(2 * PRICE);
+  });
+  test('un objectif rempli rapporte deux ou trois coffres, un objectif perdu aucun', () => { expect([0, 0.6, 1].map(bounty)).toEqual([0, 2, 3]); });
 });

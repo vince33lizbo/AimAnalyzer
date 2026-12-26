@@ -11,8 +11,9 @@ import { btn, h } from '../ui/dom';
 import { app, pt, view } from '../ui/view';
 import { stripes } from './equipage';
 import { type Haven, PIER, PLACES, type PlaceId, YARD, haven } from './havre';
-import { RANKS, ROLES, rank, saga } from './saga';
+import { PRICE, RANKS, ROLES, rank, saga, sell } from './saga';
 import { PWorld } from './sim';
+import { stash } from './tresor';
 import { paint } from './style';
 import { Troupe, loadMen, look } from './troupe';
 import { PView } from './view';
@@ -77,10 +78,16 @@ export class Escale {
     const hv = this.hv, c = hv.camp, S = saga(), us = !this.side, li = (a: string, b: string, x: Node | null = null) => h('li', {}, h('b', {}, a, x), h('span', {}, b)), none = (t: string) => h('p', {}, t), head = (t: string) => h('h2', {}, t), K0 = Object.values(c.u);
     if (id === 'port') return [head('Port'), none(us ? 'Vos navires reviennent ici après chaque guerre totale.' : 'La flotte du roi se répare ici.'), h('ul', {}, ...hv.ships.map(m => li(m.name, m.unit ? `${RANKS[rank(m.unit)]}, ${m.unit.b ? `${fights(m.unit.b)} de suite à flot` : 'navire neuf'}${m.unit.sunk ? `, ${m.unit.sunk} vaincu${s(m.unit.sunk)}` : ''}` : 'Attend sa première bataille', m.unit && stripes(m.unit))))];
     if (id === 'maisons') { const L = hv.houses.filter(o => o.owner); return [head('Maisons'), none(L.length ? 'Une maison pour chacun des plus aguerris. Le village grandit avec eux.' : 'Le village attend ses héros : les marins qui survivent à une bataille y bâtissent leur maison.'), h('ul', {}, ...L.map(o => li(o.owner!.fig.n, `${ROLES[o.owner!.fig.r]}, ${o.owner!.ship}, ${fights(o.owner!.fig.b)}`)))]; }
-    if (id === 'coffres') return [head('Salle des coffres'), h('p.gros', {}, h('b', {}, nf(c.chests)), ` coffre${s(c.chests)}`), none(`Une victoire rapporte 2 coffres, et chaque grand navire ennemi mis hors de combat 1 de plus. ${us ? 'Le roi' : 'Notre île'} en garde ${nf(S.camps[us ? 1 : 0].chests)}.`)];
+    if (id === 'coffres') return [head('Salle des coffres'), h('p.gros', {}, h('b', {}, nf(c.chests)), ` coffre${s(c.chests)}`), none(`Une victoire rapporte 2 coffres, et chaque grand navire ennemi mis hors de combat 1 de plus. ${us ? 'Le roi' : 'Notre île'} en garde ${nf(S.camps[us ? 1 : 0].chests)}.`), ...(us ? this.trade() : [])];
     if (id === 'tombes') return [head('Cimetière'), none(c.dead ? `${nf(c.dead)} marin${s(c.dead)} tombé${s(c.dead)} depuis la première bataille.` : 'Personne n’est encore tombé.'), h('ul', {}, ...hv.graves.map(q => li(q.n, `${q.s}, ${fights(q.b)}. Bataille fatale : la ${q.at}`)))];
     const all = K0.reduce((a, u) => a + u.sunk, 0), W0 = us ? S.wins : S.n - S.wins, log = [...S.log].reverse().slice(0, 12); return [head('Faits d’armes'), h('p.gros', {}, h('b', {}, nf(W0)), ` victoire${s(W0)} sur ${fights(S.n)}`), none(`${nf(c.sunk)} navire${s(c.sunk)} ennemi${s(c.sunk)} hors de combat${all && us ? `, dont ${nf(Object.values(S.mine).reduce((a, n) => a + n, 0))} grand${s(all)} par vous` : ''}.`), hv.trophies.length ? h('ul', {}, ...hv.trophies.map(o => li(o.name, `${o.spec?.desc.match(/^[^.]*/)![0] ?? 'Grand navire'}${o.n > 1 ? `, vaincu ${o.n} fois` : ''}`))) : none('Les figures de proue des grands navires vaincus orneront cette place.'), ...(log.length ? [h('h3', {}, 'Dernières batailles'), h('ul', {}, ...log.map(d => li(`Bataille ${d.n} : ${(d.win > 0) === us ? 'victoire' : 'défaite'}`, `${us ? `sur ${d.ship}, ${d.mine ? `${d.mine} navire${s(d.mine)} vaincu${s(d.mine)} par vous, ` : ''}` : ''}${d.lost[this.side]} perdu${s(d.lost[this.side])} contre ${d.lost[1 - this.side]}`)))] : [])];
   }
+  /** Trophées du Kraken et or : ce qui se vend. */
+  private trade(): Node[] {
+    const n = this.hv.kraken, g = saga().gold, b = (k: number, t: string) => btn(t, () => this.sale(k), { className: 'go' }); if (!n && !g) return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, `Aucun pour l’instant. Un tentacule rapporté d’une chasse au Kraken se vend ${nf(PRICE)} pièces d’or.`)];
+    return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, n ? `${nf(n)} tentacule${s(n)}, ${nf(PRICE)} pièces d’or ${n > 1 ? 'chacun' : 'à la vente'}.` : 'Tous vendus.'), n ? h('div.vente', {}, b(1, 'Vendre un tentacule'), n > 1 && b(n, 'Tout vendre')) : h('div'), h('p.gros', {}, h('b', {}, nf(g)), ` pièce${s(g)} d’or`)];
+  }
+  private sale(n: number) { const ok = sell(n); this.g.audio.ui(ok ? 'ok' : 'clic'); this.hv.kraken = stash().tentacule; if (ok) this.build(); const y = this.card.scrollTop; this.card.replaceChildren(...this.tell('coffres')); this.card.scrollTop = y; }
   // ------- Boucle -------
   frame(now: number) {
     if (this.g.bench) return; if (view.touch && now - this.last < 12.4) return; const real = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000)); this.last = now; if (document.hidden) return; const g = this.g, e = g.engine, cam = e.cam, t0 = performance.now(), dt = real; this.t += dt;

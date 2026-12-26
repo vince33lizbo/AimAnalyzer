@@ -4,6 +4,7 @@ import { type Flat, type Isle, Terrain } from '../sim/terrain';
 import { type Camp, type Figure, type Grave, type Unit, drill, saga } from './saga';
 import { ALL, CORSAIRS, ROYALS, SMALL } from './fleet';
 import type { PSpec } from './specs';
+import { stash } from './tresor';
 export type PlaceId = 'port' | 'maisons' | 'coffres' | 'faits' | 'tombes';
 /** Un lieu : point regardé (repère du village : s vers l'est, f vers le large, y au-dessus de la terrasse), cap et recul de la caméra. */
 export interface Place { id: PlaceId; name: string; s: number; f: number; y: number; yaw: number; dist: number; up: number }
@@ -15,7 +16,7 @@ export const PLACES: Record<PlaceId, Place> = {
 export const YARD = { h: 4.2, r: 78 }, PIER = { f0: 72, f1: 190, y: 3.1, w: 3.2 };
 export interface House { s: number; f: number; ry: number; w: number; l: number; owner: { fig: Figure; ship: string } | null }
 export interface Mooring { spec: PSpec; name: string; unit: Unit | null; s: number; f: number; /** cap */ h: number }
-export interface Haven { side: 0 | 1; camp: Camp; isle: Isle; flats: Flat[]; /** centre du village dans le monde */ at: { x: number; z: number }; houses: House[]; ships: Mooring[]; trophies: { spec: PSpec | null; name: string; n: number }[]; graves: Grave[] }
+export interface Haven { side: 0 | 1; camp: Camp; isle: Isle; flats: Flat[]; /** centre du village dans le monde */ at: { x: number; z: number }; houses: House[]; ships: Mooring[]; trophies: { spec: PSpec | null; name: string; n: number }[]; graves: Grave[]; /** tentacules de Kraken gardés avec les coffres */ kraken: number }
 
 /** Rivage de l'île plein sud, d'où l'on regarde le large. */
 function shore(i: Isle) { const T = Object.assign(Object.create(Terrain.prototype), { isles: [i], flats: [], floor: -60 }) as Terrain; for (let z = i.r * 1.9; z > 0; z -= 3) if (T.exact(i.x, i.z + z) > 2.5) return i.z + z; return i.z + i.r; }
@@ -32,5 +33,5 @@ export function haven(side: 0 | 1, most: number, S = saga()): Haven {
   const docks: { spec: PSpec; name: string; unit: Unit | null }[] = units.slice(0, most).map(u => ({ spec: spec(u.id), name: u.name, unit: u })); const spare = side ? [...ROYALS].reverse() : [CORSAIRS.find(q => q.id === 'qar')!, ...[...CORSAIRS].reverse()]; for (const q of spare) if (docks.length < Math.min(4, most) && !docks.some(d => d.spec === q)) docks.push({ spec: q, name: q.name, unit: null });
   const bay = [[-78, 150, 0.5], [84, 160, -0.6], [-128, 96, 1.1], [140, 108, -1.2], [-60, 235, 1.9], [72, 240, -1.7]]; const ships = docks.slice(0, 2 + bay.length).map((d, k) => (k < 2 ? { ...d, s: (k ? 1 : -1) * (PIER.w + d.spec.B / 2 + 1.3), f: 108 + d.spec.L / 2, h: Math.PI } : { ...d, s: bay[k - 2][0], f: bay[k - 2][1], h: bay[k - 2][2] }));
   const trophies = Object.entries(camp.prizes).map(([name, n]) => ({ name, n, spec: ALL.find(q => name.startsWith(q.name)) ?? null })).sort((a, b) => b.n * (1 + (b.spec?.tier ?? 0)) - a.n * (1 + (a.spec?.tier ?? 0))).slice(0, 12);
-  return { side, camp, isle: i, flats: [{ x: at.x, z: at.z, r: YARD.r, h: YARD.h }], at, houses, ships, trophies, graves: [...camp.graves].reverse() };
+  return { side, camp, isle: i, flats: [{ x: at.x, z: at.z, r: YARD.r, h: YARD.h }], at, houses, ships, trophies, graves: [...camp.graves].reverse(), kraken: side ? 0 : stash().tentacule };
 }

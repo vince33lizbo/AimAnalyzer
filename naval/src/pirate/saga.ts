@@ -2,6 +2,7 @@
 // s'aguerrissent, les morts sont remplacés par des recrues. Aucun affichage ici (equipage.ts), aucune règle de combat (sim.ts lit `drill` et `stout`).
 import type { PShip, PWorld } from './sim';
 import type { Tally } from './stats';
+import { spend } from './tresor';
 
 /** Réglages. */
 export const SAGA = {
@@ -11,6 +12,8 @@ export const SAGA = {
   /** solidité gagnée par un navire resté à flot `top` batailles */ hull: 0.18,
   /** journal de bord : batailles gardées */ log: 40, /** tombes gardées par camp */ graves: 30,
 };
+/** Coffres d'un objectif rempli, selon la réussite (0 à 1). */
+export const bounty = (k: number) => Math.round(k * 3);
 export const RANKS = ['Novices', 'Matelots', 'Aguerris', 'Vétérans', 'Loups de mer', 'Légendes'];
 export const ROLES = ['Second', 'Maître canonnier', 'Charpentier', 'Timonier', 'Chirurgien', 'Gabier', 'Cuisinier', 'Mousse'];
 /** Une figure du bord : nom, rôle (indice de ROLES), batailles survécues. */
@@ -25,10 +28,10 @@ export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'îl
 export interface Grave { n: string; s: string; b: number; at: number }
 /** Une bataille au journal de bord. `win` : 1 victoire, -1 défaite. */
 export interface Deed { n: number; at: number; ship: string; win: number; t: number; /** navires du roi mis hors de combat par le joueur, plus grosse prise */ mine: number; prize: string; /** navires perdus par camp */ lost: [number, number]; chests: number }
-export interface Saga { v: 1; n: number; wins: number; camps: [Camp, Camp]; log: Deed[]; /** grands navires pris ou coulés par le joueur : nom, nombre */ mine: Record<string, number>; /** réservé au fil de l'amiral rival */ rival?: unknown }
+export interface Saga { v: 1; n: number; wins: number; camps: [Camp, Camp]; log: Deed[]; /** grands navires pris ou coulés par le joueur : nom, nombre */ mine: Record<string, number>; /** pièces d'or des pirates */ gold: number; /** réservé au fil de l'amiral rival */ rival?: unknown }
 
 const camp = (): Camp => ({ u: {}, chests: 0, dead: 0, sunk: 0, prizes: {}, graves: [] });
-export const freshSaga = (): Saga => ({ v: 1, n: 0, wins: 0, camps: [camp(), camp()], log: [], mine: {} });
+export const freshSaga = (): Saga => ({ v: 1, n: 0, wins: 0, camps: [camp(), camp()], log: [], mine: {}, gold: 0 });
 const KEY = 'merdefer.pirate.saga'; let kept: Saga | null = null;
 /** La saga gardée sur cet appareil. */
 export function saga(): Saga {
@@ -37,6 +40,11 @@ export function saga(): Saga {
   return (kept = d);
 }
 export function keepSaga(s: Saga = saga()) { kept = s; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* stockage bloqué : elle dure le temps de la page */ } }
+
+/** Prix d'un tentacule de Kraken, en pièces d'or. */
+export const PRICE = 500;
+/** Vend des tentacules gardés par tresor.ts. Faux, et rien ne change, s'il n'y en a pas assez. */
+export function sell(n: number): boolean { if (!spend('tentacule', n)) return false; const s = saga(); s.gold += n * PRICE; keepSaga(s); return true; }
 
 // ------- Équipages -------
 const FIRST = [['Jean', 'Mary', 'Yann', 'Anne', 'Gaspard', 'Diego', 'Lucas', 'Moïse', 'Kofi', 'Rosa', 'Erwan', 'Baptiste', 'Tom', 'Inès', 'Marin', 'Joss'], ['Henri', 'Charles', 'William', 'Louis', 'Edmond', 'Georges', 'Philippe', 'Arthur', 'Edward', 'Augustin', 'James', 'Étienne', 'Hugues', 'Robert', 'Victor', 'Thomas']];

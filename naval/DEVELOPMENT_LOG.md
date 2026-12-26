@@ -44,3 +44,4 @@
 - 2026-12-26 : réunion de naval/pc 04da957 (mesure de la carte graphique allongée, Ultra choisie sur la machine de Vincent).
 
 - 2026-12-26 : réunion du bilan et des statistiques du mode pirate (a2e7be5).
+- Objectifs de la guerre totale pirate : six scénarios, but, temps limité, repère doré, bilan au nom de l'objectif.
