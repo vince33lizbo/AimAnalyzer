@@ -1,7 +1,7 @@
 // Mode pirate, simulation sans affichage : boulets, mâts qui cassent à l'endroit touché, trous dans la coque,
 // eau embarquée selon la hauteur réelle de chaque trou, flottabilité, pompes, charpentiers, feu, soute aux poudres.
 import { MOW, mow, relief, stations } from './posts';
-import { GAGE, GALE, drive, gage, lithe, tack, SURGE, steady } from './weather';
+import { GAGE, GALE, drive, gage, lithe, SURGE, steady } from './weather';
 import * as THREE from 'three';
 import { DEG, G, Rng, TAU, approach, clamp, sat, smooth, wrapPi } from '../sim/core';
 import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './specs';
@@ -11,7 +11,11 @@ import { SAGA } from './saga';
 import type { Fuse } from './brulots';
 import type { Fort } from './fort';
 import type { Kraken } from './kraken';
-import { type Rope, REACH, SNUG, cutRopes, gap, harpoon, stepRopes } from './rope';
+import { Spouts } from './trombe';
+import { type Rope, SNUG, cutRopes, harpoon, stepRopes } from './rope';
+import { AI } from './capitaine';
+import { Staff } from './etat-major';
+export { AI };
 
 export type Ammo = 'boulet' | 'ramé' | 'mitraille';
 export const AMMO: Record<Ammo, { name: string; tip: string; v: number }> = { boulet: { name: 'Boulets', tip: 'Percent la coque', v: 135 }, ramé: { name: 'Chaînes', tip: 'Fauchent mâts et voiles', v: 115 }, mitraille: { name: 'Mitraille', tip: 'Décime l’équipage', v: 120 } };
@@ -177,69 +181,20 @@ export class PShip {
 export interface Order { focus: PShip | null; follow: PShip | null; slot: number; to?: { x: number; z: number } | null; pace?: number; wait?: boolean }
 /** Attrait d'un navire chargé de coffres : diviseur de sa distance ressentie, de 1 à 3,1 ; plafonné, pour que le reste de la bataille vive aussi. */
 export const lure = (s: PShip) => 1 + 0.35 * Math.min(6, s.gold);
-/** Commandant adverse (ou allié) : approche, présente le flanc, tire là où il a décidé. */
-export class AI {
-  aim: 'coque' | 'mât' | 'canons' = 'coque'; t = 0; side = 1; target: PShip | null = null; private hold = 0; private hush = 0; private grab = 14; /** cible cachée derrière une carcasse */ private shut: PShip | null = null; /** consignes du chef : même cible, ou place à tenir autour d'un navire */ order: Order = { focus: null, follow: null, slot: 1 };
-  /** Repli en cours : secondes écoulées, 0 si le navire combat. */ back = 0; private trips = 0; private goal = 0;
-  /** Se replier pour réparer, puis revenir. Vrai tant que le navire s'éloigne ou se répare. */
-  private away(s: PShip, w: PWorld, foes: PShip[], dt: number): boolean {
-    if (!this.back) { if (this.trips > 1 || (w.time + s.id) % 2 > dt || s.health > 0.62 || s.flood > 0.36 || /* sans mâts ni barre, on n'échappe à personne : autant se battre */ s.rig < 0.4 || s.steer < 0.5 || w.linked(s).length) return false; const L = w.ships.filter(o => o.side === s.side && o.alive); if (L.length < 4 || L.filter(o => o.ai?.back).length >= Math.max(1, L.length * 0.2)) return false; this.trips++; this.back = 0.01; this.goal = Math.min(0.78, s.health + 0.18); w.note(s, 'se replie pour réparer', 1); }
-    if ((this.back += dt) > (s.health < 0.35 ? 130 : 105) || (s.calm && this.back > 20 && s.health > this.goal && s.leaking < 2)) { this.back = 0; this.t = 0; s.repair = false; w.note(s, 'revient au combat', 1); return false; }
-    /* il s'éloigne des ennemis et s'arrête dès qu'il est à l'abri, sans filer au bout de la mer */ let x = 0, z = 0; for (const o of foes) { const dx = s.pos.x - o.pos.x, dz = s.pos.z - o.pos.z, q = 1 / (dx * dx + dz * dz + 400); x += dx * q; z += dz * q; } const R = Math.hypot(s.pos.x, s.pos.z); if (R > 600) { const k = ((R - 600) / 250) * Math.hypot(x, z); x -= (s.pos.x / R) * k; z -= (s.pos.z / R) * k; } this.salvo(s, w, foes);
-    let turn = wrapPi(tack(s.spec, s.heading, Math.atan2(x, -z), w.windTo) - s.heading); for (const o of w.ships) if (o !== s && o.afloat) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, d = Math.hypot(ox, oz), room = (o.spec.L + s.spec.L) * 0.5 + 25; if (d < room && ox * s.fx + oz * s.fz > 0) turn = (s.fx * oz - s.fz * ox > 0 ? -1 : 1) * 1.2; }
-    turn = this.brave(s, turn); const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = s.near > SAFE * 1.2 ? 0 : 1; s.repair = s.calm || s.near > 170 || (s.leaking > 2 && s.near > 100); return true;
-  }
-  /** Vagues dangereuses de côté : on tourne la proue ou la poupe vers elles, au plus court. */
-  private brave(s: PShip, turn: number) { if (this.wave ? s.heel < 0.08 : s.heel < SURGE.dodge) { this.wave = false; return turn; } this.wave = true; return s.dodge; } private wave = false;
-  /** Tire de chaque bord chargé sur ce qui s'y présente : la cible choisie d'abord, sinon tout ennemi bien placé. Jamais à travers un ami ; une épave devant fait chercher un autre angle. */
-  private salvo(s: PShip, w: PWorld, foes: PShip[]) {
-    if (this.hush > 0) return; const R = 330 * (1 - GALE.range * w.gale), T = this.target; for (const q of [1, 0] as const) {
-      let all = 0, up = 0, mort = false; for (const g of s.guns) if (g.ok) { if (g.m) mort ||= g.cd <= 0; else if (g.s === q) { all++; if (g.cd <= 0) up++; } } const guns = up >= Math.max(1, all * 0.6); if (!guns && !mort) continue; let B: PShip | null = null, bv = 1e9, bd = 0;
-      for (const o of foes) { const dx = o.pos.x - s.pos.x, dz = o.pos.z - s.pos.z, d = Math.hypot(dx, dz); if (d > R) continue; const off = Math.abs(wrapPi(Math.atan2(dx, -dz) - s.heading - (q ? 1 : -1) * Math.PI / 2)), bomb = mort && d > MORTAR.min + 10 && d < MORTAR.max - 10 && off < ARC * 1.2; if (!bomb && (!guns || off > ARC * 0.85)) continue; const v = d * (o === T ? 0.5 : 1) * (1 + off * 0.5); if (v >= bv) continue; if (!bomb && this.friend(s, o, w, dx, dz, d)) { if (o === T && !this.back) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } B = o; bv = v; bd = d; }
-      if (!B) continue; const L = B.spec.L; if (!mort && w.blocked(s, q, { ship: B, x: 0, y: B.spec.D * 0.7, f: 0 })) { this.hush = 0.5; if (B === T) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } if (B === T) this.shut = null;
-      const m = B.masts.filter(m => m.top > 6), astern = L > 28 && s.spec.L < 28 && B.steer > 0.5 && w.rng.chance(0.25), p = astern ? { x: 0, y: 0.6, f: -L / 2 + 1 } : this.aim === 'mât' && m.length ? { x: 0, y: pdeck(B.spec, 0) + 5, f: w.rng.pick(m).f } : this.aim === 'canons' ? { x: 0, y: B.spec.guns[0].y, f: w.rng.range(-0.3, 0.3) * L } : { x: 0, y: w.rng.chance(0.3) ? 0.5 : B.spec.D * w.rng.range(0.45, 0.95), f: w.rng.range(-0.35, 0.35) * L };
-      this.hush = 0.25; w.broadside(s, q, { ship: B, ...p }, !astern && this.aim === 'mât' ? 'ramé' : bd < 90 && w.rng.chance(0.25) ? 'mitraille' : 'boulet', this.skill * (1 + 0.9 * clamp((26 - L) / 14, 0, 1) * clamp(bd / 160, 0.3, 1)));
-    }
-  }
-  /** Un ami est-il sur la route des boulets ? */
-  private friend(s: PShip, T: PShip, w: PWorld, dx: number, dz: number, d: number) { for (const o of w.ships) if (o !== s && o !== T && o.side === s.side && !o.lost) { const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, al = (ox * dx + oz * dz) / d; if (al > -o.spec.L * 0.6 && al < d + 130 && Math.abs(ox * dz - oz * dx) / d < o.spec.L * 0.5 + s.spec.L * 0.4 + 6 + al * 0.03) return true; } return false; }
-  constructor(public skill: number, r: Rng) { this.side = r.chance(0.5) ? 1 : -1; this.t = r.next() * 2; }
-  step(s: PShip, w: PWorld, dt: number) {
-    this.hush -= dt; const way = this.order.to; if (this.order.wait) { s.helm = 0; s.sail = 0; return; } const foes = w.ships.filter(o => o.side !== s.side && o.alive && !o.out); if (!foes.length) { this.target = null; const h = w.away(s) ?? (way ? Math.atan2(way.x - s.pos.x, -(way.z - s.pos.z)) : s.heading); s.helm = clamp(wrapPi(h - s.heading) * 2.2, -1, 1); s.sail = way ? (this.order.pace ?? 1) : 0.5; return; }
-    if ((this.t -= dt) < 0 || !this.target?.alive || this.target.side === s.side || this.target.out) { this.t = 4 + w.rng.next() * 3; /* dans une mêlée, chacun prend un adversaire : au plus deux ou trois navires s'acharnent sur le même */ const busy = (o: PShip) => { let n = 0; for (const q of w.ships) if (q !== s && q.side === s.side && q.alive && q.ai?.target === o) n++; return (1 + 0.4 * n) * (o === this.shut ? 2.2 : 1); }, val = (o: PShip) => (s.pos.distanceTo(o.pos) + /* la bataille reste groupée : on ne poursuit pas un fuyard au large */ Math.max(0, Math.hypot(o.pos.x, o.pos.z) - 450) * 0.7) * (o === this.target ? 0.8 : 1) * busy(o) * /* les grands se cherchent entre eux */ (1 + (o.spec.L < 26 && s.spec.L > 28 ? 0.45 : 0)) * (o.ai?.back ? (s.pos.distanceTo(o.pos) < 60 ? 1 : 3) : 1) * /* couvrir un ami qui se replie */ (o.ai?.target?.ai?.back && o.ai.target.side === s.side ? 0.65 : 1) * /* défendre un ami chargé de coffres */ (o.ai?.target?.gold && o.ai.target.side === s.side ? 1 / Math.sqrt(lure(o.ai.target)) : 1) / lure(o); this.target = this.order.focus?.alive ? this.order.focus : foes.reduce((a, b) => (val(a) < val(b) ? a : b)); this.aim = w.rng.pick(['coque', 'coque', 'mât', 'canons'] as const); }
-    if (!way && this.away(s, w, foes, dt)) return;
-    const T = this.target!, dx = T.pos.x - s.pos.x, dz = T.pos.z - s.pos.z, d = Math.hypot(dx, dz), b = Math.atan2(dx, -dz), rel = wrapPi(b - s.heading), want = s.spec.mortars ? 210 : 95 + s.spec.L, nimble = s.spec.L < 26 && T.spec.L > 28 && d < 330; this.hold -= dt;
-    if (this.hold < 0) { this.hold = 6; this.side = rel >= 0 ? 1 : -1; /* cible droit devant : on prend le bord où le vent pousse le mieux */ if (Math.abs(rel) < 0.6 && d < 330) this.side = drive(b - Math.PI / 2 - w.windTo) >= drive(b + Math.PI / 2 - w.windTo) ? 1 : -1; if (s.ready(this.side > 0 ? 1 : 0) === 0 && s.ready(this.side > 0 ? 0 : 1) > 3) this.side *= -1; }
-    // loin : on se rapproche ; à bonne distance : route parallèle, la cible par le travers
-    const k = clamp((d - want) / 130, -0.55, 1), loaded = d < 270 && s.ready(this.side > 0 ? 1 : 0) >= s.gunsOk * 0.3, /* bordée prête : on présente le flanc ; sinon on se rapproche en rechargeant */ off = Math.max((Math.PI / 2) * (1 - 0.82 * k), loaded ? 66 * DEG : 0), course = b - this.side * off; let turn = wrapPi(course - s.heading), stay = -1; if (nimble) { /* un petit contre un grand : il passe derrière, là où presque aucun canon ne porte, et prend la poupe en enfilade */ const px = T.pos.x - T.fx * (T.spec.L * 0.5 + 55) - s.pos.x, pz = T.pos.z - T.fz * (T.spec.L * 0.5 + 55) - s.pos.z, r = Math.hypot(px, pz); if (r > 28) turn = wrapPi(Math.atan2(px, -pz) - s.heading); } const L = this.order.follow;
-    if (L?.alive) { const k = this.order.slot, q = k % 2 ? 1 : -1, back = -45 - 40 * Math.floor((k - 1) / 2), wide = 62 * q, px = L.pos.x + L.fx * back - L.fz * wide + L.fx * 40, pz = L.pos.z + L.fz * back + L.fx * wide + L.fz * 40, r = Math.hypot(px - s.pos.x, pz - s.pos.z); /* loin de sa place on la rejoint, à sa place on prend le cap du chef */ const go = Math.atan2(px - s.pos.x, -(pz - s.pos.z)); turn = wrapPi(L.heading + wrapPi(go - L.heading) * clamp((r - 12) / 60, 0, 1) - s.heading); stay = r > 45 ? 1 : L.u > 2 ? 0.5 : 0; }
-    if (way) { turn = wrapPi(Math.atan2(way.x - s.pos.x, -(way.z - s.pos.z)) - s.heading); stay = this.order.pace ?? 1; }
-
-    // loin du but et face au vent : louvoyer va plus vite que foncer dedans
-    if (stay >= 0 ? stay === 1 : d > want * 1.5) turn = wrapPi(tack(s.spec, s.heading, s.heading + turn, w.windTo) - s.heading);
-    // éviter les abordages : on prévoit où chacun sera dans les dix secondes, et on s'écarte du premier danger
-    let risk = 0, dodge = 0, ram: PShip | null = null; for (const o of w.ships) if (o !== s && o.afloat) { /* un gros ne s'écarte pas devant un petit ennemi : il lui passe dessus */ if (o.side !== s.side && o.alive && !o.fuse && s.vol > 5 * o.vol) { const a = o.pos.x - s.pos.x, b = o.pos.z - s.pos.z, l = Math.hypot(a, b); if (l < 120 && (a * s.fx + b * s.fz) / l > 0.82 && (!ram || l < ram.pos.distanceTo(s.pos))) ram = o; continue; } const ox = o.pos.x - s.pos.x, oz = o.pos.z - s.pos.z, reach = (o.spec.L + s.spec.L) * 0.5; if (Math.abs(ox) > reach + 170 || Math.abs(oz) > reach + 170) continue; const vx = o.fx * o.u - s.fx * s.u, vz = o.fz * o.u - s.fz * s.u, vv = vx * vx + vz * vz, tc = vv > 0.01 ? clamp(-(ox * vx + oz * vz) / vv, 0, 10) : 0, mx = ox + vx * tc, mz = oz + vz * tc, near = Math.hypot(mx, mz), room = reach * (o.side === s.side ? 0.95 : 0.75) + 7 + (o.vol > 4 * s.vol ? 14 : 0) + (o.fuse ? 16 : 0); if (near > room) continue; const r = (1 - near / room) * 0.6 + 1 - tc / 11; if (r > risk) { risk = r; const side = s.fx * (Math.abs(mx) + Math.abs(mz) > 4 ? mz : oz) - s.fz * (Math.abs(mx) + Math.abs(mz) > 4 ? mx : ox); dodge = side > 0 ? -1 : 1; } }
-    const tied = w.ropes.length ? w.linked(s) : []; if (tied.length && w.snug < 10) risk = 0; if ((this.grab -= dt) < 0) { this.grab = 9 + w.rng.next() * 9; /* de près, un commandant sur quelques-uns tente l'accrochage */ if (d < 70 && !tied.length && w.ropes.length < 18 && w.rng.chance(0.35) && gap(s, T) < REACH * 0.55) w.hook(s, T); }
-    if (risk > 0.15) turn = clamp(turn + dodge * 2.2 * risk, -1.6, 1.6);
-    if (ram && !way && risk < 0.3 && !tied.length && s.health > 0.45) { const t = clamp(ram.pos.distanceTo(s.pos) / Math.max(4, s.u), 0, 12), x = ram.pos.x + ram.fx * ram.u * t - s.pos.x, z = ram.pos.z + ram.fz * ram.u * t - s.pos.z; turn = clamp(wrapPi(Math.atan2(x, -z) - s.heading), -0.6, 0.6); stay = 1; }
-    turn = this.brave(s, turn); const land = w.away(s); if (land !== null) turn = wrapPi(land - s.heading); s.helm = clamp(turn * 2.2, -1, 1); s.sail = risk > 0.9 ? 0.5 : stay >= 0 ? stay : d > want * 1.6 ? 1 : s.u > T.u + 1.5 ? 0.5 : 1; s.repair = (s.leaking > 2 && s.flood > 0.15) || s.steer < 0.5;
-    this.salvo(s, w, foes);
-  }
-}
 export interface Aim { ship: PShip | null; /** point visé : repère du navire visé, ou monde si `ship` est nul */ x: number; y: number; f: number }
 interface Shot { v: Volley; /** pièces de la bordée */ n: number; g: Gun; s: PShip; t: number; aim: Aim; ammo: Ammo; err: number }
 export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
   ships: PShip[] = []; /** forteresses (fort.ts) */ forts: Fort[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; /** tempête, 0 à 1 */ gale = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** coups critiques depuis la dernière image */ crits: { from: PShip; to: PShip; what: 'gouvernail' | 'coque' }[] = []; /** longueur où le treuil des harpons s'arrête (m) : bord à bord, ou à distance si on ne peut pas aborder */ snug = SNUG; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
-  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null;
-  constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); }
+  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null; /** trombes marines, en pleine tempête */ spouts: Spouts;
+  constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); this.spouts = new Spouts(this, seed); }
   add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? ALL.find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
-  /** statistiques de la bataille */ tally = new Tally(); emit(e: PEvent) { this.events.push(e); this.tally.event(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
+  /** ce que chaque flotte sait et prépare */ staff = new Staff(this); /** ennemis qui s'en prennent au joueur en même temps, à peu près */ press = 3; /** statistiques de la bataille */ tally = new Tally(); emit(e: PEvent) { this.events.push(e); this.tally.event(e); } note(ship: PShip, msg: string, lvl: 0 | 1 | 2) { this.notes.push({ ship, msg, lvl }); }
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; this.tick++; this.tally.step(dt, this.ships); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt);
+    this.time += dt; this.tick++; this.tally.step(dt, this.ships); this.staff.step(dt); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt); this.spouts.step(dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }
@@ -256,7 +211,7 @@ export class PWorld {
   // ------- Tir -------
   /** Bordée : toutes les pièces chargées du bord `side` qui portent sur le point visé. Rend le nombre de coups partis. */
   broadside(s: PShip, side: 0 | 1, aim: Aim, ammo: Ammo, err = 1, /** toutes les pièces chargées partent, même hors de l'axe : elles tirent alors au plus près du point visé */ free = false) {
-    if (!s.alive) return 0; this.where(aim, P); /* au vent, la fumée part vers l'ennemi : on vise et on recharge mieux ; dans la tempête, tout le monde tire moins juste */ const up = gage(s.pos, P, this.windTo); err *= (1 - SAGA.aim * s.drill) * (1 - GAGE.err * up) * (1 + GALE.err * this.gale); const L = s.guns.filter(g => (g.s === side || g.m) && g.ok && g.cd <= 0 && (free || this.bears(s, g, P))); L.sort((a, b) => b.f - a.f); const v = this.tally.salvo(s, L.length); L.forEach((g, i) => { g.cd = (g.m ? MORTAR.reload : s.spec.reload) * s.lag * (1 - SAGA.load * s.drill) * (1 - GAGE.load * up) * this.rng.range(0.95, 1.12); this.shots.push({ v, n: L.length, g, s, t: 0.02 + i * (g.m ? 0.4 : Math.min(0.055, 2.4 / L.length)) + this.rng.next() * 0.05, aim, ammo, err }); }); return L.length;
+    if (!s.alive) return 0; this.where(aim, P); /* au vent, la fumée part vers l'ennemi : on vise et on recharge mieux ; dans la tempête, tout le monde tire moins juste */ const up = gage(s.pos, P, this.windTo); err *= (1 - SAGA.aim * s.drill) * (1 - GAGE.err * up) * (1 + GALE.err * this.gale); const L = s.guns.filter(g => (g.s === side || g.m) && g.ok && g.cd <= 0 && (free || this.bears(s, g, P))); L.sort((a, b) => b.f - a.f); if (L.length) this.staff.heard(s, side); const v = this.tally.salvo(s, L.length); L.forEach((g, i) => { g.cd = (g.m ? MORTAR.reload : s.spec.reload) * s.lag * (1 - SAGA.load * s.drill) * (1 - GAGE.load * up) * this.rng.range(0.95, 1.12); this.shots.push({ v, n: L.length, g, s, t: 0.02 + i * (g.m ? 0.4 : Math.min(0.055, 2.4 / L.length)) + this.rng.next() * 0.05, aim, ammo, err }); }); return L.length;
   }
   /** Carcasse qui arrêterait la bordée avant le point visé : on suit la vraie courbe de trois boulets, et il faut qu'au moins deux soient arrêtés. */
   blocked(s: PShip, side: 0 | 1, aim: Aim, ammo: Ammo = 'boulet'): PShip | null {

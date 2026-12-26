@@ -10,6 +10,8 @@ import type { PSpec } from './specs';
 export const LINE = 24, LINE_PC = 32;
 /** Bataille de géants : moins de navires, mais les plus gros de l'époque. */
 export const LINE_G = 12, LINE_G_PC = 17; /** les vaisseaux du roi, plus puissants, sont moins nombreux */ const KING = 0.73;
+/** Par difficulté : jugement des capitaines du roi, et combien d'entre eux s'en prennent au joueur à la fois. */
+export const WIT = [0.4, 0.8, 1], PRESS = [2, 3, 4.5];
 export type Order = 'attaque' | 'suivre' | 'cible';
 export const ORDERS: Record<Order, { name: string; say: string }> = { attaque: { name: 'À l’attaque', say: 'Chaque navire choisit son adversaire' }, suivre: { name: 'Suivez-moi', say: 'La flotte se range derrière vous' }, cible: { name: 'Tous sur ma cible', say: 'Toute la flotte vise le navire que vous regardez' } };
 export class Armada {
@@ -26,7 +28,7 @@ export class Armada {
   private count() { return this.g.w.ships.filter(s => s.side === 1 && !s.fuse).length; }
   /** Met un navire à l'eau, confié à l'ordinateur. */
   add(side: 0 | 1 | 2, kind: PSpec | string, x: number, z: number, h: number) { const sp = typeof kind === 'string' ? SMALL.find(s => s.id === kind)! : kind, g = this.g, land = g.w.land; for (let k = 0; k < 12 && !land.empty && land.depth(x, z) < 14; k++) { x *= 0.8; z *= 0.95; } const id = sp.id + side, c = (this.names.get(id) ?? 0) + 1; this.names.set(id, c); const s = g.w.add(sp.id, side, SMALL.includes(sp) ? `${sp.name} ${c}` : c > 1 ? `${sp.name} ${'I'.repeat(Math.min(c, 3))}` : sp.name, x, z, h); s.u = 5; this.crew(s); return s; }
-  /** Confie un navire à l'ordinateur. */ crew(s: PShip) { s.guard = 1; s.lag = s.side ? g0.lag[this.g.c.diff] : 2; s.ai = new AI(s.side ? g0.skill[this.g.c.diff] : 2, this.g.w.rng); }
+  /** Confie un navire à l'ordinateur. */ crew(s: PShip) { s.guard = 1; s.lag = s.side ? g0.lag[this.g.c.diff] : 2.4; s.ai = new AI(s.side ? g0.skill[this.g.c.diff] : 2, this.g.w.rng, s.side ? WIT[this.g.c.diff] : 0.8); }
   up(side: number) { return this.g.w.ships.filter(s => s.side === side && s.alive && !s.fuse && !s.out); }
   left(side: 0 | 1 | 2) { return this.up(side).length; }
   /** Alliés à commander, le plus utile d'abord : en état, bien armé, proche. */
@@ -43,5 +45,5 @@ export class Armada {
     if (!g.p.alive) { const L = this.choices(); if (!L.length) return 0; this.away += dt; if (this.away < 2.2) return 0; if (g.sky?.on) this.take(L[0]); else if (!this.pick) { this.pick = 9; hud.choose(L.slice(0, 4)); } else if ((this.pick -= dt) <= 0) this.take(L[0]); } else this.away = 0; return 0;
   }
 }
-/** Difficulté : lenteur à recharger et dispersion des navires du roi. */
-const g0 = { lag: [3, 2.25, 1.7], skill: [3.4, 2.3, 1.3] };
+/** Difficulté (mieux placés, les navires tirent bien plus souvent : le rechargement compense) : lenteur à recharger et dispersion des navires du roi. */
+const g0 = { lag: [3.6, 2.7, 2.05], skill: [3.4, 2.3, 1.3] };

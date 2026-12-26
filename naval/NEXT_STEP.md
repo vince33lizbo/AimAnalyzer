@@ -191,7 +191,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Temps limité de 4 min 30 à 5 min 30 (`QUESTS[..].limit`) pour qu'il reste des survivants dans les deux camps. Au bout du temps, l'objectif tranche. `quest.reward` : 0 si perdu, de 0,6 à 1 si gagné, lu par l'équipage et l'île (`saga.ts`).
 - Écran : scénario au début, ligne d'avancée et temps restant sous le compte des flottes, repère doré sur le navire de l'objectif et cercle doré sur la carte.
 - Coffres (demande de Vincent, 2026-12-26) : `PShip.gold` = coffres à bord, 0 par défaut. `lure` (sim.ts) rapproche d'autant le navire aux yeux de l'ennemi, avec un plafond à 6 coffres, et ses alliés s'en prennent à ceux qui le visent. Mesuré : un grand navire est visé par 5 % des ennemis sans coffre, 11 % avec 2, 20 % avec 6, 35 % au plus à un instant donné. Le joueur est prévenu quand au moins trois ennemis visent ses coffres. Les navires de convoi en portent de 1 à 5.
-- Équilibre, ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 4 ou 5 batailles par objectif : convoi 3 gagnées sur 4 et butin 2 sur 4 (mesurés avec les coffres) ; blocus 3 sur 4, sauvetage 3 sur 4, passe 4 sur 5, amiral 2 sur 4. Peu de batailles, à ajuster après l'avis de Vincent.
+- « Couler l'amiral » vise l'amiral rival (`rival.ts`) quand il est là. Équilibre remesuré avec amiral rival, forteresse et brûlots possibles, ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp : amiral 3 gagnées sur 6 (0 sur 4 avant), blocus 4 sur 6 (1 sur 4 avant), sauvetage 4 sur 4, passe 3 sur 4 ; géants : amiral 1 sur 2, blocus 0 sur 2. Il reste de 2 à 13 pirates à la fin. À refaire quand la nouvelle intelligence des navires sera réunie : `need`, `guard` et `limit` dans `quest.ts`.
 
 ## Amiral rival (2026-12-26)
 - `src/pirate/rival.ts` : quatre caractères (`WHO`), répliques par situation, mémoire sur l'appareil (clé `merdefer.pirate.rival`, `Memory`). Il prend la place d'un navire du roi, vise toujours le joueur, revient sur plus gros après chaque défaite (`SHIPS`) et part à la retraite après `LIFE` défaites, un autre le remplace. Absent quand on regarde du ciel dès le départ et de la mesure de fluidité.
@@ -215,3 +215,22 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`) ; `krakenview.ts` : image, sons. Facile : bête normale ; sinon enragée.
 - Mesuré sans joueur, quatre batailles par difficulté : facile gagnée 3 fois sur 4, moyenne et difficile 0 sur 4 (la bête meurt entre 4 et 8 min quand elle meurt).
 - Jamais vérifié : fluidité sur un vrai iPhone, sons à l'écoute, difficulté ressentie par un joueur.
+
+## Trombes marines (tempête du mode pirate)
+- `src/pirate/trombe.ts`, réglages dans `SPOUT` : seulement quand la tempête dépasse 0,8, trois à la fois au plus. Elles attirent les navires, les font tourner, arrachent des mâts pendant 6,5 s puis les rejettent. Un navire de l'ordinateur sur deux s'écarte (`flee`). Dégâts au compte d'« une trombe marine » dans les statistiques, section « Dans les trombes » au bilan.
+- `src/pirate/trombeview.ts` : un seul ordre de dessin pour toutes, environ 1 500 triangles chacune sur téléphone ; aucun programme ajouté en cours de partie. Son : `audio.whirl`.
+- Mesuré sur 130 s de tempête, 40 navires sans joueur, quatre tirages : 6 trombes, 5 à 9 navires pris, 6 à 14 mâts arrachés.
+- Jamais vérifié : fluidité sur un vrai iPhone (surtout quand la trombe remplit l'écran), sons à l'écoute.
+
+## Capitaines de l'ordinateur (2026-12-26)
+
+- Demande de Vincent : l'intelligence des autres navires est l'aspect le plus développé du jeu. Trois fichiers dans `src/pirate/` : `capitaine.ts` (classe `AI`, toujours exportée aussi par `sim.ts`), `etat-major.ts` (`PWorld.staff`, ce qu'un camp décide ensemble), `caracteres.ts` (six caractères ; ceux des capitaines connus sont fixés, les autres tirés de l'identité du navire).
+- Manœuvre (`think`) : une à deux fois par seconde, le capitaine imagine douze caps à 4, 9 et 15 s, compare ce qu'il donnerait et recevrait (canons chargés de chaque bord, distance, enfilade, vent, place dans la tenaille, îles, forts), et garde le meilleur. Poids : `WEIGH`.
+- Choix de la proie (`choose`) : proche, abîmée, chargée d'or, ou qui menace un ami ; deux ou trois navires par proie. Contre le joueur, `w.press` (`PRESS`, war.ts) limite à 2, 3 ou 4,5 ennemis à la fois selon la difficulté, sans être un plafond strict.
+- Jugement `wit` (`WIT`, war.ts) : 0,4, 0,8 ou 1 selon la difficulté ; alliés 0,8. Ruse et lecture des habitudes demandent un jugement élevé (feinte à partir de 0,7, habitudes au-dessus de 0,6) : absentes en facile.
+- Ruse : un capitaine rusé et poursuivi feint de fuir vers les siens, puis se retourne avec eux. Une fois par bataille et par navire.
+- Habitudes : après cinq bordées, si plus de 72 % partent du même bord, l'ennemi arrive par l'autre, et le joueur en est prévenu.
+- À l'écran : caractère et intention du capitaine sous le schéma de l'ennemi (intention seule sur téléphone), et dans la fiche de la vue du ciel. Avertissements au plus toutes les 13 s environ (`QUIET`).
+- Mesuré à flottes égales, 12 contre 12, même précision : les nouveaux capitaines gagnent 11 batailles sur 16 contre les anciens et tirent environ 20 % plus souvent. Le rechargement des navires de l'ordinateur a donc été rallongé de 20 % (`g0.lag`) pour garder des survivants.
+- Coût : environ 40 µs par décision contre 27 avant, sur la machine d'essai. Fluidité à vérifier sur l'iPhone de Vincent.
+- Pas encore fait : tenir compte des îles pour tendre une embuscade, se rassembler contre le Kraken, lier `Spouts.flee` et les niveaux d'équipage au jugement.
