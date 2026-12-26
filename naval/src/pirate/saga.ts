@@ -9,7 +9,7 @@ export const SAGA = {
   /** marins repêchés quand leur navire coule, et quand il explose ou part en morceaux */ rescue: 0.7, blast: 0.25,
   /** effets d'un équipage au sommet : rechargement, dispersion et pertes en moins, réparations en plus */ load: 0.2, aim: 0.25, spare: 0.15, mend: 0.3,
   /** solidité gagnée par un navire resté à flot `top` batailles */ hull: 0.18,
-  /** journal de bord : batailles gardées */ log: 40,
+  /** journal de bord : batailles gardées */ log: 40, /** tombes gardées par camp */ graves: 30,
 };
 export const RANKS = ['Novices', 'Matelots', 'Aguerris', 'Vétérans', 'Loups de mer', 'Légendes'];
 export const ROLES = ['Second', 'Maître canonnier', 'Charpentier', 'Timonier', 'Chirurgien', 'Gabier', 'Cuisinier', 'Mousse'];
@@ -20,13 +20,15 @@ export interface Unit {
   /** modèle (specs) */ id: string; name: string; /** batailles de suite à flot */ b: number; /** batailles en tout, navires perdus, marins morts */ all: number; lost: number; dead: number; /** ennemis mis hors de combat */ sunk: number;
   /** marins par batailles survécues, de 0 à SAGA.top ; les figures en font partie */ men: number[]; fig: Figure[];
 }
-export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'île */ chests: number; dead: number; sunk: number }
+export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'île */ chests: number; dead: number; sunk: number; /** grands navires vaincus par ce camp : nom, nombre de fois */ prizes: Record<string, number>; /** dernières figures tombées */ graves: Grave[] }
+/** Une tombe : nom, navire, batailles survécues, numéro de la bataille fatale. */
+export interface Grave { n: string; s: string; b: number; at: number }
 /** Une bataille au journal de bord. `win` : 1 victoire, -1 défaite. */
 export interface Deed { n: number; at: number; ship: string; win: number; t: number; /** navires du roi mis hors de combat par le joueur, plus grosse prise */ mine: number; prize: string; /** navires perdus par camp */ lost: [number, number]; chests: number }
-export interface Saga { v: 1; n: number; wins: number; camps: [Camp, Camp]; log: Deed[]; /** grands navires pris ou coulés par le joueur : nom, nombre */ prizes: Record<string, number>; /** réservé au fil de l'amiral rival */ rival?: unknown }
+export interface Saga { v: 1; n: number; wins: number; camps: [Camp, Camp]; log: Deed[]; /** grands navires pris ou coulés par le joueur : nom, nombre */ mine: Record<string, number>; /** réservé au fil de l'amiral rival */ rival?: unknown }
 
-const camp = (): Camp => ({ u: {}, chests: 0, dead: 0, sunk: 0 });
-export const freshSaga = (): Saga => ({ v: 1, n: 0, wins: 0, camps: [camp(), camp()], log: [], prizes: {} });
+const camp = (): Camp => ({ u: {}, chests: 0, dead: 0, sunk: 0, prizes: {}, graves: [] });
+export const freshSaga = (): Saga => ({ v: 1, n: 0, wins: 0, camps: [camp(), camp()], log: [], mine: {} });
 const KEY = 'merdefer.pirate.saga'; let kept: Saga | null = null;
 /** La saga gardée sur cet appareil. */
 export function saga(): Saga {
@@ -86,9 +88,9 @@ export class Muster {
   /** Écrit la bataille dans la saga, une seule fois. `loot` : coffres en plus pour les pirates (objectif rempli). */
   settle(T: Tally, win: boolean, me: PShip, loot = 0): Tale0 {
     if (this.tale) return this.tale; const g = this.g, fates = new Map<PShip, Fate>(), dead: [number, number] = [0, 0], live: [number, number] = [0, 0], up: [number, number] = [0, 0], lost: [number, number] = [0, 0], got: [number, number] = [loot, 0];
-    for (const { s, u, side } of this.list) { const gone = !s.alive || s.side !== side, f = age(u, side, Muster.back(s, side), gone, this.r); u.sunk += T.ships.get(s)?.sunk.length ?? 0; fates.set(s, f); dead[side] += f.dead; live[side] += s.spec.crew - f.dead; if (f.after > f.before) up[side]++; if (gone) { lost[side]++; /* un grand navire perdu laisse un coffre au vainqueur */ if ((s.spec.tier ?? 0) >= 3) got[1 - side]++; } }
+    for (const { s, u, side } of this.list) { const gone = !s.alive || s.side !== side, f = age(u, side, Muster.back(s, side), gone, this.r); u.sunk += T.ships.get(s)?.sunk.length ?? 0; fates.set(s, f); dead[side] += f.dead; live[side] += s.spec.crew - f.dead; if (f.after > f.before) up[side]++; if (gone) { lost[side]++; /* un grand navire perdu laisse un coffre au vainqueur */ if ((s.spec.tier ?? 0) >= 3) got[1 - side]++; if ((s.spec.tier ?? 0) >= 2) { const Z = g.camps[1 - side].prizes; Z[u.name] = (Z[u.name] ?? 0) + 1; } } const G = g.camps[side].graves; for (const q of f.fallen) if (q.b) G.push({ n: q.n, s: u.name, b: q.b, at: g.n + 1 }); G.splice(0, G.length - SAGA.graves); }
     got[win ? 0 : 1] += 2; for (const k of [0, 1] as const) { const c = g.camps[k]; c.chests += got[k]; c.dead += dead[k]; c.sunk += lost[1 - k]; }
-    const P = T.mine.sunk.filter(o => o.side === 1), best = [...P].sort((a, b) => b.guns - a.guns)[0]; for (const o of P) if (o.tier >= 2) g.prizes[o.name] = (g.prizes[o.name] ?? 0) + 1;
+    const P = T.mine.sunk.filter(o => o.side === 1), best = [...P].sort((a, b) => b.guns - a.guns)[0]; for (const o of P) if (o.tier >= 2) g.mine[o.name] = (g.mine[o.name] ?? 0) + 1;
     g.n++; if (win) g.wins++; const deed: Deed = { n: g.n, at: Date.now(), ship: me.name, win: win ? 1 : -1, t: Math.round(T.time), mine: P.length, prize: best?.name ?? '', lost, chests: got[0] }; g.log.push(deed); if (g.log.length > SAGA.log) g.log.shift();
     return (this.tale = { fates, deed, dead, live, up });
   }
