@@ -201,6 +201,12 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/legend.ts` : `Finish` (règle, sans image) et `Legend` (temps, caméra, bandes noires). Bordée du joueur sur un géant (`LEGEND.L`) ou sur l'amiral rival, déjà sous `LEGEND.weak` d'état : assez de coups au but, et la soute saute. Au plus `LEGEND.max` par bataille, `LEGEND.rest` secondes entre deux. Environ 5 s à l'écran.
 - Un toucher, un clic ou une touche passe la scène sans changer l'issue. Rien ne s'affiche si l'appareil demande moins d'animations. Tests : `tests/legend.test.ts`.
 
+## Spectacle sur ordinateur (2026-12-26, soir)
+
+- `src/pirate/fracas.ts`, dans le fichier `riche` (jamais chargé sur téléphone). Demande de Vincent : la fumée d'une bordée est proportionnelle au nombre de canons et part avec le vent (`powder`), sur ordinateur seulement. Elle ne gêne pas encore la vue des navires de l'ordinateur : ce serait au fil de leur intelligence.
+- Explosions en chaîne, onde de choc, champignon, débris en feu, mer en feu (`blast`, `burn`) ; brûlots en torche ; poussière, garnison, torches et pierres de taille du fort (`crumble`, `garrison`, `torches`, `masonry`) ; gerbes à l'étrave (`bow`).
+- `cine.ts` : onde de choc, air chaud au-dessus des feux, flou d'arrière-plan du ralenti de légende et de la longue-vue. `glowSea` (riche.ts) : sillages lumineux la nuit.
+- `Riche.frame` est appelé aussi par la vue du ciel. `uLamp` reste à 0 dans le mode pirate : la nuit se lit avec `dusk(sky.sun.y)`.
 ## La chasse au Kraken (combat spécial du mode pirate)
 - Choisie à la main (`c.hunt`, écran « Guerre totale pirate », ligne « Bataille ») ; le Kraken n'existe dans aucune autre bataille, demande de Vincent.
 - `src/pirate/chasse.ts` : trois camps, pirates (0), roi (1) et Harponneurs (2, vert et os), en triangle autour de la bête. Bête morte : les pirates se remettent en état (`rally`), l'amiral du roi arrive et il faut le couler. `Hunt` suit l'interface `Mission` de `quest.ts`, comme les objectifs. Réglages : `TIME`, `DUEL`, `TEAM`, solidité de l'amiral dans `admiral()`.

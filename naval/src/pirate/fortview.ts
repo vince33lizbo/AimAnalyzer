@@ -29,7 +29,7 @@ export function fortArt(f: Fort) {
 /** Pavillon du camp, en trois bandes claires ou sombres. */
 function flagArt(side: number) { const g = new Geo(), n = 7, L = side ? [W.royal, W.white, W.royal] : [W.pitch, W.blood, W.pitch], p = (i: number, y: number): V3 => [0.2 + (i / n) * 8.5, y - (i / n) * 0.4, Math.sin(i * 1.1) * 0.5 * (i / n + 0.15)]; for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) g.quad(p(i, 4.8 - j * 1.6), p(i + 1, 4.8 - j * 1.6), p(i + 1, 3.2 - j * 1.6), p(i, 3.2 - j * 1.6), L[j]); return g.all(); }
 export class FortView {
-  private mesh: THREE.Mesh; private flag: THREE.Mesh; private rev = -1;
+  mesh: THREE.Mesh; private flag: THREE.Mesh; private rev = -1;
   constructor(private f: Fort, root: THREE.Object3D) { const mat = woodMaterial(); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.flag = new THREE.Mesh(flagArt(f.side), mat); this.flag.position.set(f.x, FORT.keep + 9.5, f.z); this.mesh.position.set(f.x, 0, f.z); this.mesh.castShadow = this.mesh.receiveShadow = this.flag.castShadow = true; this.flag.layers.set(DETAIL); root.add(this.mesh, this.flag); this.update(0, 0); }
   update(t: number, windTo: number) { const f = this.f; if (this.rev !== f.rev) { this.rev = f.rev; this.mesh.geometry.dispose(); this.mesh.geometry = fortArt(f); this.mesh.geometry.computeBoundingSphere(); this.flag.visible = !f.fallen; } this.flag.rotation.set(0, Math.PI / 2 - windTo + Math.sin(t * 1.7) * 0.12, Math.sin(t * 2.3) * 0.04); }
   dispose() { for (const m of [this.mesh, this.flag]) { m.removeFromParent(); m.geometry.dispose(); } (this.mesh.material as THREE.Material).dispose(); }
