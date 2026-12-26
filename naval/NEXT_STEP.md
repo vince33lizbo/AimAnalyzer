@@ -154,3 +154,11 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `src/pirate/bilan.ts` et `bilan.css` : onglets Mes exploits, Honte, Les deux camps, Palmarès, Carrière. Ouvert en fin de bataille, depuis la pause et depuis le bilan de la vue du ciel. Verdicts du tableau de la honte : `verdict`.
 - Carrière et records : gardés sur l'appareil (`merdefer.pirate.carriere`), ajoutés seulement quand une bataille va au bout.
 - Reste : avis de Vincent, essai sur un vrai iPhone.
+
+## Saga : équipages et navires gardés d'une bataille à l'autre (2026-12-26)
+
+- `src/pirate/saga.ts`, sans affichage : une seule sauvegarde (`merdefer.pirate.saga`, `saga()` et `keepSaga()`) pour les deux camps : équipages (`Unit`), coffres, journal de bord (`log`), prises. Le champ `rival` est réservé à l'amiral rival. Guerre totale commandée par le joueur seulement, pas la vue du ciel seule.
+- Un navire est reconnu par son nom dans son camp. `Muster` lie les navires aux équipages au départ ; `rules()` appelle `settle` une seule fois dès que `result` est posé, d'où que vienne la fin. Quitter en cours de bataille ne compte pas.
+- Réglages : `SAGA`. Survivants : marins debout et blessés ; navire coulé, 70 % repêchés ; explosé ou en pièces, 25 %. Un navire perdu est remplacé par un neuf, sans solidité gagnée. Effets au sommet (5 batailles) : rechargement -20 %, dispersion -25 %, pertes -15 %, réparations +30 %, coque +18 %.
+- Affichage : `equipage.ts` (onglet « Équipage » du bilan, encadré avant de partir) ; en combat, le grade remplace le mot « Équipage » sous les deux navires.
+- Mesuré sans joueur, 3 suites de 3 à 4 batailles de 6 min : 45 à 82 % des marins rentrent, l'avantage change de camp, aucun emballement constaté.

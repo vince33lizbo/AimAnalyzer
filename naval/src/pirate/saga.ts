@@ -6,7 +6,7 @@ import type { Tally } from './stats';
 /** Réglages. */
 export const SAGA = {
   /** batailles survécues au bout desquelles un marin ne progresse plus */ top: 5,
-  /** marins repêchés quand leur navire coule, et quand il explose ou part en morceaux */ rescue: 0.45, blast: 0.12,
+  /** marins repêchés quand leur navire coule, et quand il explose ou part en morceaux */ rescue: 0.7, blast: 0.25,
   /** effets d'un équipage au sommet : rechargement, dispersion et pertes en moins, réparations en plus */ load: 0.2, aim: 0.25, spare: 0.15, mend: 0.3,
   /** solidité gagnée par un navire resté à flot `top` batailles */ hull: 0.18,
   /** journal de bord : batailles gardées */ log: 40,
@@ -41,8 +41,8 @@ const FIRST = [['Jean', 'Mary', 'Yann', 'Anne', 'Gaspard', 'Diego', 'Lucas', 'Mo
 const LAST = [['le Borgne', 'Sans-Peur', 'Bras-de-Fer', 'la Tempête', 'Trois-Doigts', 'le Rouge', 'Barbe-Rousse', 'Mille-Sabords', 'le Balafré', 'Dent-d’Or', 'Pied-Léger', 'la Poudre', 'Gros-Sel', 'le Corbeau', 'Vent-Debout', 'Jambe-de-Bois', 'le Chanceux', 'Tape-Dur'], ['de Vaubrun', 'Harding', 'de Kersaint', 'Blackwood', 'de Montreuil', 'Fairfax', 'Lancaster', 'du Plessis', 'Whitmore', 'de Rochebrune', 'Ashby', 'Delorme', 'Pemberton', 'de Lisle', 'Hawthorne', 'Beaumont', 'Carlisle', 'd’Estrée']];
 type Rand = () => number;
 const one = <T,>(L: T[], r: Rand) => L[Math.min(L.length - 1, Math.floor(r() * L.length))];
-/** Un nom que personne ne porte déjà à bord. */
-function baptize(side: number, L: Figure[], r: Rand) { let n = ''; for (let i = 0; i < 12; i++) { n = `${one(FIRST[side], r)} ${one(LAST[side], r)}`; if (!L.some(f => f.n === n)) break; } return n; }
+/** Un nom dont personne à bord ne porte déjà le prénom ni le surnom. */
+function baptize(side: number, L: Figure[], r: Rand) { const free = (N: string[], has: (n: string, x: string) => boolean) => N.filter(x => !L.some(f => has(f.n, x))), A = free(FIRST[side], (n, x) => n.startsWith(x + ' ')), B = free(LAST[side], (n, x) => n.endsWith(' ' + x)); return `${one(A.length ? A : FIRST[side], r)} ${one(B.length ? B : LAST[side], r)}`; }
 /** Figures à bord : deux sur une chaloupe, huit sur un grand navire. */
 const faces = (crew: number) => (crew < 40 ? 2 : crew < 100 ? 4 : crew < 200 ? 6 : 8);
 export function recruit(id: string, name: string, side: number, crew: number, r: Rand): Unit {
@@ -80,7 +80,7 @@ export class Muster {
   constructor(private g: Saga, private w: PWorld, private r: Rand = Math.random) {
     const seen = new Map<string, number>(); for (const s of w.ships) { const side = s.side as 0 | 1, k0 = s.name, c = (seen.get(side + k0) ?? 0) + 1; seen.set(side + k0, c); const key = c > 1 ? `${k0} ${c}` : k0, U = g.camps[side].u; let u = U[key]; if (!u || u.id !== s.spec.id || heads(u) !== s.spec.crew) u = U[key] = recruit(s.spec.id, s.name, side, s.spec.crew, r); this.list.push({ s, u, side }); s.drill = drill(u); s.stout = stout(u); }
   }
-  of(s: PShip) { return this.list.find(e => e.s === s)?.u ?? null; }
+  of(s: PShip) { return this.list.find(e => e.s === s)?.u ?? null; } /** camp de départ */ camp(s: PShip) { return this.list.find(e => e.s === s)?.side ?? s.side; }
   /** Marins qui reviennent : ceux qui sont debout et les blessés ; repêchés en partie si le navire a sombré. Un équipage abordé puis pris est perdu en partie aussi. */
   static back(s: PShip, side: number) { const n = Math.min(s.spec.crew, s.crew + s.hurtMen); if (s.broken) return s.spec.crew * SAGA.blast; if (s.side !== side) return s.spec.crew * SAGA.rescue * 0.5; if (s.struck) return n; return s.lost ? n * SAGA.rescue : n; }
   /** Écrit la bataille dans la saga, une seule fois. `loot` : coffres en plus pour les pirates (objectif rempli). */

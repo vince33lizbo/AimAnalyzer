@@ -4,7 +4,7 @@ import { btn, h, txt } from '../ui/dom';
 import { SMALL } from './fleet';
 import { BESTS, type Career, type Out, type Rec, type Tally, career, verdict } from './stats';
 
-type Kid = Node | string | null | false;
+export type Kid = Node | string | null | false;
 const nf = (n: number, d = 0) => n.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 }), s = (n: number) => (n > 1 ? 's' : '');
 const pc = (k: number) => nf(k * 100, k < 0.1 && k > 0 ? 1 : 0) + ' %', clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const span = (t: number) => (t >= 3600 ? `${Math.floor(t / 3600)} h ${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}` : t >= 60 ? `${Math.floor(t / 60)} min` : `${Math.floor(t)} s`), km = (m: number) => (m < 1000 ? `${nf(m)} m` : `${nf(m / 1000, 1)} km`), mass = (lb: number) => { const k = lb * 0.4895; return k < 1000 ? `${nf(k)} kg` : `${nf(k / 1000, 1)} t`; };
@@ -65,8 +65,8 @@ function life(c: Career, won: Set<string>): Kid[] {
     h('div.bcols', {}, h('section', {}, h('h3', {}, 'Vos records'), h('dl', {}, ...(Object.keys(BESTS) as (keyof typeof BESTS)[]).flatMap(k => [h('dt', {}, BESTS[k], won.has(k) && h('em', {}, 'Nouveau !')), h('dd', {}, show[k])]))), rows('Depuis le début', [['Coups tirés', nf(c.shots)], ['Précision', pc(c.shots ? c.hits / c.shots : 0)], ['Fer envoyé', mass(c.iron)], ['Marins fauchés', nf(c.men)], ['Mâts brisés', nf(c.masts)], ['Trous percés', nf(c.holes)], ['Coups sur un allié', nf(c.oops)], ['Navires perdus', nf(c.lost)], ['Route parcourue', km(c.dist)]]))];
 }
 /** Remplit le panneau `P`. `won` : records battus. `foot` : boutons du bas. */
-export function board(P: HTMLElement, T: Tally, o: { title: string; sub: string; won?: Set<string>; foot: HTMLElement[]; click?: () => void }) {
-  const won = o.won ?? new Set<string>(), n = T.mine.oops.sunk.length, body = h('div.bcorps'), played = T.held.size > 0; const tabs: [string, () => Kid[]][] = [...(played ? ([['Mes exploits', () => mine(T, won)], [n ? `Honte (${n})` : 'Honte', () => shame(T, won)]] as [string, () => Kid[]][]) : []), ['Les deux camps', () => fleets(T)], ['Palmarès', () => podium(T)], ...(played ? ([['Carrière', () => life(career(), won)]] as [string, () => Kid[]][]) : [])];
+export function board(P: HTMLElement, T: Tally, o: { title: string; sub: string; won?: Set<string>; foot: HTMLElement[]; click?: () => void; /** onglets en plus, après les exploits */ more?: [string, () => Kid[]][] }) {
+  const won = o.won ?? new Set<string>(), n = T.mine.oops.sunk.length, body = h('div.bcorps'), played = T.held.size > 0; const tabs: [string, () => Kid[]][] = [...(played ? ([['Mes exploits', () => mine(T, won)], ...(o.more ?? []), [n ? `Honte (${n})` : 'Honte', () => shame(T, won)]] as [string, () => Kid[]][]) : []), ['Les deux camps', () => fleets(T)], ['Palmarès', () => podium(T)], ...(played ? ([['Carrière', () => life(career(), won)]] as [string, () => Kid[]][]) : [])];
   const B = tabs.map(([l], i) => btn(l, () => { o.click?.(); go(i); }, { role: 'tab' })), go = (i: number) => { B.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', String(k === i)); }); body.replaceChildren(...tabs[i][1]().filter((k): k is Node | string => !!k)); body.scrollTop = 0; };
   P.classList.add('bilan'); P.replaceChildren(h('div.btete', {}, h('div', {}, h('h2', {}, o.title), h('p', {}, o.sub)), ...o.foot), h('div.bonglets', { role: 'tablist' }, ...B), body); go(0);
 }

@@ -7,6 +7,8 @@ import { TAU, clamp, lerp, wrapPi } from '../sim/core';
 import type { Pirate } from './game';
 import { tone } from './camp';
 import { board } from './bilan';
+import { crewTab } from './equipage';
+import { RANKS, rank } from './saga';
 import { career, enlist, keep } from './stats';
 import { AMMO, type Ammo, NS, type PShip, SAFE } from './sim';
 import { ORDERS, type Order } from './war';
@@ -47,10 +49,11 @@ export class PHud {
   reap(s: PShip, n: number) { const me = s === this.g.p, c = this.toll[me ? 1 : 0]; if (!me && c.t > 0 && c.s !== s && c.s === (this.g.aim.ship ?? this.g.lock)) return; if (c.t <= 0 || c.s !== s) { c.n = 0; c.s = s; } c.n += n; c.t = 2.6; if (me || performance.now() < this.hot) return; const e = this.E.fau; const S = c.n > 1 ? 's' : '', ami = s.side === 0; /* un allié sur la trajectoire n'est pas une réussite ; un autre navire que la cible est nommé */ txt(e, ami ? `Tir allié : ${c.n} homme${S} perdu${S}` : `${c.n} homme${S} fauché${S}${s === (this.g.aim.ship ?? this.g.lock) ? '' : `, ${s.name}`}`); e.classList.toggle('ami', ami); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   /** Coup critique du joueur, annoncé sous la croix à la place du compte des hommes. */
   crit(s: PShip, what: string) { const e = this.E.fau, c = this.toll[0]; c.s = s; c.n = 0; c.t = 2.2; txt(e, what === 'gouvernail' ? 'Critique ! Gouvernail brisé' : 'Critique ! Coque transpercée'); e.classList.remove('ami', 'on'); void e.offsetWidth; e.classList.add('on'); this.hot = performance.now() + 1100; }
+  /** Grade d'un équipage aguerri, sinon « Équipage ». */ private grade(s: PShip) { const u = this.g.muster?.of(s), k = u ? rank(u) : 0; return k ? RANKS[k] : 'Équipage'; }
   private hot = 0;
   private toll: { s: PShip | null; n: number; t: number }[] = [{ s: null, n: 0, t: 0 }, { s: null, n: 0, t: 0 }];
   /** Équipage restant : nombre et barre. */
-  private hands(e: HTMLElement, s: PShip) { const k = clamp(s.crew / s.spec.crew, 0, 1); const n = Math.max(0, Math.round(s.crew)), b = s === this.g.p ? Math.floor(s.hurtMen) : 0; /* fiche étroite sur téléphone : la barre dit déjà la part restante */ txt(e, b ? `Équipage ${n}, ${b} blessé${b > 1 ? 's' : ''}` : `Équipage ${n} sur ${s.spec.crew}`); e.style.setProperty('--k', String(k)); e.classList.toggle('bas', k < 0.45); }
+  private hands(e: HTMLElement, s: PShip) { const k = clamp(s.crew / s.spec.crew, 0, 1); const n = Math.max(0, Math.round(s.crew)), b = s === this.g.p ? Math.floor(s.hurtMen) : 0; /* fiche étroite sur téléphone : la barre dit déjà la part restante */ txt(e, b ? `Équipage ${n}, ${b} blessé${b > 1 ? 's' : ''}` : `${this.grade(s)} ${n} sur ${s.spec.crew}`); e.style.setProperty('--k', String(k)); e.classList.toggle('bas', k < 0.45); }
   note(s: PShip, m: string, lvl: number) { const me = s === this.g.p; if (this.g.war && !me && s !== this.g.lock && (!s.spec.tier || !/coule|chavire|explose|pavillon|replie|revient/.test(m))) return; /* mêlée : seuls comptent la cible et le sort des grands navires */ if (!me && lvl === 0 && s !== this.g.lock) return; const t = me ? m[0].toUpperCase() + m.slice(1) : `${s.name} : ${m}`; if (this.logs[0]?.e.textContent === t) { this.logs[0].t = 6; return; } const e = h('div.' + (me ? (/bouché|réparé/.test(m) ? 'ok' : 'moi') : s.side ? 'ok' : 'moi') + (lvl === 2 ? '.fort' : ''), {}, t); this.E.log.prepend(e); this.logs.unshift({ e, t: lvl === 2 ? 9 : 6 }); while (this.logs.length > 4) this.logs.pop()!.e.remove(); }
   private state(s: PShip): [string, string] { const top = s.masts.filter(m => m.top > m.h * 0.42).length; if (s.broken) return ['Explosé', 'r']; if (s.lost) return ['Coule', 'r']; if (s.struck) return ['Se rend', 'a']; const f = s.flood; if (f > 0.25) return [`Sombre, ${Math.round(f * 200)} % d’eau`, 'r']; if (s.fire.some(x => x > 0.2)) return ['En feu', 'r']; if (s.steer < 0.6) return ['Gouvernail brisé', 'r']; if (s.leaking) return [`${s.leaking} voie${s.leaking > 1 ? 's' : ''} d’eau`, 'a']; if (!top) return ['Démâté', 'a']; return ['À flot', 'g']; }
   update(dt: number) {
@@ -77,6 +80,6 @@ export class PHud {
   /** Fin de bataille : la carrière est mise à jour, puis le bilan s'affiche. */
   end() {
     this.ended = true; const g = this.g, r = g.result!, T = g.w.tally, wv = g.c.fight === 'vagues', n = g.war?.left(0) ?? 0; T.point(g.w.ships); if (g.c.watch) { g.sky.epilogue(); return; } const c = career(), won = enlist(c, T, r.win); keep(c);
-    this.E.pan.hidden = false; board(this.E.pan, T, { title: r.win ? 'Victoire !' : wv ? `Coulé à la vague ${g.wave}` : 'Défaite', sub: `${r.taken} navire${r.taken > 1 ? 's' : ''} du roi hors de combat${g.war ? ` sur ${g.war.size}, ${n} pirate${n > 1 ? 's' : ''} encore à flot` : ''}, en ${Math.floor(r.t / 60)} min ${String(Math.floor(r.t % 60)).padStart(2, '0')}`, won, foot: [btn('Rejouer', () => this.again(), { className: 'go' }), btn('Quitter', () => g.onQuit())], click: () => g.g.audio.ui('clic') });
+    this.E.pan.hidden = false; board(this.E.pan, T, { title: r.win ? 'Victoire !' : wv ? `Coulé à la vague ${g.wave}` : 'Défaite', sub: `${r.taken} navire${r.taken > 1 ? 's' : ''} du roi hors de combat${g.war ? ` sur ${g.war.size}, ${n} pirate${n > 1 ? 's' : ''} encore à flot` : ''}, en ${Math.floor(r.t / 60)} min ${String(Math.floor(r.t % 60)).padStart(2, '0')}`, won, foot: [btn('Rejouer', () => this.again(), { className: 'go' }), btn('Quitter', () => g.onQuit())], click: () => g.g.audio.ui('clic'), more: g.muster?.tale ? [['Équipage', () => crewTab(g.muster!, g.p, T.held)]] : [] });
   }
 }
