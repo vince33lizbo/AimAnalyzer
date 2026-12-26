@@ -26,3 +26,4 @@
 - Accueil simplifié : guerre totale pirate, guerre totale moderne et campagne. Les autres modes sont cachés, leur code reste.
 - Réunis : carcasses qui bloquent boulets et route, réparation lente avec repli, bordée qui pulvérise une chaloupe, galiotes à bombes, mitraille et compteur d'hommes fauchés, couleurs distinctes des deux camps.
 - Réunis : vent, tempêtes, petits bateaux qui chavirent sous les gros, flottes « Que des géants », compteur d'hommes corrigé (tir allié en rouge).
+- Réunis : marins et combattants modelés et animés (Quaternius, CC0).
