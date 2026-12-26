@@ -15,7 +15,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 
 **Mode moderne arcade** (branche `naval/moderne`, retours de Vincent du 2026-12-26)
 - Bombe nucléaire : plus de charge ni de stock. Le bouton « Bombe » (ou le hangar) appelle un bombardier qui arrive en vol derrière la flotte (`Pilot.bomber`, `World.addAir`) ; une bombe par bombardier, on peut en rappeler un 25 s après l'explosion. Aucun navire n'en porte : l'ordinateur ne peut pas en avoir. Absent de la campagne et de la simulation (`NONE`, `src/game/nuke.ts`). Réglages : `NUKE` (`src/sim/nuke.ts`), amis touchés à 35 % (`mercy`).
-- Contre-missile en vol : même bouton et mêmes couleurs qu'à bord, zones plus courtes (`FLY`, `FLY_CAP`, `FLY_RELOAD` dans `defense.ts`). L'appareil du joueur encaisse deux missiles ; les canons l'usent seulement (`Aircraft.damage`), et il se remet doucement après 5 s de répit.
+- Contre-missile en vol : même bouton et mêmes couleurs qu'à bord, zones plus courtes (`FLY`, `FLY_CAP`, `FLY_RELOAD` dans `defense.ts`). L'appareil du joueur (cellule comptée sur 100) encaisse deux missiles, le bombardier trois ; les canons l'usent seulement (`Aircraft.damage`). Il se remet doucement après 5 s sans coup, et ne craint rien pendant 8 s au départ (`Flight.grace`).
 - Munitions infinies pour le navire et l'appareil du joueur hors simulation (`World.endless`, `Flight`). Seules les cadences limitent.
 - Canon d'avion : les obus filent vers la cible choisie (`Shell.seek`, `SWING` et `BLIND` dans `flight.ts`).
 - Combat aérien : quatre chasseurs déjà en l'air par porte-avions, patrouilles plus fournies, hangars regarnis, rafales au canon (`ai.ts`, `air.ts`, `war.ts`).

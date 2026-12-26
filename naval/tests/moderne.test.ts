@@ -23,6 +23,12 @@ test('canon : les tirs vont droit sur le navire choisi, même si l’appareil ne
 test('en vol, munitions et leurres ne s’épuisent pas', () => {
   const { w, a, c } = sky('chasseur', 9000); for (const k of Object.keys(c.arms)) (c.arms as Record<string, number>)[k] = 0; c.flares = 0; w.step(DT); expect(Object.values(c.arms).every(n => n! > 0)).toBe(true); expect(c.flares).toBeGreaterThan(0); void a;
 });
+test('répit au décollage : l’appareil du joueur ne craint rien huit secondes', () => {
+  const { w, a, c } = sky('chasseur', 12000), hp = a.hp; a.damage(40, w, 0); expect(a.hp).toBe(hp); for (let t = 0; t < 8.2; t += DT) w.step(DT); expect(c.grace).toBeLessThan(0); a.damage(40, w, 0); expect(a.hp).toBeLessThan(hp);
+});
+test('l’appareil piloté garde sa cellule entière et encaisse deux missiles', () => {
+  for (const type of ['chasseur', 'helico'] as const) { const { w, a, c } = sky(type, 12000); for (let t = 0; t < 2; t += DT) w.step(DT); expect(a.hp).toBe(100); c.grace = 0; a.damage(60, w, 0); a.damage(60, w, 0); expect(a.dead).toBe(false); a.damage(60, w, 0); expect(a.dead).toBe(true); }
+});
 test('guerre totale : les flottes commencent proches et le combat aérien démarre vite', () => {
   const S = new Session(cfg(), loadProfile()), w = S.w; w.autopilot = true; let d = 1e9; for (const s of w.ships) if (s.side === 0) for (const o of w.ships) if (o.side === 1) d = Math.min(d, s.pos.distanceTo(o.pos)); expect(d).toBeLessThan(5500); expect(d).toBeGreaterThan(1500);
   let top = 0; for (let t = 0; t < 150; t += 0.1) { S.step(0.1); w.events.length = 0; top = Math.max(top, w.air.filter(a => a.type === 'chasseur' && !a.dead).length); } expect(top).toBeGreaterThan(5);
