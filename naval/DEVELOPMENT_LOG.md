@@ -55,3 +55,5 @@
 - 2026-12-26 : réunion des trombes marines (d4f899f), de l'équilibre des objectifs (8f79357) et des capitaines intelligents, étape 1 (3ae3927). 303 tests.
 
 - 2026-12-26 : réunion du spectacle PC (3f5a551), des noms des amiraux et de l'équilibre refait (c30beea), des embuscades (b88d17c). 305 tests.
+
+- 2026-12-27 : réunion de l'équipage qui suit le joueur d'un bateau à l'autre (130b329). 307 tests.
