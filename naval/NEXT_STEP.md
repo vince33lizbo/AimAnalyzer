@@ -169,3 +169,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 ## Amiral rival (2026-12-26)
 - `src/pirate/rival.ts` : quatre caractères (`WHO`), répliques par situation, mémoire sur l'appareil (clé `merdefer.pirate.rival`, `Memory`). Il prend la place d'un navire du roi, vise toujours le joueur, revient sur plus gros après chaque défaite (`SHIPS`) et part à la retraite après `LIFE` défaites, un autre le remplace. Absent quand on regarde du ciel dès le départ et de la mesure de fluidité.
 - `rivalui.ts` : portrait dessiné (trois humeurs) et bulle sous le compte des flottes. Cercle jaune sur la petite carte. Score ajouté au titre du bilan. Tests : `tests/rival.test.ts`.
+
+## Ralenti de légende (2026-12-26)
+- `src/pirate/legend.ts` : `Finish` (règle, sans image) et `Legend` (temps, caméra, bandes noires). Bordée du joueur sur un géant (`LEGEND.L`) ou sur l'amiral rival, déjà sous `LEGEND.weak` d'état : assez de coups au but, et la soute saute. Au plus `LEGEND.max` par bataille, `LEGEND.rest` secondes entre deux. Environ 5 s à l'écran.
+- Un toucher, un clic ou une touche passe la scène sans changer l'issue. Rien ne s'affiche si l'appareil demande moins d'animations. Tests : `tests/legend.test.ts`.

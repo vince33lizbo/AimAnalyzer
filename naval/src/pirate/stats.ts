@@ -13,7 +13,7 @@ export interface Volley { n: number; hit: number }
 export interface Lot { hit: boolean; m: Vector3; v: Volley }
 export class Rec {
   shots = 0; ammo: Record<Ammo | 'bombe', number> = { boulet: 0, ramé: 0, mitraille: 0, bombe: 0 }; /** poids de fer tiré, en livres */ iron = 0; salvos = 0;
-  hits = 0; /** plus long coup au but (m) */ far = 0; /** le plus de coups au but en une bordée */ best = 0; holes = 0; masts = 0; guns = 0; men = 0; crits = 0; rams = 0; hooks = 0; /** brûlots lancés, navires ennemis qu'ils ont incendiés */ fires = 0; burnt = 0; /** forteresses écrasées */ forts = 0; sunk: Out[] = []; assists = 0;
+  hits = 0; /** plus long coup au but (m) */ far = 0; /** le plus de coups au but en une bordée */ best = 0; holes = 0; masts = 0; guns = 0; men = 0; crits = 0; rams = 0; hooks = 0; /** brûlots lancés, navires ennemis qu'ils ont incendiés */ fires = 0; burnt = 0; /** forteresses écrasées */ forts = 0; /** géants achevés au ralenti */ legends = 0; sunk: Out[] = []; assists = 0;
   /** la même chose, sur son propre camp */ oops = { hits: 0, holes: 0, masts: 0, guns: 0, men: 0, rams: 0, burnt: 0, sunk: [] as Out[], assists: 0 }; /** coups sur un navire déjà rendu */ dis = 0;
   /** ce qu'il a subi, tir allié compris */ got = { hits: 0, friend: 0, holes: 0, masts: 0, guns: 0, men: 0 }; lost: Out[] = []; damage = 0;
   constructor(public name = '', public side = 0, public spec: PSpec | null = null) {}
