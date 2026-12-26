@@ -21,8 +21,8 @@ const rnd = Math.random;
 export const BUILD: Record<Quality, Partial<QSet>> = {
   bas: {},
   moyen: { trees: 1.3 },
-  haut: { parts: 12000, trees: 1.8, wake: 2048 },
-  ultra: { parts: 16000, trees: 2.6, leaf: 16, refl: 0.85 },
+  haut: { parts: 12000, trees: 1.8, wake: 2048, panoW: 4096, panoH: 1024, steps: 64 },
+  ultra: { parts: 16000, trees: 2.6, leaf: 16, refl: 0.85, panoW: 6144, panoH: 1536, steps: 80 },
 };
 /** models, reach : maquettes complètes, combien et jusqu'où (m). shadow, size : rayon couvert par les ombres (m) et finesse. chips, burst : éclats de bois présents, et fois plus par impact.
  * smoke : fumée qui s'attarde après une bordée. over : image calculée plus fine que l'écran. */

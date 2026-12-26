@@ -87,6 +87,7 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Page jouable : à jour le 2026-12-25 avec `dist/sons` et `dist/textures` (guerre totale, paysage, changement de navire, pilotage des aéronefs, graphismes, équilibrage, premier gain de fluidité, pilotage arcade, écran allégé, flottes rapprochées, deuxième gain de fluidité, missiles lisibles et contre-missile, mode pirate, arme nucléaire).
 - Vérifier l'écran sur d'autres tailles de téléphone (iPhone 13 émulé, tenu en portrait : bon).
 - Fluidité, prioritaire : saccades signalées sur iPhone 16 Pro. Relever « Mesurer la fluidité » (Réglages) sur ce téléphone.
+- Budget de fluidité sur iPhone en Moyenne (60 images/s = 16,6 ms, dont peu de marge) : un ajout du mode pirate vise au plus 1 ms de carte, 15 ordres de dessin et 40 000 triangles en plus. Sur téléphone, éviter : nouvelle passe plein écran, `discard` sur de grandes surfaces, bruit calculé en boucle à chaque pixel, lampe supplémentaire, grandes fumées superposées. Vérifier avec `node tools/perf-pirate.mjs`.
 
 - Tout matériau standard qui n'apparaît qu'en cours de combat doit avoir un exemplaire dans `WorldView.samples()`, sinon sa première apparition fige l'image.
 
@@ -114,3 +115,13 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `look` choisit corps, chapeau et tenue d'après le camp et le grade ; couleurs dans `wardrobe`. Chef : capitaine roux à jambe de bois et perroquet. Marine du roi : bleu et blanc, tricorne.
 - Gestes : ceux du kit (repos, marche, course, sabre, chute, coup reçu, saut) et des poses composées dans `compose` (pistolet, mousquet, garde, reddition, joie, manœuvre). `MenView.pose` (men.ts) choisit d'après l'état de l'homme, `PModel.crew` (model.ts) pour les marins au poste.
 - Deux finesses : environ 2 600 et 500 triangles par homme ; bascule à 9 m sur téléphone, 24 à 26 m sur PC. Mêlée de 48 navires au format iPhone : 232 ordres et 724 000 triangles, contre 242 et 711 000 avant.
+
+## Image enrichie sur ordinateur (2026-12-26)
+
+- `src/pirate/riche.ts` (qualité et paliers), `cine.ts` (rayons, reflets d'objectif), `vie.ts` (mouettes, dauphins, gabiers, épaves flottantes, camps sur les îles). Chargés par `import()` seulement hors tactile : fichier `dist/assets/riche-*.js` à publier avec les autres. S'il manque, la bataille se joue sans.
+- `BUILD` : réglages fixés à la création du moteur. `STEPS` : cinq paliers ; `TOP` : palier le plus haut de chaque qualité. En cas de ralentissement, `Game.adapt` retire d'abord ces paliers, puis suit `LADDER`.
+- Qualité « Automatique » : `probe()` mesure la carte graphique au premier combat ; seuils `POWER` **jamais calés sur une vraie carte**. Premier réglage à revoir quand Vincent aura son ordinateur, avec « Mesurer la fluidité ».
+- 32 navires en ligne par camp par défaut sur ordinateur (`LINE_PC`), jusqu'à 48 au menu ; 24 sur téléphone, inchangé.
+- Barrettes sous la visée : une par canon du bord regardé (`Desk.guns`), dorée quand il est prêt, rouge s'il est détruit. Bouton de tir maintenu : chaque canon part dès qu'il est prêt.
+- Son ample (`audio.ample`) : sons proches placés autour de la tête, écho des canons. Jamais écouté.
+- `fx.parts.glare` : force des éclairs, baissée la nuit sur ordinateur seulement.

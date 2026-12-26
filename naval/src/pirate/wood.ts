@@ -24,18 +24,20 @@ export const PAINT_CLOTH = ` if(uStyle>.5){
 export const TATTER = `if(uStyle>.5&&uTint.r+uTint.g+uTint.b<.9){float X=vS.x*5.+uTint.r*9.;if(vS.y>1.-(.05+.15*h11(floor(X)+3.))*(1.-abs(fract(X)*2.-1.))-.03*vn2(vec2(X*5.,1.)))discard;}`;
 const sea = { get value() { return U.uDisp.value[0]; } };
 const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float path=gUnd/max(V.y,.22)+gUnd*.5;vec3 T=exp(-vec3(.42,.12,.095)*path);gl_FragColor.rgb=mix(waterGlow(0.),gl_FragColor.rgb*.8,T);}
- gl_FragColor.rgb=fogAt(gl_FragColor.rgb,vWp,cameraPosition);`;
+ gl_FragColor.rgb=uUnder>.5?fogAt(gl_FragColor.rgb,vWp,cameraPosition):gl_FragColor.rgb*vVe.a+vVe.rgb;`;
+/** Brume calculée aux sommets : à la distance où ces maquettes se voient, elle varie trop peu pour la refaire à chaque pixel. */
+const HAZE = `out vec4 vVe;${GLSL_PANO}${GLSL_FOG}`, SETHAZE = 'vVe=uUnder>.5?vec4(0.,0.,0.,1.):veil(vWp,cameraPosition);';
 const finish = (s: { fragmentShader: string }) => { s.fragmentShader = s.fragmentShader.replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', ''); };
 export function woodMaterial(u: WoodU = woodU(), inst = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;')
-      .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uSee,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;' + HAZE)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;${SETHAZE}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;in vec4 vVe;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uSee,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
- {float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
+ if(uHi<900.||uLo>-900.){float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
  if(uSee<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=uSee)discard;
  if(uLining>.5&&(gK!=1.||abs(vLN.y)>.8))discard;
  if(gK==5.&&uCord>.75)discard;if(gK==8.&&uCord>.25)discard;
@@ -67,20 +69,20 @@ export interface SailU { uH: { value: THREE.Vector4[] }; uHN: { value: number };
 export const sailU = (w: number, h: number, tint: THREE.Color, map: THREE.Texture | null = null, flag = 0): SailU => ({ uH: { value: Array.from({ length: SAILH }, () => new THREE.Vector4()) }, uHN: { value: 0 }, uSet: { value: 1 }, uBelly: { value: 1 }, uSize: { value: new THREE.Vector2(w, h) }, uK: { value: 1 }, uTint: { value: tint }, uMap: { value: map }, uFlag: { value: flag }, uSeed: { value: Math.random() * 20 } });
 /** Toile : l'attribut `aB` donne la direction du gonflement, `uv` la place dans la voile (v = 0 à la vergue). */
 export function sailMaterial(u: SailU) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  /* une toile n'a pas de reflet : éclairage mat, deux fois moins cher */ const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aB;out vec3 vWp;out vec2 vS;uniform float uSet,uBelly,uTime,uFlag,uSeed,uStyle;uniform vec2 uSize;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aB;out vec3 vWp;out vec2 vS;uniform float uSet,uBelly,uTime,uFlag,uSeed,uStyle;uniform vec2 uSize;' + HAZE)
       .replace('#include <beginnormal_vertex>', `float bx=sin(3.14159*uv.x),by=sin(3.14159*(.12+.78*uv.y));float amp=uBelly*min(uSize.x,uSize.y)*(uStyle>.5?.31:.24)*(.94+.06*sin(uTime*1.3+uSeed+uv.x*2.))*uSet;
  if(uFlag>.5){amp=.16*uSize.x*uv.x;bx=sin(uv.x*9.-uTime*7.+uSeed)+.4*sin(uv.y*4.+uv.x*15.-uTime*9.);by=1.;}
  vec3 T=normalize(aB);vec3 du=vec3(uFlag>.5?9.*amp*cos(uv.x*9.-uTime*7.+uSeed):3.14159*amp*cos(3.14159*uv.x)*by)/uSize.x*T;vec3 dv=vec3(uFlag>.5?0.:3.14159*.78*amp*bx*cos(3.14159*(.12+.78*uv.y)))/uSize.y*T;
  vec3 objectNormal=normalize(normal-dot(du,T)*tangentU(normal,T)-dv.x*0.);`)
       .replace('#include <begin_vertex>', `vec3 transformed=position+T*amp*bx*by;if(uFlag<.5)transformed.y=mix(position.y*.09+sin(uv.x*24.)*.12,transformed.y,uSet);`)
       .replace('void main() {', 'vec3 tangentU(vec3 n,vec3 t){return normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4));}\nvoid main() {')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;' + SETHAZE);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;in vec4 vVe;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
- for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float a=atan(d.y,d.x);float r=length(d)/h.z+(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
+ for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float r=length(d)/h.z;if(r>1.95)continue;float a=atan(d.y,d.x);r+=(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
  if(uFlag<.5&&uK<.75){float f=vS.y+(vn2(vec2(p.x*1.1,uSeed))-.5)*.5+(vn2(vec2(p.x*5.,uSeed))-.5)*.14;if(f>.62+uK*.6)discard;}
  if(uFlag<.5)${TATTER}
  vec3 base=uTint;float seam=abs(fract(p.x/1.1)-.5);base*=1.-.16*smoothstep(.465,.49,seam)*(1.-uFlag);base*=.78+.4*fbm3(vec3(p*.35,uSeed));base*=1.-.22*smoothstep(.03,.0,abs(vS.y-.33))*(1.-uFlag)*step(.2,fract(p.x*.9));

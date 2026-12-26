@@ -10,9 +10,9 @@ export const ORDER: Quality[] = ['bas', 'moyen', 'haut', 'ultra'];
 const SCENE: Config = { mode: 'guerre', force: 'flotte', map: 'archipel', hour: 10, weather: 'nuageux', dynamic: false, seed: 4, diff: 1, ship: 'destroyer', allies: [], enemies: [] };
 /** Résume une série de durées d'image (ms) ; les coupures d'une page mise en arrière-plan sont ignorées. */
 export function summary(d: number[]) { const s = d.filter(x => x > 0 && x < 2500).sort((a, b) => a - b); if (!s.length) return { fps: 0, low: 0 }; const n = Math.max(1, Math.ceil(s.length * 0.05)), slow = s.slice(-n).reduce((a, b) => a + b, 0) / n; return { fps: 1000 / (s.reduce((a, b) => a + b, 0) / s.length), low: 1000 / slow }; }
-/** La meilleure qualité fluide : cadence tenue, moments lents acceptables, et un peu de marge pour les explosions proches. */
+/** La meilleure qualité fluide, jugée sur ce que l'œil voit : cadence tenue, y compris dans les moments lents d'une grande bataille. Le temps de la carte ne compte pas : le réglage automatique s'allège de lui-même si la marge manque. */
 export function choose(rows: Row[]): { best: Quality; smooth: boolean } {
-  const ok = rows.filter(r => r.fps >= 55 && r.low >= 38 && Math.max(r.cpu, r.gpu) <= 15), fair = rows.filter(r => r.fps >= 40 && r.low >= 25); const top = (L: Row[]) => L.reduce((a, b) => (ORDER.indexOf(b.q) > ORDER.indexOf(a.q) ? b : a)).q;
+  const ok = rows.filter(r => r.fps >= 52 && r.low >= 42), fair = rows.filter(r => r.fps >= 40 && r.low >= 25); const top = (L: Row[]) => L.reduce((a, b) => (ORDER.indexOf(b.q) > ORDER.indexOf(a.q) ? b : a)).q;
   return ok.length ? { best: top(ok), smooth: true } : fair.length ? { best: top(fair), smooth: false } : { best: 'bas', smooth: false };
 }
 const nap = () => new Promise<void>(r => setTimeout(r)), tick = () => new Promise<number>(r => requestAnimationFrame(r));

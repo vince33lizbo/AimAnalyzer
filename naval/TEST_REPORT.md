@@ -66,3 +66,14 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - Essayé dans un navigateur sans carte graphique, formats iPhone et PC : la bataille en pause est retrouvée à la même seconde avec les mêmes navires, puis reprend. Le style peint est coupé en revenant au mode moderne. Les images par seconde relevées ainsi ne valent rien pour un vrai appareil.
 - Bordée de 18 canons du joueur, format iPhone : la fumée recouvrait jusqu'à 8,2 fois l'écran, 2,9 fois maintenant (moins de bouffées par canon, bouffées collées à l'œil effacées). Sur téléphone seulement.
 - Mâts tombés à l'eau : plus de reflet, et dessinés moins loin. Mêlée de 48 navires avec le style peint, format iPhone en Moyenne : 396 ordres de dessin avant, 176 après ; 0,83 million de triangles avant, 0,77 après.
+
+## Moyenne allégée sur téléphone (2026-12-26)
+
+- Point de départ, mesure de Vincent sur iPhone 16 Pro, guerre totale pirate de 52 navires : Moyenne 54 images/s, 46 dans les moments lents, carte 21,3 ms ; Basse 60, carte 10,8 ms. Le gain sur ce téléphone n'est pas encore mesuré.
+- Même scène, sans carte graphique, format iPhone : 879 000 triangles et 253 ordres de dessin à chaque image avant ; en moyenne 704 000 et 198 après (une image sur deux à 822 000, l'autre à 586 000). Dessin de la vue seule, rendu logiciel, minimum de 8 passages : 934 → 842 ms.
+- Reflet et ombres calculés chacun une image sur deux (`PHONE.turns`, mode pirate seulement) : écart moyen de 0,2 niveau sur 255 avec le calcul complet, pas de scintillement entre images successives. Un saut de caméra refait tout.
+- Voiles et navires lointains en éclairage mat, brume calculée aux sommets, lampes éteintes ignorées, profondeur recopiée seulement si l'ombrage de contact la lit. Écart moyen avec l'image d'avant : 1,7 niveau sur 255. La définition est inchangée ; seules les voiles noires perdent un léger lustre.
+- « Moyenne » choisie à la main sur téléphone tournait à un palier plus lourd que celui de la mesure (ombrage de contact en plus). Les deux sont maintenant identiques.
+- Conseil de qualité jugé sur la cadence (52 images/s, 42 dans les moments lents) et non plus sur le temps de la carte. `MEASURE_V` = 3 : l'ancienne mesure ne force plus la Basse en Automatique.
+- Tempête lancée au format iPhone : aucune erreur. 191 essais réussis, construction correcte.
+- 2026-12-26, image enrichie sur ordinateur : 194 tests réussis ; navigateur sans carte graphique : bataille, retour au menu, nouvelle bataille, changement de qualité en plein combat, mode moderne ensuite ; iPhone 15 Pro simulé : `riche` non demandé, 48 navires. Non essayé : vraie carte graphique, son.

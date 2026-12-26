@@ -20,7 +20,7 @@ const TAIL = `if(uUnder<.5&&gUnd>0.){vec3 V=normalize(cameraPosition-vWp);float 
 const strip = (s: string) => s.replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', '');
 type Mast3 = { value: THREE.Vector3[] };
 function hullMat(uMast: Mast3, uHoles: { value: THREE.Texture }) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide });
+  /* éclairage mat : au loin, les reflets du bois ne se voient pas et coûtent la moitié du pixel */ const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, pick(...ENV), { uD0: sea, uMast, uHoles });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nin vec3 aM;in vec2 aX;out vec3 vM,vL,vWp;out vec2 vCut;flat out vec2 vHo;flat out float vBu;${VARY}`)
@@ -33,21 +33,20 @@ function hullMat(uMast: Mast3, uHoles: { value: THREE.Texture }) {
     s.fragmentShader = strip(s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vWp;in vec2 vCut;flat in vec2 vHo;flat in float vBu;uniform float uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;uniform highp sampler2D uHoles;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gR,gK,gUnd,gGlow;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  if(uClip>.5&&vWp.y<-.4)discard;if(vCut.x>vCut.y+(vn2(vec2(vL.x*4.,vL.z*4.))-.5))discard;
- gK=floor(vM.z*255./16.+.5);vec3 base=vColor.rgb*vColor.rgb;gR=vM.x;gGlow=0.;float n1=fbm3(vL*.6);
+ gK=floor(vM.z*255./16.+.5);vec3 base=vColor.rgb*vColor.rgb;gR=vM.x;gGlow=0.;float n1=vn3(vL*.6)*.6+vn3(vL*2.4+1.7)*.34;
  if(gK==1.||gK==2.||gK==6.)base*=.7+.62*n1;else if(gK!=4.)base*=.8+.4*n1;vec2 uv=gK==2.?vL.xz*vec2(.6,.2):gK==6.?vL.xy*vec2(.3,.12):vec2(vL.y*.42,vL.z*.15);
 ${PAINT_WOOD}
  if(!gl_FrontFacing)base*=vec3(.42,.36,.32);
- if(gK<3.5)for(int i=0;i<${HOLES};i++){if(float(i)>=vHo.y)break;vec4 d=texelFetch(uHoles,ivec2(i,int(vHo.x)),0);vec3 v=(vL-d.xyz)*vec3(1.,1.,.62);float r=length(v)/abs(d.w)+(vn3(vL*2.3)-.5)*.6;if(r<1.3){if(d.w>0.){base=mix(vec3(.012,.009,.007),vec3(.46,.29,.14)*(.5+n1),smoothstep(.78,.95,r));gGlow=max(gGlow,(1.3-r)*vBu*.3*smoothstep(1.,2.5,vWp.y));}else base=vec3(.42,.28,.15)*(.65+.5*n1);}}
+ if(gK<3.5&&vHo.y>.5){float hn=(vn3(vL*2.3)-.5)*.6;for(int i=0;i<${HOLES};i++){if(float(i)>=vHo.y)break;vec4 d=texelFetch(uHoles,ivec2(i,int(vHo.x)),0);vec3 v=(vL-d.xyz)*vec3(1.,1.,.62);float r=length(v)/abs(d.w)+hn;if(r<1.3){if(d.w>0.){base=mix(vec3(.012,.009,.007),vec3(.46,.29,.14)*(.5+n1),smoothstep(.78,.95,r));gGlow=max(gGlow,(1.3-r)*vBu*.3*smoothstep(1.,2.5,vWp.y));}else base=vec3(.42,.28,.15)*(.65+.5*n1);}}}
  base=mix(base,vec3(.012),clamp(vBu*.8*smoothstep(.4,.75,n1),0.,.8)*step(gK,3.5));
  float sy=textureLod(uD0,vWp.xz/1024.,0.).y;gUnd=sy-vWp.y;float wet=max(smoothstep(1.7,.1,vWp.y-sy+(n1-.5)*1.4),uWet*.6);base*=1.-.42*wet;gR=mix(gR,gR*.4+.04,wet*.8);diffuseColor.rgb=base;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gR,.05,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gK==7.?.75:gK==3.&&vColor.r>.7&&vColor.r>vColor.b*1.8?.7:0.;')
       .replace('#include <emissivemap_fragment>', 'if(gK==4.)totalEmissiveRadiance+=vColor.rgb*vColor.rgb*(.4+uLamp*14.);if(gK==9.)totalEmissiveRadiance+=vec3(1.,.45,.13)*(.02+uLamp*1.6);totalEmissiveRadiance+=vec3(8.,1.8,.25)*gGlow+diffuseColor.rgb*uFlash*1.5;')
-      .replace('#include <opaque_fragment>', `outgoingLight=totalDiffuse+totalSpecular+totalEmissiveRadiance;\n#include <opaque_fragment>\n${TAIL}`));
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${TAIL}`));
   };
   m.customProgramCacheKey = () => 'foule-bois'; return m;
 }
 function clothMat(uMast: Mast3, uTint: { value: THREE.Color }, uMap: { value: THREE.Texture | null }, uMap2: { value: THREE.Texture | null }, uFlagMap: { value: THREE.Texture | null }) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, pick(...ENV), { uD0: sea, uMast, uTint, uMap, uMap2, uFlagMap });
     // aX : mât, genre (0 carrée, 1 aurique, 2 foc, 3 pavillon), numéro de voile, basse voile (1) + 2 × dessin (0 aucun, 1 ou 2)
