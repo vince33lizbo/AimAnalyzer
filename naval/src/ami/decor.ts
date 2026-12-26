@@ -1,13 +1,14 @@
 // Jeu avec un ami : ce qui s'ajoute à l'image. Flammes des navires amiraux, coffres, mouillages, plage, et la ligne d'objectif.
 import * as THREE from 'three';
 import { clamp, wrapPi } from '../sim/core';
+import { CAMP } from '../pirate/camp';
 import { streamer } from '../pirate/flag';
 import { ILE, hold } from '../pirate/ile';
 import { sailMaterial, sailU } from '../pirate/wood';
 import { h, txt } from '../ui/dom';
 import { view } from '../ui/view';
 import type { Duel } from './duel';
-const GOLD = 0xf0c469, MINE = 0x74c7e6, FOE = 0xff7a55, P = new THREE.Vector3();
+const GOLD = 0xf0c469, MINE = 0xff6b4a, FOE = 0x86c5ff, P = new THREE.Vector3();
 const mat = (c: number, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o === 1, side: THREE.DoubleSide, toneMapped: false });
 const flame = (col: string) => { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d')!; x.fillStyle = col; x.fillRect(0, 0, 256, 32); x.fillStyle = '#f0c469'; x.fillRect(0, 13, 256, 6); x.beginPath(); x.arc(22, 16, 12, 0, 7); x.fill(); return new THREE.CanvasTexture(c); };
 interface Mark { e: HTMLElement; x: number; z: number; y: number; t: string; cls: string; on: boolean }
@@ -15,7 +16,7 @@ export class Decor {
   private root = new THREE.Group(); private pen: THREE.Mesh[] = []; private chests: THREE.Group[] = []; private buoys: { m: THREE.Object3D; x: number; z: number }[] = []; private box = h('div.obj', { hidden: true }); private a = h('b'); private b = h('span'); private bar = h('i'); private marks: Mark[] = []; private t = 0;
   constructor(private d: Duel) {
     const g = d.g, I = d.ile; g.view.v.root.add(this.root); this.box.append(this.a, this.b, this.bar); g.hud.el.append(this.box); for (let i = 0; i < 9; i++) { const e = h('div.but', { hidden: true }); g.hud.el.append(e); this.marks.push({ e, x: 0, z: 0, y: 0, t: '', cls: '', on: false }); }
-    for (const i of [0, 1] as const) { const m = new THREE.Mesh(streamer(10, 1.2), sailMaterial(sailU(10, 1.2, new THREE.Color(1, 1, 1), flame(i ? '#c8321c' : '#1f6fb0'), 1))); m.visible = false; this.pen.push(m); this.root.add(m); }
+    for (const i of [0, 1] as const) { const m = new THREE.Mesh(streamer(10, 1.2), sailMaterial(sailU(10, 1.2, new THREE.Color(1, 1, 1), flame(i ? '#2a5fb8' : '#c8321c'), 1))); m.visible = false; this.pen.push(m); this.root.add(m); }
     if (!I) return; const buoy = (x: number, z: number, c: number) => { const G = new THREE.Group(), A = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.2, 1.6, 10), mat(c)), B = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.4, 6), mat(0x3a2412)), F = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.4), mat(c)); B.position.y = 2.6; F.position.set(1.25, 4.1, 0); G.add(A, B, F); this.root.add(G); this.buoys.push({ m: G, x, z }); };
     const ring = (x: number, z: number, r: number, c: number, n: number) => { for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; buoy(x + Math.cos(a) * r, z + Math.sin(a) * r, c); } }; ring(I.isle.x, I.isle.z, I.ring, GOLD, 14); if (I.goal === 'trésor') I.homes.forEach((q, i) => ring(q.x, q.z, q.r, i ? FOE : MINE, 10));
     for (let i = 0; i < I.chests.length; i++) { const G = new THREE.Group(), A = new THREE.Mesh(new THREE.BoxGeometry(3, 1.6, 2), mat(0x7a4a22)), B = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 3.02, 12, 1, false, 0, Math.PI), mat(0x8f5a2a)), C = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.7, 2.1), mat(GOLD)), L = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.5, 46, 10, 1, true), mat(GOLD, 0.2)); B.rotation.z = Math.PI / 2; B.rotation.y = Math.PI / 2; B.rotation.order = 'YXZ'; B.position.y = 0.8; B.scale.set(1, 1, 1); C.position.y = 0.4; L.position.y = 23; G.add(A, B, C, L); G.visible = false; this.root.add(G); this.chests.push(G); }
@@ -46,7 +47,7 @@ export class Decor {
   }
   map(x: CanvasRenderingContext2D, to: (x: number, z: number) => [number, number], k: number) {
     const I = this.d.ile, R = x.canvas.width / 2, dot = (X: number, Z: number, r: number, c: string, fill = false) => { let [a, b] = to(X, Z); const q = Math.hypot(a - R, b - R); if (q > R - 8 && fill) { a = R + ((a - R) * (R - 8)) / q; b = R + ((b - R) * (R - 8)) / q; } x.beginPath(); x.arc(a, b, r, 0, 7); if (fill) { x.fillStyle = c; x.fill(); } else { x.strokeStyle = c; x.lineWidth = 2; x.stroke(); } };
-    x.save(); x.beginPath(); x.arc(R, R, R - 2, 0, 7); x.clip(); for (const q of this.d.land) { const [a, b] = to(q.x, q.z); x.fillStyle = 'rgba(214,190,120,.55)'; x.beginPath(); x.arc(a, b, q.r * k, 0, 7); x.fill(); } if (I) { dot(I.isle.x, I.isle.z, I.ring * k, 'rgba(240,196,105,.8)'); if (I.goal === 'trésor') { dot(I.homes[0].x, I.homes[0].z, I.homes[0].r * k, '#74c7e6'); dot(I.homes[1].x, I.homes[1].z, I.homes[1].r * k, '#ff7a55'); dot(I.homes[0].x, I.homes[0].z, 5, '#74c7e6', true); for (const c of I.chests) if (c.at !== 'abri' && c.at !== 'île') dot(c.x, c.z, 5, '#ffe08a', true); } } x.restore();
+    x.save(); x.beginPath(); x.arc(R, R, R - 2, 0, 7); x.clip(); for (const q of this.d.land) { const [a, b] = to(q.x, q.z); x.fillStyle = 'rgba(214,190,120,.55)'; x.beginPath(); x.arc(a, b, q.r * k, 0, 7); x.fill(); } if (I) { dot(I.isle.x, I.isle.z, I.ring * k, 'rgba(240,196,105,.8)'); if (I.goal === 'trésor') { dot(I.homes[0].x, I.homes[0].z, I.homes[0].r * k, CAMP[0]); dot(I.homes[1].x, I.homes[1].z, I.homes[1].r * k, CAMP[1]); dot(I.homes[0].x, I.homes[0].z, 5, CAMP[0], true); for (const c of I.chests) if (c.at !== 'abri' && c.at !== 'île') dot(c.x, c.z, 5, '#ffe08a', true); } } x.restore();
   }
   dispose() { this.box.remove(); for (const m of this.marks) m.e.remove(); for (const m of this.pen) m.removeFromParent(); for (const o of [this.root, ...this.pen]) o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; m.geometry.dispose(); (m.material as THREE.Material).dispose(); }); this.root.removeFromParent(); }
 }

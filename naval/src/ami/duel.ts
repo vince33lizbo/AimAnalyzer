@@ -16,7 +16,7 @@ import type { Link } from './lien';
 import { type Cmd, Rules, type RulesState, type Setup, type Why, makeIle, muster, scout } from './regles';
 import { Feed, Mirror, type Packet, RATE } from './reseau';
 const NEW: { c: Cmd; name: string; say: string; key: string }[] = [{ c: 'ile', name: 'À l’île', say: 'La flotte fait route vers l’île', key: 'Digit9' }, { c: 'repli', name: 'Repli', say: 'La flotte se replie et répare', key: 'Digit8' }];
-/** Voiles sombres pour l'un, claires pour l'autre : les deux flottes se distinguent de loin, quelles que soient les couleurs choisies. */
+/** Sur chaque écran, ma flotte a des voiles sombres et l'autre des voiles claires, comme pirates et marine du roi ailleurs dans le jeu : on les distingue de loin, quelles que soient les couleurs choisies. */
 export const design = (b: Banner, first: boolean): Design => ({ tint: first ? [0.2, 0.17, 0.15] : [0.93, 0.88, 0.76], pat: b.pat, col: b.col, emb: b.emb, ink: first ? '#efe6d0' : '#1b1512' });
 export interface Hooks { end(win: boolean, why: Why): void; pause(panel: HTMLElement): void }
 const num = (v: any, a: number, b: number) => clamp(Number.isFinite(v) ? v : 0, a, b);
@@ -29,7 +29,7 @@ export class Duel implements Match {
   /** îles, pour la petite carte */ get land() { return lands(this.o.rules.aim, this.o.seed); }
   /** Je débarque (assaut), ou je défends. */ get attack() { return this.o.attacker === (this.master ? 0 : 1); }
   // ------- Mise en place -------
-  mount(P: ReturnType<typeof place>) { this.env = P.env; own[0] = design(this.banners[0], this.master); own[1] = design(this.banners[1], !this.master); if (!this.master) { const m = new Mirror(P.env.ocean, P.env.terrain, this.o.seed); m.windTo = P.w.windTo; m.gale = P.w.gale; m.rain = P.w.rain; m.send = q => this.link.send(q); m.mine = () => this.g?.p ?? null; m.onRules = d => this.take(d); this.mirror = m; P.w = m; } this.w = P.w; }
+  mount(P: ReturnType<typeof place>) { this.env = P.env; own[0] = design(this.banners[0], true); own[1] = design(this.banners[1], false); if (!this.master) { const m = new Mirror(P.env.ocean, P.env.terrain, this.o.seed); m.windTo = P.w.windTo; m.gale = P.w.gale; m.rain = P.w.rain; m.send = q => this.link.send(q); m.mine = () => this.g?.p ?? null; m.onRules = d => this.take(d); this.mirror = m; P.w = m; } this.w = P.w; }
   muster(g: Pirate): PShip {
     this.g = g; const o = this.o; if (this.mirror) { const f = muster(this.w, o, true); this.mirror.index(g.wx); this.pose(); return f[1]; }
     const r = (this.rules = new Rules(this.w, o)); this.ile = r.ile; this.feed = new Feed(this.w, () => r.side[1].helm); return r.side[0].helm!;
@@ -37,9 +37,9 @@ export class Duel implements Match {
   /** Avant la première image reçue, les navires sont posés sur l'eau. */
   private pose() { for (const s of this.w.ships) s.sync(); }
   /** Tout est chargé : boutons et décors. */
-  ready() { const g = this.g, box = g.hud.el.querySelector('.ord'); if (box) for (const n of NEW) if (n.c !== 'ile' || this.ile) { const b = btn(n.name, () => { this.order(n.c); (box as HTMLElement).hidden = true; }); b.dataset.c = n.c; box.insertBefore(b, box.children[3]); this.ord.push(b); } addEventListener('keydown', this.key, true); this.decor = new Decor(this); this.look(); }
+  ready() { this.g.hud.el.classList.add('entre-amis'); const g = this.g, box = g.hud.el.querySelector('.ord'); if (box) for (const n of NEW) if (n.c !== 'ile' || this.ile) { const b = btn(n.name, () => { this.order(n.c); (box as HTMLElement).hidden = true; }); b.dataset.c = n.c; box.insertBefore(b, box.children[3]); this.ord.push(b); } addEventListener('keydown', this.key, true); this.decor = new Decor(this); this.look(); }
   private key = (e: KeyboardEvent) => { if (e.repeat || this.g.paused || this.done) return; const n = NEW.find(q => q.key === e.code); if (!n || (n.c === 'ile' && !this.ile)) return; e.preventDefault(); e.stopImmediatePropagation(); this.order(n.c); };
-  stop() { own[0] = own[1] = null; removeEventListener('keydown', this.key, true); for (const b of this.ord) b.remove(); this.ord = []; this.decor?.dispose(); this.decor = null; this.done = true; }
+  stop() { own[0] = own[1] = null; this.g?.hud.el.classList.remove('entre-amis'); removeEventListener('keydown', this.key, true); for (const b of this.ord) b.remove(); this.ord = []; this.decor?.dispose(); this.decor = null; this.done = true; }
   // ------- À chaque image -------
   /** Même arrêtée, la partie continue de parler à l'autre appareil. */
   tick(real: number) {

@@ -11,7 +11,7 @@ export const CAP = 900, SHOCK = 40, MESS = 1.5, LEAD = 0.88;
 const SKILL = 1.7, LAG = 1.25, GUARD = 0.5;
 export interface Setup { rules: Rules0; seed: number; /** camp qui débarque (assaut) */ attacker: 0 | 1; fleets: [Fleet, Fleet] }
 /** Réglages du mode pirate pour cette partie. */
-export const config = (o: Setup): PConfig => { const f = FIELDS[o.rules.field]; return { ship: o.fleets[0].ships[0].id, fight: 'guerre', diff: 1, hour: f.hour, weather: f.weather, isles: true, seed: o.seed, land: lands(o.rules.aim, o.seed) }; };
+export const config = (o: Setup): PConfig => { const f = FIELDS[o.rules.field]; return { ship: o.fleets[0].ships[0].id, fight: 'guerre', diff: 1, hour: f.hour, weather: f.weather, isles: true, seed: o.seed, land: lands(o.rules.aim, o.seed), /* vent de travers : aucun des deux ne part face au vent */ wind: o.seed % 2 ? Math.PI / 2 : -Math.PI / 2 }; };
 /** Pose les deux flottes. Même ordre et mêmes numéros sur les deux appareils ; `flip` : écran de celui qui ne calcule pas. */
 export function muster(w: PWorld, o: Setup, flip: boolean) {
   let id = 1; const flag: PShip[] = []; for (const side of [0, 1] as const) { const seen = new Map<string, number>(), L = o.fleets[side]; L.ships.forEach((b, i) => { const sp = spec(b.id)!, line = o.rules.aim === 'assaut' && side !== o.attacker ? GUARD0 : LINE0, at = spot(side, b, line), n = (seen.get(b.id) ?? 0) + 1; seen.set(b.id, n); let { x, z } = at; const out = side ? -1 : 1; /* jamais posé sur la terre */ for (let k = 0; k < 14 && !w.land.empty && w.land.depth(x, z) < sp.T + 4; k++) z += out * 25; const many = L.ships.filter(q => q.id === b.id).length > 1, s = w.add(b.id, flip ? 1 - side : side, (i === L.flag ? '⚑ ' : '') + sp.name + (many ? ` ${n}` : ''), x, z, at.h); s.id = id++; s.u = 4; if (i === L.flag) flag[side] = s; }); }
@@ -50,9 +50,10 @@ export class Rules {
   private lead(i: 0 | 1) {
     const S = this.side[i], w = this.w, L = this.up(i).filter(s => s.ai), k = S.shock > 0 ? MESS : S.flag ? LEAD : 1, foe = w.ships.filter(s => s.side !== i && S.seen.has(s.id) && s.alive), H = homeOf(i); if (S.cmd === 'cible' && !S.focus?.alive) { S.cmd = 'attaque'; S.focus = null; } if (S.cmd === 'suivre' && !S.helm?.alive) S.cmd = 'attaque';
     /* à l'île : pour les coffres, trois navires rapides suffisent, les autres couvrent ; pour l'assaut, tout le monde */ const crew = S.cmd === 'ile' && this.ile ? (this.ile.goal === 'assaut' ? L : [...L].sort((a, b) => this.ile!.cargo(b) - this.ile!.cargo(a) || b.spec.v - a.spec.v || a.id - b.id).slice(0, 3)) : [];
+    /* défendre l'île : attendre à côté, puis tomber sur ceux qui débarquent */ const guard = this.ile?.goal === 'assaut' && i !== this.o.attacker;
     let n = 1; for (const s of L) {
       s.lag = LAG * k; const A = s.ai!, o = A.order; A.skill = SKILL * k; o.focus = S.cmd === 'cible' ? S.focus : null; o.follow = S.cmd === 'suivre' ? S.helm : null; o.slot = n++; o.go = null;
-      if (S.cmd === 'repli') { const q = o.slot, x = H.x + (q % 2 ? -1 : 1) * Math.ceil(q / 2) * 55, z = H.z, r = Math.hypot(x - s.pos.x, z - s.pos.z); o.go = { x, z, stop: r < 45 }; if (s.calm && s.health < 0.9) s.repair = true; } else if (crew.includes(s)) o.go = this.ile!.errand(s);
+      if (S.cmd === 'repli') { const q = o.slot, x = H.x + (q % 2 ? -1 : 1) * Math.ceil(q / 2) * 55, z = H.z, r = Math.hypot(x - s.pos.x, z - s.pos.z); o.go = { x, z, stop: r < 45 }; if (s.calm && s.health < 0.9) s.repair = true; } else if (crew.includes(s)) o.go = guard && foe.some(q => this.ile!.ashore(q)) ? null : this.ile!.errand(s);
       else if (this.ile?.cargo(s)) o.go = this.ile.errand(s); else if (!foe.length && !o.follow) { /* personne en vue : on va chercher l'ennemi en contournant le milieu */ const q = s.id % 2 ? 1 : -1, z = i ? 330 : -330, past = i ? s.pos.z > 60 : s.pos.z < -60; o.go = past ? { x: q * 120 * Math.cos(w.time / 40), z, stop: false } : { x: q * 330, z: i ? 90 : -90, stop: false }; }
     }
   }

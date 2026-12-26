@@ -8,7 +8,7 @@ export type Goal = 'trésor' | 'assaut';
 export const ILE = {
   /** eau où l'on accoste, comptée depuis le bord théorique de l'île */ reach: 150, /** vitesse au plus pour travailler avec la terre */ slow: 4.5,
   chests: 5, /** charger un coffre */ load: 11, /** allure d'un navire chargé, par coffre */ drag: 0.86, /** repêcher un coffre qui flotte */ grab: 32,
-  /** rayon du mouillage où l'on met les coffres à l'abri */ home: 130, /** débarquement complet avec un seul navire, et gain de chaque navire en plus */ land: 70, more: 0.5, /** les défenseurs présents freinent ; plage vide, l'assaut reflue */ ebb: 0.35, /** durée de l'assaut */ time: 480,
+  /** rayon du mouillage où l'on met les coffres à l'abri */ home: 130, /** débarquement complet avec un seul navire, et gain de chaque navire en plus */ land: 230, more: 0.35, /** les défenseurs présents freinent ; plage vide, l'assaut reflue */ ebb: 0.35, /** durée de l'assaut */ time: 480,
 };
 /** Coffres qu'un navire peut porter. */
 export const hold = (s: PShip) => (s.spec.L < 18 ? 1 : s.spec.L < 32 ? 2 : 3);
@@ -42,7 +42,7 @@ export class Ile {
   private burden(s: PShip, n: number) { const v = this.pace.get(s.id); if (v === undefined && !n) return; const own = v ?? s.spec.v; if (v === undefined) this.pace.set(s.id, own); const w = own * ILE.drag ** n; if (Math.abs(s.spec.v - w) > 1e-6) s.spec = { ...s.spec, v: w }; }
   private assault(ships: PShip[], dt: number) {
     let a = 0, d = 0; for (const s of ships) if (s.alive && this.ashore(s)) { if (s.side !== this.attacker) d++; else if (Math.abs(s.u) < ILE.slow) a++; }
-    const up = a ? (1 + (a - 1) * ILE.more) / (1 + d * 0.6) : -ILE.ebb; this.taken = clamp(this.taken + (up * dt) / ILE.land, 0, 1); this.left -= dt; if (this.taken >= 1) return this.attacker; return this.left <= 0 && !(a && this.left > -30) ? 1 - this.attacker : -1;
+    const up = a ? (1 + (a - 1) * ILE.more) / (1 + d * 1) : -ILE.ebb; this.taken = clamp(this.taken + (up * dt) / ILE.land, 0, 1); this.left -= dt; if (this.taken >= 1) return this.attacker; return this.left <= 0 && !(a && this.left > -30) ? 1 - this.attacker : -1;
   }
   /** Où envoyer un navire de l'ordinateur pour servir l'objectif ; `stop` quand il doit rester sur place. */
   errand(s: PShip): { x: number; z: number; stop: boolean } | null {
