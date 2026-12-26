@@ -28,3 +28,4 @@
 - Réunis : vent, tempêtes, petits bateaux qui chavirent sous les gros, flottes « Que des géants », compteur d'hommes corrigé (tir allié en rouge).
 - Réunis : marins et combattants modelés et animés (Quaternius, CC0).
 - Vue du ciel et histoires inventées : regarder la bataille d'en haut, en partie ou en spectateur, et cinq genres d'histoires racontées par l'ordinateur.
+- Réunie : Moyenne allégée sur téléphone (reflet et ombres une image sur deux, éclairage mat au loin). 191 essais sur 191.
