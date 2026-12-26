@@ -165,3 +165,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Le fort n'est pas un navire : `PWorld.forts`, et un `PShip` factice (`Fort.crew`) sert de tireur et de fiche de statistiques. Le joueur le vise comme un point du monde (`Fort.pick`, `target()` dans `game.ts`).
 - Un pan de mur cède, puis les coups passent au donjon ; `FORT.open` brèches ou donjon à zéro : tout tombe, et la poudre donne deux brûlots. Sous ses canons on n'est pas à l'abri.
 - Mesure sans joueur (graines 4 à 7) : le roi gagne avec ou sans fort et brûlots ; le fort coule 0 à 5 navires. Les alliés l'usent à peine : l'abattre revient au joueur. Tests : `tests/fort.test.ts`.
+
+## Amiral rival (2026-12-26)
+- `src/pirate/rival.ts` : quatre caractères (`WHO`), répliques par situation, mémoire sur l'appareil (clé `merdefer.pirate.rival`, `Memory`). Il prend la place d'un navire du roi, vise toujours le joueur, revient sur plus gros après chaque défaite (`SHIPS`) et part à la retraite après `LIFE` défaites, un autre le remplace. Absent quand on regarde du ciel dès le départ et de la mesure de fluidité.
+- `rivalui.ts` : portrait dessiné (trois humeurs) et bulle sous le compte des flottes. Cercle jaune sur la petite carte. Score ajouté au titre du bilan. Tests : `tests/rival.test.ts`.
