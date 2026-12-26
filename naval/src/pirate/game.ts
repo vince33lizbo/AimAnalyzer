@@ -19,7 +19,7 @@ import { loadMen } from './troupe';
 import { Foot } from './foot';
 import { Sky } from './sky';
 import { Tale, type Watch, invent } from './tales';
-import { Weather, heavySea } from './weather';
+import { SURGE, Weather, heavySea } from './weather';
 import { StormView } from './storm';
 export type Fight = 'guerre' | 'duel' | 'embuscade' | 'bataille' | 'vagues';
 export const FIGHTS: Record<Fight, { name: string; desc: string }> = { guerre: { name: 'Guerre totale', desc: 'Les grands navires de l’histoire au milieu d’une nuée de petits bateaux. Donnez les ordres, et prenez un autre navire si le vôtre coule.' }, duel: { name: 'Duel', desc: 'Un contre un, à armes égales.' }, embuscade: { name: 'Embuscade', desc: 'Seul contre deux navires du roi.' }, bataille: { name: 'Bataille rangée', desc: 'Trois pirates contre quatre navires du roi.' }, vagues: { name: 'Vagues', desc: 'Ils reviennent, toujours plus gros. Réparations entre deux vagues.' } };
@@ -27,13 +27,13 @@ export interface PConfig { ship: string; fight: Fight; diff: number; hour: numbe
 /** Par difficulté : dispersion des tirs du roi, lenteur à recharger, part des dégâts subie par le joueur. */
 const SKILL = [2.6, 1.7, 1.05], LAG = [1.7, 1.3, 1], GUARD = [0.35, 0.5, 0.8]; const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion();
 /** Par grosse mer, l'œil monte d'autant (m) : on tire par-dessus les vagues. */
-const LIFT = 5;
+const LIFT = 8;
 export class Pirate {
   /** réglages de caméra tenus par le mode ordinateur (pc.ts) : angle normal et de la longue-vue, recul, rayon d'ombre au moins, vue à la roue de 0 à 1 */ lens = { base: 55, fov: 20, far: 1, shadow: 0, helm: 0 }; /** après la mise à jour des maquettes, avant l'image */ onView: (() => void) | null = null;
   /** guerre totale en cours */ war: Armada | null = null; /** pirates à pied : ordinateur seulement, nul sur téléphone */ foot: Foot | null = null; /** vue du ciel */ sky: Sky; /** histoire inventée en cours */ tale: Tale | null = null;
   /** vent et tempête : règles, puis image */ wx!: Weather; storm: StormView | null = null;
   active = false; /** mise en place en cours : rien ne se dessine */ loading = false; paused = false; c!: PConfig; env!: World; w!: PWorld; view!: PView; p!: PShip; hud: PHud; ammo: Ammo = 'boulet'; yaw = 0; pitch = 0.05; zoom = false; wave = 0; result: { win: boolean; t: number; taken: number } | null = null; endT = 0; helm = { x: 0, keyL: false, keyR: false };
-  /** ce que désigne la croix : navire, point, nom de la partie visée */ aim: Aim & { part: string; d: number } = { ship: null, x: 0, y: 0, f: 0, part: '', d: 0 }; lock: PShip | null = null; private lockB = 0; private lockE = 0; private touchT = 0; private last = 0; private foc = new THREE.Vector3(); private mix = 0; private fov = 55; private nextWave = 0; private taken = new Set<number>(); private oopsT = 0; private safe = true; private wallT = 0; /** carcasse qui barre l'angle de tir */ shut: PShip | null = null; /** vue dégagée pour viser, 0 à 1 */ private sight = 0; /** grosse mer : ma mâture s'efface, l'œil monte et ne roule plus ; oui ou non, puis de 0 à 1 */ private heavy = false; rough = 0; private bare = 0;
+  /** ce que désigne la croix : navire, point, nom de la partie visée */ aim: Aim & { part: string; d: number } = { ship: null, x: 0, y: 0, f: 0, part: '', d: 0 }; lock: PShip | null = null; private lockB = 0; private lockE = 0; private touchT = 0; private last = 0; private foc = new THREE.Vector3(); private mix = 0; private fov = 55; private nextWave = 0; private taken = new Set<number>(); private oopsT = 0; private surgeT = 0; private safe = true; private wallT = 0; /** carcasse qui barre l'angle de tir */ shut: PShip | null = null; /** vue dégagée pour viser, 0 à 1 */ private sight = 0; /** grosse mer : ma mâture s'efface, l'œil monte et ne roule plus ; oui ou non, puis de 0 à 1 */ private heavy = false; rough = 0; private bare = 0;
   constructor(public g: Game, public onQuit: () => void) { this.hud = new PHud(this); this.sky = new Sky(this); addEventListener('keydown', e => this.key(e, true), true); addEventListener('keyup', e => this.key(e, false), true); addEventListener('blur', () => { this.helm.keyL = this.helm.keyR = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden && this.active && !this.result) this.pause(true); }); }
   // ------- Mise en place -------
   async start(c: PConfig, progress: (p: number, t: string) => void) { this.loading = true; try { await this.setup(c, progress); } finally { this.loading = false; } }
@@ -79,6 +79,7 @@ export class Pirate {
   /** Cordes et tirs alliés : ce que le joueur doit savoir. */
   private friends(E: PWorld['events']) {
     const p = this.p, w = this.w, hud = this.hud; for (const e of E) { if (e.t === 'grappin' && e.rope.to === p) hud.say(`${e.rope.from.name} vous agrippe ! Coupez la corde.`, 2); else if (e.t === 'grappin' && e.rope.from === p) hud.say(`${e.rope.to.name} est accroché !`, 1); else if (e.t === 'corde' && (e.rope.from === p || e.rope.to === p) && !w.linked(p).length) hud.say(e.why === 'coupe' ? 'Corde coupée' : 'La corde a cassé', 0); }
+    this.surgeT -= 1 / 60; if (p.alive && p.heel > SURGE.warn && this.surgeT < 0) { this.surgeT = 5; hud.say(`Vagues de côté, le bateau se couche ! Virez à ${p.dodge > 0 ? 'tribord' : 'bâbord'}`, 2); }
     if (p.alive && p.calm !== this.safe) { this.safe = p.calm; if (p.health < 0.8 && w.time > 5) hud.say(p.calm ? 'À l’abri : l’équipage peut tout remettre en état' : 'Ennemi proche : on ne fait plus que colmater', p.calm ? 1 : 0); }
     this.oopsT -= 1 / 60; for (const o of w.oops) if (this.oopsT < 0 && (o.from === p || o.to === p)) { this.oopsT = 4; hud.say(o.from === p ? `Vous tirez sur un allié : ${o.to.name} !` : `Tir allié : ${o.from.name} vous touche !`, 2); } w.oops.length = 0; for (const o of w.reaped) if (o.from === p || o.to === p) hud.reap(o.to, o.n); w.reaped.length = 0;
   }
