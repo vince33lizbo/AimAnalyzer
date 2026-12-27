@@ -2,7 +2,7 @@
 import { h, txt } from '../ui/dom';
 import { view } from '../ui/view';
 import { clamp, wrapPi } from '../sim/core';
-import { voyage } from './aventure';
+import { byId, voyage } from './aventure';
 import { tone } from './camp';
 import { type View, drawMap, mapCanvas } from './carte';
 import { CHAPTERS } from './chapitres';
@@ -27,7 +27,7 @@ export class Cap {
     x.beginPath(); x.moveTo(R + a, R + b - 11); x.lineTo(R + a + 9, R + b); x.lineTo(R + a, R + b + 11); x.lineTo(R + a - 9, R + b); x.fill(); x.strokeStyle = '#140d08'; x.lineWidth = 2; x.stroke();
   }
   /** Ce que montre la grande carte à cet instant : nos navires, l'objectif, et les ennemis à portée de longue-vue. */
-  private get now(): View { const g = this.g, i = CHAPTERS.findIndex(c => c.id === g.c.chapter), ch = CHAPTERS[i], p = g.p; return { at: Math.max(i, Math.min(voyage().at, CHAPTERS.length)), ch, spot: g.quest?.spot, dots: g.w.ships.filter(s => !s.lost && s !== p && (s.side === 0 || (s.pos.distanceTo(p.pos) < 1100 && !g.w.staff.ambush.unseen(s)))).map(s => ({ x: s.pos.x, z: s.pos.z, h: s.heading, col: s.side === 1 ? BLEU : tone(s, p) })).concat([{ x: p.pos.x, z: p.pos.z, h: p.heading, col: '#d8321f', me: true } as never]) }; }
+  private get now(): View { const g = this.g, i = CHAPTERS.findIndex(c => c.id === g.c.chapter), ch = byId(g.c.chapter!), p = g.p; return { at: Math.max(i, Math.min(voyage().at, CHAPTERS.length)), ch, spot: g.quest?.spot, dots: g.w.ships.filter(s => !s.lost && s !== p && (s.side === 0 || (s.pos.distanceTo(p.pos) < 1100 && !g.w.staff.ambush.unseen(s)))).map(s => ({ x: s.pos.x, z: s.pos.z, h: s.heading, col: s.side === 1 ? BLEU : tone(s, p) })).concat([{ x: p.pos.x, z: p.pos.z, h: p.heading, col: '#d8321f', me: true } as never]) }; }
   sheet(px: number) { return mapCanvas(px, this.now); }
   draw(c: HTMLCanvasElement) { drawMap(c, this.now); }
 }

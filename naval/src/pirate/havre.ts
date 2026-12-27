@@ -6,12 +6,13 @@ import { ALL, CORSAIRS, ROYALS, SMALL } from './fleet';
 import type { PSpec } from './specs';
 import { stash } from './tresor';
 import { has } from './travaux';
-export type PlaceId = 'port' | 'taverne' | 'maisons' | 'coffres' | 'faits' | 'tombes' | 'travaux';
+export type PlaceId = 'port' | 'taverne' | 'maisons' | 'coffres' | 'faits' | 'tombes' | 'travaux' | 'commerce' | 'prison' | 'iles';
 /** Un lieu : point regardé (repère du village : s vers l'est, f vers le large, y au-dessus de la terrasse), cap et recul de la caméra. */
 export interface Place { id: PlaceId; name: string; s: number; f: number; y: number; yaw: number; dist: number; up: number }
 export const PLACES: Record<PlaceId, Place> = {
   port: { id: 'port', name: 'Mon bateau', s: 0, f: 128, y: 6, yaw: 0.85, dist: 118, up: 0.24 }, taverne: { id: 'taverne', name: 'Taverne', s: 34, f: -16, y: 3, yaw: -0.35, dist: 44, up: 0.2 }, maisons: { id: 'maisons', name: 'Équipage', s: 0, f: -26, y: 4, yaw: -0.25, dist: 78, up: 0.36 }, coffres: { id: 'coffres', name: 'Trésor', s: -34, f: -8, y: 2.2, yaw: -0.08, dist: 18, up: 0.14 },
   faits: { id: 'faits', name: 'Palmarès', s: 0, f: 8, y: 3, yaw: 0.42, dist: 34, up: 0.25 }, tombes: { id: 'tombes', name: 'Cimetière', s: 52, f: 24, y: 1, yaw: -0.5, dist: 30, up: 0.33 }, travaux: { id: 'travaux', name: 'Bâtir l’île', s: 0, f: 50, y: 4, yaw: 0.35, dist: 190, up: 0.36 },
+  commerce: { id: 'commerce', name: 'Commerce', s: 25, f: 38, y: 2.5, yaw: 0.35, dist: 34, up: 0.24 }, prison: { id: 'prison', name: 'Prison', s: -53, f: 8, y: 2.5, yaw: 0.6, dist: 32, up: 0.24 }, iles: { id: 'iles', name: 'Vos îles', s: 0, f: 60, y: 10, yaw: 0.2, dist: 260, up: 0.5 },
 };
 /** Terrasse du village : hauteur, rayon plat ; appontement : début, fin, hauteur et demi-largeur. */
 export const YARD = { h: 4.2, r: 78 }, PIER = { f0: 72, f1: 190, y: 3.1, w: 3.2 };

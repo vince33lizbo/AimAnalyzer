@@ -8,6 +8,7 @@ import { mapCanvas } from './carte';
 import { CHAPTERS } from './chapitres';
 import { GENS, type Line } from './gens';
 import { LIEUX } from './monde';
+import { affairs, keepAffairs, recover } from './negoce';
 import { face } from './rivalui';
 export class Recit {
   readonly el = h('div.recit', { hidden: true }); private pic = h('div.rp'); private who = h('b'); private what = h('p'); private kick = h('span.nouv'); private next = btn('Suite', () => this.step()); private box = h('div.dit', { role: 'status', 'aria-live': 'polite' }, this.pic, h('div.mots', {}, this.kick, this.who, this.what, h('div.suite', {}, btn('Passer', () => this.skip()), this.next))); private L: { l: Line; k: string }[] = []; private sure = false;
@@ -17,6 +18,7 @@ export class Recit {
   /** À l'arrivée sur l'île : le retour, puis la nouvelle du jour si elle n'a pas été entendue. */
   arrive() {
     const v = voyage(), prev = CHAPTERS[v.at - 1], c = chapter(v), q = (L: Line[], k = '') => L.map((l, i) => ({ l, k: i ? '' : k })); this.L = v.last === 'gagné' && prev ? q(prev.won, 'De retour au port') : v.last === 'perdu' ? q(c.lost, 'Repêchés') : v.last === 'rentré' ? q(c.fled, 'De retour au port') : [];
+    /* prises, prison, îles, rumeurs : ce que le second a noté pendant la sortie */ recover(); const A = affairs(); this.L.push(...q(A.news.map(t => ['nine', t] as Line), 'Les affaires')); A.news = []; keepAffairs(A);
     if (!over(v) && v.told !== v.at) this.L.push(...q(c.talk, c.news)); v.last = ''; if (!over(v)) v.told = v.at; keepVoyage(v); this.show();
   }
   /** Rouvre la taverne : directement la carte. */ show() { this.el.hidden = false; this.sure = false; this.act.look(true); if (this.L.length) this.step(); else this.order(); }
