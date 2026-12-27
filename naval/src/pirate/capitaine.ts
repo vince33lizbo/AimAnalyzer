@@ -16,9 +16,9 @@ export const WEIGH = { give: 0.85, take: 0.35, far: 1, close: 0.9, berth: 0.3, s
 /** Ennemis pesés en plus de la cible. */
 const NEAR = 4;
 /** Ce que le capitaine est en train de faire, dit au joueur. */
-export type Plan = 'approche' | 'bordée' | 'poupe' | 'profite' | 'esquive' | 'achève' | 'défend' | 'coffres' | 'feinte' | 'repli' | 'rang' | 'contourne' | 'guet';
+export type Plan = 'approche' | 'bordée' | 'poupe' | 'profite' | 'esquive' | 'achève' | 'défend' | 'coffres' | 'feinte' | 'repli' | 'rang' | 'contourne' | 'guet' | 'repêche';
 /** Intention contre le joueur, puis contre un autre navire. */
-const SAY: Record<Plan, [string, (t: string) => string]> = { approche: ['approche de vous', t => `approche ${of(t)}`], bordée: ['vous présente ses canons', t => `présente ses canons, cible ${t}`], poupe: ['cherche votre poupe', t => `cherche la poupe ${of(t)}`], profite: ['profite de votre rechargement', t => `attaque ${t} qui recharge`], esquive: ['évite votre bordée', t => `évite la bordée ${of(t)}`], achève: ['veut vous achever', t => `veut achever ${t}`], défend: ['défend un des siens', () => 'défend un des siens'], coffres: ['en veut à vos coffres', t => `en veut aux coffres ${of(t)}`], feinte: ['prend la fuite', () => 'prend la fuite'], repli: ['se replie pour réparer', () => 'se replie pour réparer'], rang: ['tient son rang', () => 'tient son rang'], contourne: ['s’éclipse vers l’île', () => 's’éclipse vers l’île'], guet: ['guette derrière l’île', () => 'guette derrière l’île'] };
+const SAY: Record<Plan, [string, (t: string) => string]> = { approche: ['approche de vous', t => `approche ${of(t)}`], bordée: ['vous présente ses canons', t => `présente ses canons, cible ${t}`], poupe: ['cherche votre poupe', t => `cherche la poupe ${of(t)}`], profite: ['profite de votre rechargement', t => `attaque ${t} qui recharge`], esquive: ['évite votre bordée', t => `évite la bordée ${of(t)}`], achève: ['veut vous achever', t => `veut achever ${t}`], défend: ['défend un des siens', () => 'défend un des siens'], coffres: ['en veut à vos coffres', t => `en veut aux coffres ${of(t)}`], feinte: ['prend la fuite', () => 'prend la fuite'], repli: ['se replie pour réparer', () => 'se replie pour réparer'], rang: ['tient son rang', () => 'tient son rang'], contourne: ['s’éclipse vers l’île', () => 's’éclipse vers l’île'], guet: ['guette derrière l’île', () => 'guette derrière l’île'], repêche: ['va repêcher un équipage', () => 'va repêcher un équipage'] };
 const of = (t: string) => (/^[AEIOUYÉH]/.test(t) && !/^(HMS|Henry)/.test(t) ? `d’${t}` : /^Le /.test(t) ? `du ${t.slice(3)}` : `de ${t}`);
 
 /** Part des pièces d'un bord chargées dans `t` secondes. */
@@ -50,7 +50,7 @@ export class AI {
     if ((this.t -= dt) < 0 || !this.target?.alive || this.target.side === s.side || this.target.out) this.choose(s, w, foes);
     if (!way && this.away(s, w, foes, dt)) return;
     const T = this.target!, d = s.pos.distanceTo(T.pos); let turn: number, sail: number;
-    if (way) { this.plan = w.staff.ambush.has(s) ? 'contourne' : 'rang'; turn = Math.atan2(way.x - s.pos.x, -(way.z - s.pos.z)) - s.heading; sail = this.order.pace ?? 1; if (sail === 1) turn = tack(s.spec, s.heading, s.heading + turn, w.windTo) - s.heading; }
+    if (way) { this.plan = w.staff.ambush.has(s) ? 'contourne' : w.rescue?.has(s) ? 'repêche' : 'rang'; turn = Math.atan2(way.x - s.pos.x, -(way.z - s.pos.z)) - s.heading; sail = this.order.pace ?? 1; if (sail === 1) turn = tack(s.spec, s.heading, s.heading + turn, w.windTo) - s.heading; }
     else if (this.order.follow?.alive) { this.plan = 'rang'; const r = this.rank(s, this.order.follow); turn = r.turn; sail = r.sail; if (sail === 1) turn = tack(s.spec, s.heading, s.heading + turn, w.windTo) - s.heading; }
     else { if ((this.mull -= dt) < 0) { this.mull = lerp(1.5, 0.6, this.wit) * w.rng.range(0.85, 1.15); this.think(s, w, foes); } turn = this.course - s.heading; sail = this.full; }
     turn = this.steer(s, w, wrapPi(turn), T, d); s.sail = this.risk > 0.9 ? 0.5 : sail; s.repair = (s.leaking > 2 && s.flood > 0.15) || s.steer < 0.5; s.helm = clamp(turn * 2.2, -1, 1); this.salvo(s, w, foes);
