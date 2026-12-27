@@ -5,6 +5,7 @@ import { Rng, TAU } from '../sim/core';
 import { type Haven, PIER, PIER2, YARD } from './havre';
 import { figurehead, lantern } from './looks';
 import { banner } from './model';
+import { works } from './royaume';
 import { type WorkId, has } from './travaux';
 import { W, woodMaterial } from './wood';
 /** Matières par camp : pirates en bois sombre et chaume, roi en pierre blanche et ardoise bleue. */
@@ -76,6 +77,11 @@ function rampart(g: Geo, st: Style) {
 function manor(g: Geo, st: Style) { house(g, st, 14, 11, 7.4, 55, true); for (const a of [-1, 1]) for (const x of [2.2, 5.6]) { g.box(a * x, 5.6, -5.56, 1.5, 1.7, 0.14, st.beam); g.box(a * x, 5.6, -5.64, 1.1, 1.3, 0.1, W.lamp); } /* balcon sur colonnes */ g.box(0, 4.1, -7.2, 9, 0.3, 3.2, W.deck); for (const x of [-4, -1.6, 1.6, 4]) g.cyl(x, 0, 8.4, 0.3, 0.26, 4, 9, shade(st.stone, 1.2)); g.box(0, 5, -8.7, 9, 0.14, 0.14, st.trim); for (let i = 0; i <= 12; i++) g.box(-4.5 + i * 0.75, 4.6, -8.7, 0.1, 0.8, 0.1, st.trim); }
 /** Figure de proue géante sur un socle posé dans l'eau. */
 function colossus(g: Geo, st: Style, side: number) { g.cyl(0, -16, 0, 8.5, 6.4, 18.5, 20, st.stone); g.cyl(0, 2.5, 0, 5.6, 5.2, 1.2, 20, shade(st.stone, 1.15)); g.cyl(0, 3.7, 0, 3.4, 2.8, 3.2, 16, st.stone); g.cyl(0, 6.9, 0, 3.6, 3.6, 0.5, 16, W.gold); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; g.cyl(Math.cos(a) * 5.4, 2.5, Math.sin(a) * 5.4, 0.3, 0.5, 1.5, 8, W.iron); g.sphere(Math.cos(a) * 5.4, 4.3, Math.sin(a) * 5.4, 0.5, W.lamp, 8); } g.push(0, 8.6, 0, Math.PI); figurehead(g, 5.5, side); g.pop(); }
+/** Échafaudage et matériaux de l'ouvrage à venir ; il monte avec les économies, `k` de 0 à 1. */
+function scaffold(g: Geo, st: Style, k: number) {
+  const n = 1 + Math.round(k * 3), S = 3.6; for (const a of [-1, 1]) for (const b of [-1, 0, 1]) g.tube([a * S, -5, b * S], [a * S, n * 2.4 + 1.2, b * S], 0.16, 0.13, 6, W.spar); for (let i = 1; i <= n; i++) { const y = i * 2.4; for (const a of [-1, 1]) { g.box(a * S, y, 0, 1.3, 0.14, S * 2.3, W.deck); g.tube([a * S, y - 2.3, i % 2 ? -S : S], [a * S, y, i % 2 ? S : -S], 0.09, 0.09, 5, W.sparD); } g.box(0, y, S, S * 2, 0.14, 1.1, W.deck); }
+  g.box(0, n * 0.8, 0, 4.4, n * 1.6, 4.4, st.stone); for (let i = 0; i < 6; i++) { g.box(5.6 + (i % 2) * 0.9, 0.35 + Math.floor(i / 2) * 0.62, -1.5, 0.85, 0.6, 1.3, shade(st.stone, 0.9 + (i % 3) * 0.08)); g.box(5.8, 0.2 + i * 0.2, 2, 0.5, 0.18, 4, W.oak); }
+}
 /** Tour de la place : un pilier par trophée, sur un arc ouvert vers la mer. */
 export const spot = (i: number, n: number): [number, number, number] => { const a = (n < 2 ? 0 : i / (n - 1) - 0.5) * Math.min(3.9, 0.55 * n), R = 14; return [Math.sin(a) * R, 6 - Math.cos(a) * R, -a]; };
 /** Construit l'île d'un camp. `lit` : fenêtres éclairées. Rend le groupe et les pavillons à orienter au vent. */
@@ -88,6 +94,7 @@ export function village(hv: Haven, lit: boolean) {
   const nG = Math.min(24, hv.graves.length); put(52, 24, 0, () => { for (const a of [-1, 1]) for (let k = -4; k <= 4; k++) { if (a < 0 && Math.abs(k) < 1) continue; g.box(k * 2, 0.5, a * 8, 0.22, 1.2, 0.22, st.beam); if (k < 4 && !(a < 0 && Math.abs(k + 0.5) < 1.2)) g.box(k * 2 + 1, 0.75, a * 8, 2, 0.12, 0.1, st.beam); } for (let i = 0; i < nG; i++) { g.push(((i % 6) - 2.5) * 2.5, 0, 5 - Math.floor(i / 6) * 3.6, r.range(-0.12, 0.12), 0, r.range(-0.07, 0.07)); g.box(0, 0.1, -0.9, 1, 0.3, 1.9, colr(0.14, 0.09, 0.05, 0.95, 3)); if (hv.side) { g.box(0, 0.7, 0.1, 0.9, 1.3, 0.25, st.stone); g.cyl(0, 1.3, 0.1, 0.45, 0.45, 0.02, 10, st.stone); } else { g.box(0, 0.9, 0.1, 0.16, 1.8, 0.16, W.sparD); g.box(0, 1.25, 0.1, 0.95, 0.16, 0.16, W.sparD); } g.pop(); } });
   const own = (id: WorkId, q: () => void) => { if (has(hv.camp, id)) q(); }, king = !!hv.side;
   own('marche', () => { for (let i = 0; i < 6; i++) put(-44 + (i % 3) * 8.5, i < 3 ? 25 : 37, (i % 3 - 1) * 0.12 + (i < 3 ? 0 : Math.PI), () => stall(g, st, i)); }); own('quai', () => { g.push(PIER2.s, 0, 0); pier(g, 8, PIER2.f0, PIER2.f1); g.pop(); }); own('manoir', () => put(48, 2, 0.35, () => manor(g, st))); own('phare', () => put(60, 44, -0.9, () => lighthouse(g, st, king))); own('chantier', () => put(34, 72, 0, () => slip(g, st))); own('fort', () => put(0, 0, 0, () => rampart(g, st))); own('colosse', () => put(0, 200, 0, () => colossus(g, st, hv.side), 0));
+  const at = king ? works(hv.camp) : null; if (at) put(at.s, at.f, 0, () => scaffold(g, st, at.k));
   put(-58, 34, 0, () => tower(g, st, !!hv.side)); put(-17, 60, 0.8, () => crane(g)); put(18, 56, 0.2, () => house(g, st, 9, 13, 4.4, 91, false)); g.push(0, 0, 0); pier(g, 3); g.pop();
   for (let i = 0; i < 26; i++) { const s = r.range(-24, 24), f = r.range(46, 66); if (Math.abs(s) < 5) continue; put(s, f, r.range(0, 6), () => (i % 3 ? keg(g) : g.box(0, 0.45, 0, 0.95, 0.9, 0.95, W.oak))); }
   /* petites batteries tournées vers le large : elles serviront le jour où l'île sera attaquée */ for (const s of [-48, -34, 34, 48]) put(s, 58 - Math.abs(s) * 0.12, 0, () => { g.box(0, 0.5, -2, 6.5, 1.3, 0.9, st.stone); for (const a of [-1, 1]) g.box(a * 3, 0.5, 0, 0.9, 1.3, 4.5, st.stone); g.tube([0, 1.5, -1.2], [0, 1.8, 2.8], 0.4, 0.27, 9, W.iron); g.box(0, 0.8, 0, 1.1, 0.9, 2.2, W.red); });

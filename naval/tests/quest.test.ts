@@ -6,7 +6,7 @@ import { AI } from '../src/pirate/sim';
 import { Armada } from '../src/pirate/war';
 const IDS = Object.keys(QUESTS) as QuestId[];
 function setup(id: QuestId, seed = 3, more: object = {}) {
-  const c = { ship: 'qar', fight: 'guerre', diff: 1, hour: 10, weather: 'clair', isles: true, seed, line: 24, ...more } as any, isle = lair(id, seed), P = place(c, shores(id, seed), isle), w = P.w, me = w.add('qar', 0, 'Moi', 0, 190, 0); me.ai = new AI(1.7, w.rng);
+  const c = { ship: 'qar', fight: 'guerre', diff: 1, hour: 10, weather: 'clair', isles: true, seed, line: 24, ...more } as any, isle = lair(id, seed), P = place(c, shores(id, seed), null, isle), w = P.w, me = w.add('qar', 0, 'Moi', 0, 190, 0); me.ai = new AI(1.7, w.rng);
   const host = { c, w, p: me, lock: null, foot: null, hud: { say() {}, choose() {} }, board() {} } as any, war = new Armada(host, 'qar', id === 'tenir' ? 0.88 : 1); return { P, w, me, war, q: new Quest(id, w, war, () => me, seed, c.diff, null, isle) };
 }
 const sink = (s: any, w: any) => { s.lose(w); };

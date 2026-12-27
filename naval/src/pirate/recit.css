@@ -1,0 +1,13 @@
+/* ---- Aventure : dialogues à la taverne, carte et départ ; carte en mer ---- */
+#ile .recit{position:absolute;inset:0;z-index:4;display:flex;align-items:flex-end;justify-content:center;padding:calc(var(--st) + 10px) calc(var(--sr) + 14px) calc(var(--sb) + 14px) calc(var(--sl) + 14px)}#ile .recit[hidden]{display:none!important}
+#ile .dit{display:flex;gap:16px;align-items:center;width:min(760px,100%);background:rgba(18,11,7,.93);border:1px solid var(--fil);padding:14px 18px}#ile .dit .rp{flex:none;width:112px;height:112px;background:#3a2516;border:1px solid var(--fil)}#ile .dit .rp svg{width:100%;height:100%;display:block}
+#ile .mots{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}#ile .mots b{color:var(--or);font-size:15px}#ile .mots p{margin:0;font-size:19px;line-height:1.4;min-height:2.8em;text-wrap:pretty}#ile .nouv{font-size:13.5px;color:#ffe2a6;opacity:.9}
+#ile .suite{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}#ile .mission .suite{justify-content:flex-start;margin-top:6px}
+#ile .ordre{margin:auto;display:flex;gap:20px;align-items:center;max-height:100%;overflow-y:auto;background:rgba(18,11,7,.93);border:1px solid var(--fil);padding:14px 18px}#ile .parchemin{flex:none;box-shadow:0 2px 14px rgba(0,0,0,.5)}
+#ile .mission{width:min(360px,38cqw);display:flex;flex-direction:column;gap:8px}#ile .mission h2{font-size:27px;line-height:1.15;text-wrap:balance}#ile .mission p{margin:0;line-height:1.45;font-size:15.5px}#ile .mission b{color:var(--or);font-weight:600}#ile .mission .peu{font-size:13px;opacity:.85}#ile button.peu{align-self:flex-start;background:none;border-color:transparent;padding:0;text-decoration:underline;height:36px;white-space:normal;text-align:left}
+@container (max-height:480px){#ile .dit{padding:9px 13px;gap:12px}#ile .dit .rp{width:84px;height:84px}#ile .mots p{font-size:16px}#ile .ordre{padding:9px 13px;gap:14px}#ile .mission{gap:5px;width:min(400px,44cqw)}#ile .mission h2{font-size:20px}#ile .mission p{font-size:13.5px}}
+@container (max-width:700px){#ile .ordre{flex-direction:column}#ile .mission{width:100%}#ile .dit .rp{width:72px;height:72px}}
+#pir .rep.cap{color:#ffd36a;font-weight:600}#pir .rep.cap.port{color:#8fe39b}
+#pir .marine{align-items:center;width:max-content!important;max-width:94cqw!important}#pir .parchemin{max-width:100%}
+/* téléphone : en aventure, la carte prend la place de la vue du ciel, qui reste dans la pause */
+#pir .haut .mer[hidden]{display:none}@container (max-height:480px){#pir .haut:has(.mer:not([hidden])) .vc:not(.mer){display:none}}

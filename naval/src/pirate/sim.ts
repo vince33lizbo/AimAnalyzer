@@ -8,6 +8,7 @@ import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './s
 import { ALL } from './fleet';
 import { type Lot, Tally, type Volley } from './stats';
 import { SAGA } from './saga';
+import type { Rescue } from './sauvetage';
 import type { Fuse } from './brulots';
 import type { Fort } from './fort';
 import type { Kraken } from './kraken';
@@ -148,12 +149,14 @@ export class PShip {
   }
   /** Radoub à l'abri : charpente resserrée, blessés de retour, canons remis en place un par un, voiles recousues, mâts de rechange dressés un par un. Les morts ne reviennent pas. */
   private dock(dt: number, c: number, w: PWorld) {
-    const s = this.spec; this.strain = Math.max(Math.min(this.strain, this.peak * 0.4), this.strain - dt * c * s.L * 0.02); if (this.hurtMen >= 1) { this.cure += dt * s.crew * 0.0035; const n = Math.min(Math.floor(this.cure), Math.floor(this.hurtMen)); this.cure = Math.min(this.cure - n, 1); this.hurtMen -= n; this.crew += n; }
+    const s = this.spec; this.strain = Math.max(Math.min(this.strain, this.peak * 0.4), this.strain - dt * c * s.L * 0.02); if (this.hurtMen >= 1) { this.cure += dt * s.crew * 0.0035; const n = Math.min(Math.floor(this.cure), Math.floor(this.hurtMen)); this.cure = Math.min(this.cure - n, 1); this.hurtMen -= n; this.crew += n; this.healed += n; if (this.hurtMen < 1 && this.healed > 0) { w.note(this, `${this.healed} blessé${this.healed > 1 ? 's' : ''} guéri${this.healed > 1 ? 's' : ''}`, 0); this.healed = 0; } }
     for (const m of this.masts) for (const q of m.sails) if (q.ok && q.k < 0.9) q.k = Math.min(0.9, q.k + dt * c * 0.006);
     if (this.gunsOk < this.guns.length * 0.8 && (this.refitG += (dt * c) / 16) >= 1) { this.refitG = 0; const g = this.guns.find(g => !g.ok); if (g) { g.ok = true; g.cd = s.reload; w.note(this, 'canon réparé', 0); } }
     const down = this.masts.find(m => m.top < m.h - 0.1); if (down && (this.jury += (dt * c) / 85) >= 1) { /* mât de rechange dressé, voiles de rechange */ this.jury = 0; down.top = down.h; down.crack = false; down.wound = 0; for (const q of down.sails) { q.ok = true; q.k = Math.max(q.k, 0.8); q.holes.length = 0; } w.emit({ t: 'mâté', ship: this }); w.note(this, `${down.name.toLowerCase()} réparé`, 1); }
   }
-  private cure = 0; /** blessés, soignés tout seuls à l'abri ; les autres pertes sont définitives */ hurtMen = 0;
+  /** Répit entre deux combats : tous les blessés reprennent leur poste, les morts ne reviennent pas. */
+  heal() { const n = Math.min(Math.floor(this.hurtMen), this.spec.crew - this.crew); this.crew += Math.max(0, n); this.hurtMen = 0; }
+  private healed = 0; private cure = 0; /** blessés, soignés tout seuls à l'abri ; les autres pertes sont définitives */ hurtMen = 0;
   /** Soute aux poudres : sous la flottaison, un peu en arrière du milieu. */
   get magF() { return -this.spec.L * 0.1; }
   /** Pertes par le canon, atténuées ; `flat` retire exactement n marins (combat à bord). */
@@ -162,7 +165,7 @@ export class PShip {
   /** Une salve bien groupée disloque un petit bateau d'un coup ; un grand navire l'encaisse. */
   batter(k: number, w: PWorld) { this.jolt = this.jolt * Math.exp(-(w.time - this.joltT) / 4) + k * this.guard * (1 - SAGA.hull * this.stout); this.joltT = w.time; if (this.jolt > smash(this.spec) && !this.broken) this.shatter(w); }
   shatter(w: PWorld) { this.broken = this.wrecked = true; this.crew = 0; for (let i = 0; i < this.water.length; i++) this.water[i] = Math.max(this.water[i], 0.35); w.emit({ t: 'pièces', ship: this }); this.masts.forEach((_, i) => this.fell(i, 0.8 + w.rng.next() * 2, w.rng.range(0, TAU), w)); this.lose(w); } wrecked = false;
-  lose(w: PWorld) { if (this.lost) return; this.lost = true; w.note(this, this.eaten ? 'emporté au fond par le Kraken' : this.wrecked ? 'mis en pièces, coule' : this.broken ? 'explose !' : this.over ? 'chavire, coque en l’air' : Math.abs(this.roll) > 0.8 ? 'chavire et coule' : 'coule', 2); w.emit({ t: 'coule', ship: this }); }
+  lose(w: PWorld) { if (this.lost) return; this.lost = true; w.note(this, this.eaten ? 'emporté au fond par le Kraken' : this.wrecked ? 'mis en pièces, coule' : this.broken ? 'explose !' : this.over ? 'chavire, coque en l’air' : Math.abs(this.roll) > 0.8 ? 'chavire et coule' : 'coule', 2); w.emit({ t: 'coule', ship: this }); w.rescue?.sink(this); }
   explode(w: PWorld) { if (this.broken) return; this.broken = true; this.crew = 0; for (let i = 0; i < NS; i++) { this.fire[i] = Math.max(this.fire[i], 0.7); this.water[i * 2] = Math.max(this.water[i * 2], 0.4); this.water[i * 2 + 1] = Math.max(this.water[i * 2 + 1], 0.4); } this.vy += 3; w.emit({ t: 'explosion', ship: this, p: this.world(0, 1, this.magF) }); this.masts.forEach((_, i) => this.fell(i, 1 + w.rng.next() * 3, w.rng.range(0, TAU), w)); this.lose(w); }
   /** Casse le mât `i` à la hauteur `y` : tout ce qui est au-dessus tombe, le reste tient debout. La coque n'est pas touchée. */
   fell(i: number, y: number, dir: number, w: PWorld) {
@@ -186,8 +189,8 @@ interface Shot { v: Volley; /** pièces de la bordée */ n: number; g: Gun; s: P
 export interface Land { depth(x: number, z: number): number; empty: boolean }
 
 export class PWorld {
-  ships: PShip[] = []; /** forteresses (fort.ts) */ forts: Fort[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; /** tempête, 0 à 1 */ gale = 0; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** coups critiques depuis la dernière image */ crits: { from: PShip; to: PShip; what: 'gouvernail' | 'coque' }[] = []; /** longueur où le treuil des harpons s'arrête (m) : bord à bord, ou à distance si on ne peut pas aborder */ snug = SNUG; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
-  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null; /** trombes marines, en pleine tempête */ spouts: Spouts;
+  ships: PShip[] = []; /** forteresses (fort.ts) */ forts: Fort[] = []; balls: Ball[] = []; fallen: Fallen[] = []; events: PEvent[] = []; notes: Note[] = []; time = 0; rng: Rng; rain = 0; windTo = 0; /** tempête, 0 à 1 */ gale = 0; /** aventure : un navire sans mâts ou sans gouvernail tenu au harpon est pris (sortie.ts, `GRAB`) */ grab = false; private shots: Shot[] = []; private acc = 0; private bump = new Map<string, number>(); /** cordes en vol ou accrochées */ ropes: Rope[] = []; /** boulets reçus d'un ami depuis la dernière image */ oops: { from: PShip; to: PShip }[] = []; /** hommes perdus sous les boulets depuis la dernière image */ reaped: { from: PShip; to: PShip; n: number }[] = []; private nb = 1; private tick = 0; /** coups critiques depuis la dernière image */ crits: { from: PShip; to: PShip; what: 'gouvernail' | 'coque' }[] = []; /** longueur où le treuil des harpons s'arrête (m) : bord à bord, ou à distance si on ne peut pas aborder */ snug = SNUG; /** équipages à pied (crew.ts) : fauche leurs hommes, ou rend -1 si le navire n'en a pas */ deck: ((s: PShip, x: number, y: number, f: number, r: number, max: number) => number) | null = null;
+  /** le Kraken, s'il est de la partie */ kraken: Kraken | null = null; /** trombes marines, en pleine tempête */ spouts: Spouts; /** marins à l'eau et navires qui les repêchent, sur PC */ rescue: Rescue | null = null;
   /** un boulet ou une bombe tombe à terre (razzia.ts) */ onLand: ((x: number, z: number, cal: number, from: PShip) => void) | null = null;
   constructor(public sea: Sea, public land: Land, seed = 1) { this.rng = new Rng(seed); this.spouts = new Spouts(this, seed); }
   add(id: string, side: number, name: string, x: number, z: number, h: number) { const s = new PShip(PIRATES[id] ?? ALL.find(r => r.id === id)!, side, name, x, z, h); this.ships.push(s); return s; }
@@ -195,7 +198,7 @@ export class PWorld {
   /** Avance à pas fixe ; `n` limite le rattrapage sur appareil lent. */
   advance(dt: number, tick?: (dt: number) => void) { this.acc = Math.min(this.acc + dt, 0.1); const h = 1 / 60; while (this.acc >= h) { this.acc -= h; tick?.(h); this.step(h); } }
   step(dt: number) {
-    this.time += dt; this.tick++; this.tally.step(dt, this.ships); this.staff.step(dt); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt); this.spouts.step(dt);
+    this.time += dt; this.tick++; this.tally.step(dt, this.ships); this.staff.step(dt); /* les décisions se prennent vingt fois par seconde, chacun son tour */ for (const s of this.ships) { if (s.ai && s.alive && (this.tick + s.id) % 3 === 0) s.ai.step(s, this, dt * 3); s.step(dt, this); if ((this.tick + s.id) % 30 === 0) relief(this, s); } this.watch(); this.collide(dt); stepRopes(this, dt); for (const f of this.forts) f.step(dt); this.kraken?.step(dt); this.spouts.step(dt); this.rescue?.step(dt);
     for (const q of this.shots) if ((q.t -= dt) <= 0) this.shoot(q); this.shots = this.shots.filter(q => q.t > 0);
     for (const b of this.balls) this.fly(b, dt); this.balls = this.balls.filter(b => !b.dead); for (const f of this.fallen) this.topple(f, dt); this.fallen = this.fallen.filter(f => f.t < 75 && !(f.state !== 'dérive' && f.ship.gone)); if (this.ships.some(s => s.gone)) this.ships = this.ships.filter(s => !s.gone);
   }
