@@ -46,6 +46,7 @@ export class StormView {
   private spray(dt: number, cam: THREE.Vector3, x: number, z: number) {
     const P = this.v.fx.parts, o = this.env.ocean, crest = o.hs * 0.24; this.sprayN = Math.min(6, this.sprayN + dt * this.w.gale * (this.light ? 14 : 80)); while (this.sprayN > 1) { this.sprayN--; const a = rnd() * TAU, d = 14 + rnd() * 120, p = v1.set(cam.x + Math.sin(a) * d, 0, cam.z + Math.cos(a) * d), y = o.height(p.x, p.z, 1); if (y < crest) continue; P.add({ x: p.x, y: y + 0.2, z: p.z, vx: x * 11, vy: 1.2 + rnd() * 1.8, vz: z * 11, s0: 0.5, s1: 3.2 + rnd() * 2.5, life: 0.9 + rnd() * 0.8, kind: K.Spray, c: [0.86, 0.91, 0.94], a: 0.34 * sat(this.w.gale * 1.3), g: 3, drag: 0.4, wind: 0.5 }); }
   }
+  /** À quai, l'œil se promène à leur hauteur : pas de traits de vent. */ calm() { this.lines.visible = false; }
   dispose() { this.e.exposureBias = this.bias; this.e.drift = this.e.sky.drift = null; this.e.noReflect = this.e.noReflect.filter(o => o !== this.lines); this.lines.removeFromParent(); this.lines.geometry.dispose(); (this.lines.material as THREE.Material).dispose(); }
 }
 /** Traits blancs qui filent avec le vent : on voit d'où il vient sans quitter la bataille des yeux. Un seul ordre de dessin. */

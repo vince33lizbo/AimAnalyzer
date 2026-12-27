@@ -3,7 +3,7 @@ import './ui/style.css';
 import { Game } from './game/game';
 import { type Config } from './game/session';
 import { Hud } from './ui/hud'; import { TacMap } from './ui/map'; import { Menus } from './ui/menus'; import { h, learn } from './ui/dom'; import { camName } from './game/camera'; import { app, layout, pt, view } from './ui/view'; import { canCommand } from './game/war'; import { NukeHud } from './ui/nuke'; import type { Ship } from './sim/ship';
-import { Pirate, type PConfig } from './pirate/game'; import { Desk } from './pirate/pc'; import { Escale } from './pirate/escale'; import { outing } from './pirate/aventure';
+import { Pirate, type PConfig } from './pirate/game'; import { Desk } from './pirate/pc'; import { Escale } from './pirate/escale'; import { outing } from './pirate/aventure'; import { glide } from './pirate/fondu';
 if ((window as any).game) throw new Error('jeu déjà lancé'); /* « riche » chargé sous une autre adresse : ne pas démarrer un second jeu */
 const g = new Game(); (window as any).game = g; { const q = new URLSearchParams(location.search), r = q.get('res'); if (q.get('q')) g.profile.settings.quality = q.get('q') as any; if (r) g.override = { dpr: +r }; } layout(g.profile.settings.orient); const load = h('div#load', {}, h('h1', { style: 'font-size:clamp(40px,7vw,80px);letter-spacing:-.02em' }, 'Mer de fer'), h('div.dim'), h('div.b', {}, h('b'))); app.append(load);
 const prog = (p: number, t: string) => { load.hidden = false; load.style.opacity = '1'; (load.children[1] as HTMLElement).textContent = t; (load.querySelector('b') as HTMLElement).style.width = `${p * 100}%`; }; const loaded = () => { load.style.opacity = '0'; setTimeout(() => { if (load.style.opacity === '0') load.hidden = true; }, 520); };
@@ -18,10 +18,12 @@ const desk = new Desk(g); (window as any).desk = desk;
 const pirate = new Pirate(g, () => { desk.end(); pirate.stop(); g.audio.hush(); menus.home(); }); (window as any).pirate = pirate; desk.join(pirate);
 const plunder = (c: PConfig) => { if (busy) return; busy = true; g.audio.start(); if (pirate.active) pirate.stop(); menus.hide(); prog(0.05, 'Préparation'); pirate.start(c, prog).then(() => desk.begin()).catch(e => { console.error(e); if (pirate.active) pirate.stop(); menus.home(); }).finally(() => { busy = false; loaded(); }); };
 /** Mode aventure : tout commence et finit sur l'île, où l'histoire donne le prochain départ. */
-const isle = new Escale(g, { back: () => { isle.close(); g.audio.hush(); menus.home(); }, sail: () => { isle.close(); plunder(outing()); }, go: k => land(k) }); (window as any).isle = isle;
+const isle = new Escale(g, { back: () => { isle.close(); g.audio.hush(); menus.home(); }, sail: () => { if (view.touch) { isle.close(); plunder(outing()); } else cross('On largue les amarres', () => isle.frame(performance.now()), async () => { isle.close(); await pirate.start(outing(), () => {}); desk.begin(); }); }, go: k => land(k) }); (window as any).isle = isle;
 const land = (k: 0 | 1) => { if (busy) return; busy = true; g.audio.start(); if (pirate.active) { desk.end(); pirate.stop(); } menus.hide(); prog(0.05, 'On met le cap sur l’île'); isle.open(k, prog).catch(e => { console.error(e); isle.close(); menus.home(); }).finally(() => { busy = false; loaded(); }); };
-pirate.hud.onIsle = () => land(0);
-pirate.hud.onAgain = () => plunder(pirate.c.chapter ? outing() : { ...pirate.c, seed: 1 + Math.floor(Math.random() * 1e6) });
+/** Ordinateur : d'une scène à l'autre par un fondu, sans écran de chargement. */
+const cross = (say: string, draw: () => void, work: () => Promise<void>) => { if (busy) return; busy = true; g.audio.start(); void glide(g.engine.canvas, draw, say, work).catch(e => { console.error(e); if (isle.active) isle.close(); if (pirate.active) { desk.end(); pirate.stop(); } menus.home(); }).finally(() => { busy = false; }); };
+pirate.hud.onIsle = () => { if (pirate.host) cross('On jette l’ancre', () => pirate.frame(performance.now()), async () => { desk.end(); await isle.dock(pirate); }); else land(0); };
+pirate.hud.onAgain = () => pirate.c.chapter && !view.touch ? cross('On reprend la mer', () => pirate.frame(performance.now()), async () => { desk.end(); pirate.stop(); await pirate.start(outing(), () => {}); desk.begin(); }) : plunder(pirate.c.chapter ? outing() : { ...pirate.c, seed: 1 + Math.floor(Math.random() * 1e6) });
 g.uiOpen = () => map.open || hud.swapOpen || hud.hang.open || menus.visible; g.hudOff = () => { hud.show(false); map.toggle(false); }; g.onEnd = () => { menus.debrief(); }; g.onFrame = dt => { hud.update(dt); nuk.update(dt, hud.ov, hud.hideAll); map.draw(); };
 const openPause = () => { if (g.session && !menus.visible) { map.toggle(false); menus.pause(); } }; const playing = () => !!g.session && !menus.visible && !busy;
 // ------- Clavier -------
