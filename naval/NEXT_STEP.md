@@ -211,6 +211,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `campview.ts` : camp, coffres, ponton, chaloupe, bouées du mouillage. Trois ordres de dessin fixes plus les coffres.
 - Déroulé : cinq coffres, il en faut 3 (2 en facile). Chaque coffre à bord ralentit de 10 % et attire l'ennemi. Tirer sur le camp fauche des soldats. La cloche envoie des navires barrer la route du mouillage. Coulé, on perd ses coffres à la mer : allié ou navire du roi peut les repêcher.
 - Le lieu à rejoindre (`spot`) a son repère doré commun à tous les modes (`cap.ts`). Un navire qui repêche des naufragés (`w.rescue`) n'est pris ni pour le barrage ni pour un coffre à la mer.
+- Navire coulé pendant que le chef est à terre : `busy` (foot.ts) est faux, le débarquement finit, les coffres retournent sur l'île et l'écran propose un autre navire. Sans cela, le joueur restait bloqué sur la plage.
 - Mesuré, ordinateur à la place du joueur, difficulté moyenne, sans relève : 2 réussites sur 6, puis 1 sur 3 après le dernier choix d'îles. Remesuré le 2026-12-27 au soir avec le repêchage et la branche commune 8cbb3e6 : 1 sur 3, donc inchangé. Aucun humain ne l'a encore joué. À la réunion avec naval/abordage (483c4db) : `stays` de foot.ts doit rendre faux quand le chef est à terre, sinon le débarquement ne finit pas. Si c'est trop dur : `guard`, `aim`, et le nombre de navires du barrage (`lead`, quest.ts).
 
 ## Amiral rival (2026-12-26)
