@@ -5,7 +5,7 @@ import { ALL } from './fleet';
 export type Mood = 'fier' | 'colère' | 'panique';
 type Cue = 'salut' | 'gagné' | 'perdu' | 'vexé' | 'proche' | 'touche' | 'mâté' | 'mal' | 'pire' | 'ami' | 'feu' | 'repli' | 'fuite' | 'battu' | 'volé' | 'victoire' | 'retraite';
 const MOOD: Partial<Record<Cue, Mood>> = { perdu: 'colère', vexé: 'colère', mal: 'colère', pire: 'panique', repli: 'panique', battu: 'panique', volé: 'colère', retraite: 'panique' };
-export interface Who { name: string; short: string; /** couleurs du portrait : habit, perruque, peau */ look: [string, string, string]; hat: 'tricorne' | 'bicorne' | 'plume'; say: Record<Cue, string[]> }
+export interface Who { name: string; short: string; /** couleurs du portrait : habit, perruque, peau */ look: [string, string, string]; hat: 'tricorne' | 'bicorne' | 'plume' | 'bandana' | 'bonnet' | 'rien'; say: Record<Cue, string[]> }
 export const WHO: Who[] = [
   { name: 'Amiral de Grandmorgue', short: 'Grandmorgue', look: ['#2b4fa8', '#efece2', '#eec3a0'], hat: 'tricorne', say: {
     salut: ['Philibert de Grandmorgue. Retenez ce nom, il sera gravé sur votre épave.'], gagné: ['Encore vous ? Je croyais vous avoir laissé au fond.', 'Vous flottez de nouveau ! Quelle charmante erreur.'], perdu: ['Vous m’avez coulé, et ma perruque a rétréci. Vous allez payer les deux.', 'La dernière fois ne comptait pas : j’avais le soleil dans l’œil.'], vexé: ['La dernière fois, on nous a interrompus. Reprenons.'],

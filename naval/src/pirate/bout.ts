@@ -5,7 +5,7 @@ import type { Game } from '../game/game';
 import { WEATHER } from '../game/session';
 import { U } from '../render/glsl';
 import { Rng, TAU } from '../sim/core';
-import { type Isle, Terrain } from '../sim/terrain';
+import { type Flat, type Isle, Terrain } from '../sim/terrain';
 import { World } from '../sim/world';
 import { view } from '../ui/view';
 import { Crews } from './crew';
@@ -19,12 +19,12 @@ import { paint } from './style';
 import { PView } from './view';
 import { Armada } from './war';
 /** Mer, ciel, îles et monde vide pour ce choix de combat. */
-export function place(c: PConfig, own: Isle[] | null = null) {
+export function place(c: PConfig, own: Isle[] | null = null, /** aventure : terrasses et rochers, côté de la mer calculée */ map: { flats: Flat[]; size: number } | null = null) {
   const r = new Rng(c.seed), W = WEATHER[c.weather === 'tempete' ? 'pluie' : c.weather], windDir = r.range(0, TAU), wind = Math.min(W.wind, 15), swell = Math.min(W.swell, 2.1), sea = { wind, windDir, swell, swellDir: windDir + 0.4, swellLen: 90 + swell * 34 }, kind = 'tropical' as const;
   const isles = own ?? (!c.isles ? [] : c.fight === 'guerre' ? [{ x: 1050, z: -250, r: 400, h: 150, seed: 3 + (c.seed % 5), kind }, { x: -1150, z: 150, r: 440, h: 170, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1500, r: 560, h: 210, seed: 17, kind }] : [{ x: 620, z: -150, r: 330, h: 105, seed: 3 + (c.seed % 5), kind }, { x: -780, z: 260, r: 400, h: 140, seed: 11 + (c.seed % 7), kind }, { x: 80, z: -1250, r: 520, h: 190, seed: 17, kind }]);
   /* la forteresse garde un flanc de la bataille, un peu du côté du roi : à portée de l'aile, pas du centre */ const site = c.fort && !c.hunt && c.fight === 'guerre' && isles.length && !own ? { x: c.seed % 2 ? 440 : -480, z: -70 } : null;
   /* un îlot sur l'autre flanc : on s'y abrite, on y tend des embuscades */ if (isles.length && !own && !c.hunt && c.fight === 'guerre') isles.push({ x: (site ? -Math.sign(site.x) : c.seed % 2 ? 1 : -1) * 480, z: c.seed % 3 ? 30 : -50, r: 185, h: 105, seed: 5 + (c.seed % 9), kind });
-  const terrain = new Terrain(isles.length ? 9000 : 40000, isles, site ? [rock(site.x, site.z)] : [], isles.length ? -60 : -180), env = new World({ seed: c.seed, sea, vis: W.vis, rain: W.rain, storm: W.storm, terrain, hour: c.hour }); env.dayRate = 6; const w = new PWorld(env.ocean, terrain, c.seed); w.windTo = windDir; w.rain = W.rain;
+  const terrain = new Terrain(map?.size ?? (isles.length ? 9000 : 40000), isles, map?.flats ?? (site ? [rock(site.x, site.z)] : []), isles.length ? -60 : -180), env = new World({ seed: c.seed, sea, vis: W.vis, rain: W.rain, storm: W.storm, terrain, hour: c.hour }); env.dayRate = 6; const w = new PWorld(env.ocean, terrain, c.seed); w.windTo = windDir; w.rain = W.rain;
   return { env, w, sea, site, wx: W, sky: { cover: W.cover, storm: W.storm, vis: W.vis, cirrus: W.cirrus } };
 }
 const SCENE: PConfig = { ship: 'qar', fight: 'guerre', diff: 1, hour: 10, weather: 'nuageux', isles: true, seed: 4 };

@@ -22,7 +22,7 @@ describe('îles pirates', () => {
   });
   test('un tentacule se vend contre de l’or, jamais plus qu’on n’en a', () => {
     const m = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } });
-    expect(sell(1)).toBe(false); stow('tentacule', 3); expect(haven(0, 5).kraken).toBe(3); expect(haven(1, 5).kraken).toBe(0); expect(sell(2)).toBe(true); expect(sell(2)).toBe(false); expect(stash().tentacule).toBe(1); expect(saga().camps[0].gold).toBe(2 * PRICE); expect(JSON.parse(m.get('merdefer.pirate.saga')!).camps[0].gold).toBe(2 * PRICE);
+    expect(sell(1)).toBe(false); stow('tentacule', 3); expect(haven(0, 5).kraken).toBe(3); expect(haven(1, 5).kraken).toBe(0); expect(sell(2)).toBe(true); expect(sell(2)).toBe(false); expect(stash().tentacule).toBe(1); expect(saga().camps[0].gold).toBe(2 * PRICE); expect(JSON.parse(m.get('merdefer.pirate.aventure.saga')!).camps[0].gold).toBe(2 * PRICE);
   });
   test('l’or bâtit chaque ouvrage une seule fois ; le roi dépense le sien tout seul', () => {
     const c = freshSaga().camps[0]; expect(build(c, 'marche')).toBe(false); c.gold = 1000; expect(build(c, 'marche')).toBe(true); expect(build(c, 'marche')).toBe(false); expect(c.gold).toBe(600); reign(c); expect(has(c, 'quai')).toBe(true); expect(c.gold).toBe(0); c.gold = 1e5; reign(c); expect(c.built.length).toBe(WORKS.length);

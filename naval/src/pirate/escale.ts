@@ -21,6 +21,9 @@ import { type Work, WORKS, has, raise } from './travaux';
 import { Troupe, loadMen, look } from './troupe';
 import { PView } from './view';
 import { spot, village } from './village';
+import { band, voyage } from './aventure';
+import { CHAPTERS } from './chapitres';
+import { Recit } from './recit';
 const nf = (n: number) => n.toLocaleString('fr-FR'), s = (n: number) => (n > 1 ? 's' : ''), fights = (n: number) => `${n} bataille${s(n)}`;
 const V = new THREE.Vector3(), o3 = new THREE.Object3D(), LOOK = new THREE.Vector3();
 /** Habitant : il va et vient entre deux points, s'arrêtant à chaque bout. */
@@ -29,25 +32,25 @@ interface Tag { e: HTMLElement; p: THREE.Vector3; place: PlaceId | null }
 export class Escale {
   active = false; loading = false; side: 0 | 1 = 0; hv!: Haven; env!: World; w!: PWorld; private view: PView | null = null; private town: ReturnType<typeof village> | null = null; private folk: Folk[] = []; private troupe: Troupe | null = null; private tags: Tag[] = []; private last = 0; private t = 0; private smoke = 0;
   private el = h('div#ile', { hidden: true }); private pad = h('div.pad'); private card = h('div.fiche', { hidden: true }); private top = h('div.tete'); private bar = h('div.lieux'); private lay = h('div.noms'); private ptr = new Map<number, { x: number; y: number }>();
-  private at: PlaceId | null = null; private yaw = 0.5; private up = 0.3; private dist = 260; private tyaw = 0.5; private tup = 0.3; private tdist = 230; private foc = new THREE.Vector3(); private tfoc = new THREE.Vector3(); /** la caméra tourne doucement tant qu'on ne touche à rien */ private drift = true;
-  constructor(private g: Game, private act: { /** retour au menu */ back(): void; /** partir en guerre */ war(): void; /** change d'île : recharge tout */ go(side: 0 | 1): void }) {
-    this.el.append(this.pad, this.lay, this.top, this.bar, this.card); app.append(this.el); const P = this.pad;
+  private tale: Recit; private at: PlaceId | null = null; private yaw = 0.5; private up = 0.3; private dist = 260; private tyaw = 0.5; private tup = 0.3; private tdist = 230; private foc = new THREE.Vector3(); private tfoc = new THREE.Vector3(); /** la caméra tourne doucement tant qu'on ne touche à rien */ private drift = true;
+  constructor(private g: Game, private act: { /** retour au menu */ back(): void; /** prendre la mer pour le chapitre en cours */ sail(): void; /** change d'île : recharge tout */ go(side: 0 | 1): void }) {
+    this.tale = new Recit({ click: () => g.audio.ui('clic'), look: t => { this.visit(null); if (t) this.gaze('taverne'); this.top.hidden = this.bar.hidden = t; }, sail: () => act.sail(), reset: () => act.go(0) }); this.el.append(this.pad, this.lay, this.top, this.bar, this.card, this.tale.el); app.append(this.el); const P = this.pad;
     P.addEventListener('pointerdown', e => { P.setPointerCapture(e.pointerId); const q = pt(e); this.ptr.set(e.pointerId, q); this.drift = false; g.audio.start(); });
     P.addEventListener('pointermove', e => { const a = this.ptr.get(e.pointerId); if (!a) return; const q = pt(e), o = [...this.ptr].find(([i]) => i !== e.pointerId)?.[1]; if (o) { const l0 = Math.hypot(a.x - o.x, a.y - o.y), l1 = Math.hypot(q.x - o.x, q.y - o.y); this.zoom(l0 / Math.max(20, l1)); } else { this.tyaw -= (q.x - a.x) * 0.005; this.tup = clamp(this.tup + (q.y - a.y) * 0.004, 0.09, 1.3); } a.x = q.x; a.y = q.y; });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) P.addEventListener(t, e => { this.ptr.delete((e as PointerEvent).pointerId); }); P.addEventListener('contextmenu', e => e.preventDefault());
     this.el.addEventListener('wheel', e => { if ((e.target as HTMLElement).closest('.fiche')) return; e.preventDefault(); this.drift = false; this.zoom(Math.exp(clamp(e.deltaMode ? e.deltaY * 33 : e.deltaY, -240, 240) * 0.0014)); }, { passive: false });
-    addEventListener('keydown', e => { if (!this.active) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (this.at) this.visit(null); else act.back(); } }, true);
+    addEventListener('keydown', e => { if (!this.active) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (this.at || (this.tale.open && !this.side)) { this.tale.close(); this.visit(null); this.top.hidden = this.bar.hidden = false; } else act.back(); } }, true);
   }
   private zoom(k: number) { this.tdist = clamp(this.tdist * k, 12, 420); }
   // ------- Mise en place -------
   async open(side: 0 | 1, progress: (p: number, t: string) => void) { this.loading = true; try { await this.setup(side, progress); } finally { this.loading = false; } }
   private async setup(side: 0 | 1, progress: (p: number, t: string) => void) {
     const tick = () => new Promise(r => setTimeout(r, 30)), g = this.g; if (this.active) this.close(); this.side = side; progress(0.2, side ? 'On approche de l’île du roi' : 'Terre en vue'); await Promise.all([tick(), loadMen()]);
-    const hv = (this.hv = haven(side, view.touch ? 5 : 8)), windDir = 2.2, sea = { wind: 5, windDir, swell: 0.35, swellDir: 0.5, swellLen: 70 }, terrain = new Terrain(3200, [hv.isle], hv.flats, -60), sky = { cover: 0.32, storm: 0, vis: 26000, cirrus: 0.5 };
+    const hv = (this.hv = haven(side, view.touch ? 5 : 8, undefined, side ? null : band())), windDir = 2.2, sea = { wind: 5, windDir, swell: 0.35, swellDir: 0.5, swellLen: 70 }, terrain = new Terrain(3200, [hv.isle], hv.flats, -60), sky = { cover: 0.32, storm: 0, vis: 26000, cirrus: 0.5 };
     this.env = new World({ seed: 4, sea, vis: sky.vis, terrain, hour: side ? 10.2 : 17.3 }); this.env.dayRate = 0; this.w = new PWorld(this.env.ocean, terrain, 5); this.w.windTo = windDir;
     for (const m of hv.ships) { const q = this.w.add(m.spec.id, side, m.name, hv.at.x + m.s, hv.at.z + m.f, m.h); q.sail = 0; q.set = 0; }
     progress(0.5, 'On jette l’ancre'); await tick(); g.audio.hush(); g.audio.alarm(null); paint(true); g.stage(this.env, sky, sea); this.own = new Set(g.view.root.children); g.guest = this; this.view = new PView(g.view, this.w, g.audio, (x, z) => this.env.ocean.height(x, z, 1)); this.settle(); this.build(); this.people();
-    this.at = null; this.t = 0; this.drift = true; this.tyaw = 0.55; this.yaw = 0.95; this.tup = this.up = 0.3; this.tdist = 215; this.dist = 330; this.place(this.tfoc, 0, 34, 6); this.foc.copy(this.tfoc); this.ui(); progress(0.85, 'À terre'); await tick(); g.audio.paused = false; g.audio.timeScale = 1; g.audio.apply(); this.camera(0); await g.engine.prepare(); progress(1, 'À terre'); this.el.hidden = false; this.active = true; this.last = performance.now();
+    this.at = null; this.t = 0; this.drift = true; this.tyaw = 0.55; this.yaw = 0.95; this.tup = this.up = 0.3; this.tdist = 215; this.dist = 330; this.place(this.tfoc, 0, 34, 6); this.foc.copy(this.tfoc); this.ui(); progress(0.85, 'À terre'); await tick(); g.audio.paused = false; g.audio.timeScale = 1; g.audio.apply(); this.camera(0); await g.engine.prepare(); progress(1, 'À terre'); this.el.hidden = false; this.active = true; this.last = performance.now(); if (!side) this.tale.arrive();
   }
   /** Les navires se posent sur l'eau avant la première image. */
   private settle() { for (let i = 0; i < 240; i++) { this.env.ocean.advance(this.w.time); this.w.step(1 / 60); } this.w.events.length = this.w.notes.length = 0; }
@@ -62,13 +65,13 @@ export class Escale {
   private own = new Set<THREE.Object3D>(); private held: THREE.Object3D[] = [];
   leave() { this.held = this.g.view.root.children.filter(o => !this.own.has(o)); for (const o of this.held) o.removeFromParent(); }
   async enter() { const v = this.g.view; paint(true); this.own = new Set(v.root.children); this.view!.move(v); v.root.add(...this.held); this.troupe!.move(v.root); this.held = []; this.camera(0); await this.g.engine.prepare(); this.last = performance.now(); }
-  close() { this.active = false; this.el.hidden = true; this.g.guest = null; paint(false); this.town?.dispose(); this.town = null; this.troupe?.dispose(); this.troupe = null; this.view?.dispose(); this.view = null; this.ptr.clear(); }
+  close() { this.active = false; this.tale.close(); this.el.hidden = true; this.g.guest = null; paint(false); this.town?.dispose(); this.town = null; this.troupe?.dispose(); this.troupe = null; this.view?.dispose(); this.view = null; this.ptr.clear(); }
   // ------- Écran -------
-  private ui() { this.head(); this.label(); this.visit(null, false); }
+  private ui() { this.tale.close(); this.top.hidden = this.bar.hidden = false; this.head(); this.label(); this.visit(null, false); }
   private head() {
     const click = (f: () => void) => () => { this.g.audio.ui('clic'); f(); }; this.el.classList.toggle('roi', !!this.side);
-    this.top.replaceChildren(btn('Retour', click(() => this.act.back())), h('div.deux', { role: 'group', 'aria-label': 'Île à visiter' }, ...(['Notre île', 'Île du roi'] as const).map((l, i) => btn(l, click(() => { if (i !== this.side) this.act.go(i as 0 | 1); }), { className: i === this.side ? 'on' : '', 'aria-pressed': String(i === this.side) }))), btn('Partir en guerre', click(() => this.act.war()), { className: 'go' }));
-    this.bar.replaceChildren(...Object.values(PLACES).map(p => btn(p.name, click(() => this.visit(this.at === p.id ? null : p.id)), { 'data-l': p.id })));
+    this.top.replaceChildren(...([btn('Retour', click(() => this.act.back())), voyage().at >= CHAPTERS.findIndex(c => c.id === 'kraken') && h('div.deux', { role: 'group', 'aria-label': 'Île à visiter' }, ...(['Notre île', 'Île du roi'] as const).map((l, i) => btn(l, click(() => { if (i !== this.side) this.act.go(i as 0 | 1); }), { className: i === this.side ? 'on' : '', 'aria-pressed': String(i === this.side) }))), this.side ? null : btn('Prendre la mer', click(() => this.tale.show()), { className: 'go' })].filter(Boolean) as Node[]));
+    this.bar.replaceChildren(...Object.values(PLACES).filter(p => !this.side || p.id !== 'taverne').map(p => btn(p.name, click(() => p.id === 'taverne' ? this.tale.show() : this.visit(this.at === p.id ? null : p.id)), { 'data-l': p.id })));
   }
   /** Noms des lieux, refaits quand l'île change. */
   private label() {
@@ -79,21 +82,22 @@ export class Escale {
   /** Va voir un lieu, ou reprend de la hauteur. */
   visit(id: PlaceId | null, move = true) {
     this.at = id; for (const b of this.bar.children as unknown as HTMLElement[]) { const on = b.dataset.l === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } this.card.hidden = !id;
-    if (id) { const p = PLACES[id]; this.place(this.tfoc, p.s, p.f, p.y); this.tyaw = this.yaw + wrapPi(p.yaw - this.yaw); this.tup = p.up; this.tdist = p.dist; this.drift = false; this.card.replaceChildren(...this.tell(id)); this.card.scrollTop = 0; } else if (move) { this.place(this.tfoc, 0, 34, 6); this.tyaw = this.yaw + wrapPi(0.55 - this.yaw); this.tup = 0.3; this.tdist = 215; this.drift = true; }
+    if (id) { this.gaze(id); this.card.replaceChildren(...this.tell(id)); this.card.scrollTop = 0; } else if (move) { this.place(this.tfoc, 0, 34, 6); this.tyaw = this.yaw + wrapPi(0.55 - this.yaw); this.tup = 0.3; this.tdist = 215; this.drift = true; }
   }
+  private gaze(id: PlaceId) { const p = PLACES[id]; this.place(this.tfoc, p.s, p.f, p.y); this.tyaw = this.yaw + wrapPi(p.yaw - this.yaw); this.tup = p.up; this.tdist = p.dist; this.drift = false; }
   /** Ce que raconte un lieu. */
   private tell(id: PlaceId): Node[] {
     const hv = this.hv, c = hv.camp, S = saga(), us = !this.side, li = (a: string, b: string, x: Node | null = null) => h('li', {}, h('b', {}, a, x), h('span', {}, b)), none = (t: string) => h('p', {}, t), head = (t: string) => h('h2', {}, t), K0 = Object.values(c.u);
-    if (id === 'port') return [head('Port'), none(us ? 'Vos navires reviennent ici après chaque guerre totale.' : 'La flotte du roi se répare ici.'), h('ul', {}, ...hv.ships.map(m => li(m.name, m.unit ? `${RANKS[rank(m.unit)]}, ${m.unit.b ? `${fights(m.unit.b)} de suite à flot` : 'navire neuf'}${m.unit.sunk ? `, ${m.unit.sunk} vaincu${s(m.unit.sunk)}` : ''}` : 'Attend sa première bataille', m.unit && stripes(m.unit))))];
+    if (id === 'port') return [head('Port'), none(us ? 'Vos navires reviennent ici après chaque sortie.' : 'La flotte du roi se répare ici.'), h('ul', {}, ...hv.ships.map(m => li(m.name, m.unit ? `${RANKS[rank(m.unit)]}, ${m.unit.b ? `${fights(m.unit.b)} de suite à flot` : 'navire neuf'}${m.unit.sunk ? `, ${m.unit.sunk} vaincu${s(m.unit.sunk)}` : ''}` : 'Attend sa première bataille', m.unit && stripes(m.unit))))];
     if (id === 'maisons') { const L = hv.houses.filter(o => o.owner); return [head('Maisons'), none(L.length ? 'Une maison pour chacun des plus aguerris. Le village grandit avec eux.' : 'Le village attend ses héros : les marins qui survivent à une bataille y bâtissent leur maison.'), h('ul', {}, ...L.map(o => li(o.owner!.fig.n, `${ROLES[o.owner!.fig.r]}, ${o.owner!.ship}, ${fights(o.owner!.fig.b)}`)))]; }
     if (id === 'coffres') return [head('Salle des coffres'), h('p.gros', {}, h('b', {}, nf(c.chests)), ` coffre${s(c.chests)}`), none(`Une victoire rapporte 2 coffres, et chaque grand navire ennemi mis hors de combat 1 de plus. ${us ? 'Le roi' : 'Notre île'} en garde ${nf(S.camps[us ? 1 : 0].chests)}.`), ...(us ? this.trade() : [])];
     if (id === 'tombes') return [head('Cimetière'), none(c.dead ? `${nf(c.dead)} marin${s(c.dead)} tombé${s(c.dead)} depuis la première bataille.` : 'Personne n’est encore tombé.'), h('ul', {}, ...hv.graves.map(q => li(q.n, `${q.s}, ${fights(q.b)}. Bataille fatale : la ${q.at}`)))];
     if (id === 'travaux') return [head('Travaux'), h('p.gros', {}, h('b', {}, nf(c.gold)), ` pièce${s(c.gold)} d’or`), none(us ? `Chaque coffre rapporté contient ${COFFER} pièces. Elles servent à agrandir l’île et le port.` : 'Le roi touche de l’or à chaque bataille, même perdue, et bâtit avec.'), ...(us ? [] : crownCard(c)), h('ul.ouvrages', {}, ...WORKS.map(w => this.site(w, us)))];
-    const all = K0.reduce((a, u) => a + u.sunk, 0), W0 = us ? S.wins : S.n - S.wins, log = [...S.log].reverse().slice(0, 12); return [head('Faits d’armes'), h('p.gros', {}, h('b', {}, nf(W0)), ` victoire${s(W0)} sur ${fights(S.n)}`), none(`${nf(c.sunk)} navire${s(c.sunk)} ennemi${s(c.sunk)} hors de combat${all && us ? `, dont ${nf(Object.values(S.mine).reduce((a, n) => a + n, 0))} grand${s(all)} par vous` : ''}.`), hv.trophies.length ? h('ul', {}, ...hv.trophies.map(o => li(o.name, `${o.spec?.desc.match(/^[^.]*/)![0] ?? 'Grand navire'}${o.n > 1 ? `, vaincu ${o.n} fois` : ''}`))) : none('Les figures de proue des grands navires vaincus orneront cette place.'), ...(log.length ? [h('h3', {}, 'Dernières batailles'), h('ul', {}, ...log.map(d => li(`Bataille ${d.n} : ${(d.win > 0) === us ? 'victoire' : 'défaite'}`, `${us ? `sur ${d.ship}, ${d.mine ? `${d.mine} navire${s(d.mine)} vaincu${s(d.mine)} par vous, ` : ''}` : ''}${d.lost[this.side]} perdu${s(d.lost[this.side])} contre ${d.lost[1 - this.side]}`)))] : [])];
+    const all = K0.reduce((a, u) => a + u.sunk, 0), W0 = us ? S.wins : S.n - S.wins, log = [...S.log].reverse().slice(0, 12); return [head('Faits d’armes'), h('p.gros', {}, h('b', {}, nf(W0)), ` victoire${s(W0)} sur ${fights(S.n)}`), none(`${nf(c.sunk)} navire${s(c.sunk)} ennemi${s(c.sunk)} hors de combat${all && us ? `, dont ${nf(Object.values(S.mine).reduce((a, n) => a + n, 0))} grand${s(all)} par vous` : ''}.`), hv.trophies.length ? h('ul', {}, ...hv.trophies.map(o => li(o.name, `${o.spec?.desc.match(/^[^.]*/)![0] ?? 'Grand navire'}${o.n > 1 ? `, vaincu ${o.n} fois` : ''}`))) : none('Les figures de proue des grands navires vaincus orneront cette place.'), ...(log.length ? [h('h3', {}, 'Dernières batailles'), h('ul', {}, ...log.map(d => li(`Bataille ${d.n} : ${!d.win ? 'rentrés au port' : (d.win > 0) === us ? 'victoire' : 'défaite'}`, `${us ? `sur ${d.ship}, ${d.mine ? `${d.mine} navire${s(d.mine)} vaincu${s(d.mine)} par vous, ` : ''}` : ''}${d.lost[this.side]} perdu${s(d.lost[this.side])} contre ${d.lost[1 - this.side]}`)))] : [])];
   }
   /** Trophées du Kraken et or : ce qui se vend. */
   private trade(): Node[] {
-    const n = this.hv.kraken, g = saga().camps[0].gold, b = (k: number, t: string) => btn(t, () => this.sale(k), { className: 'go' }); if (!n && !g) return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, `Aucun pour l’instant. Un tentacule rapporté d’une chasse au Kraken se vend ${nf(PRICE)} pièces d’or.`)];
+    const n = this.hv.kraken, g = saga().camps[0].gold, b = (k: number, t: string) => btn(t, () => this.sale(k), { className: 'go' }); if (!n && !g) return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, `Aucun pour l’instant. Un tentacule de Kraken se vend ${nf(PRICE)} pièces d’or.`)];
     return [h('h3', {}, 'Trophées du Kraken'), h('p', {}, n ? `${nf(n)} tentacule${s(n)}, ${nf(PRICE)} pièces d’or ${n > 1 ? 'chacun' : 'à la vente'}.` : 'Tous vendus.'), n ? h('div.vente', {}, b(1, 'Vendre un tentacule'), n > 1 && b(n, 'Tout vendre')) : h('div'), h('p.gros', {}, h('b', {}, nf(g)), ` pièce${s(g)} d’or`)];
   }
   /** Un ouvrage dans la liste : on le bâtit, ou on va le voir. */
