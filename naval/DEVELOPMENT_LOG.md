@@ -76,3 +76,5 @@
 - 2026-12-27 : réunion de e3184ce (rentrer à la base termine la mission accomplie). 364 tests.
 
 - 2026-12-27 : réunion de d9608f3 (mer continue sur PC, `fondu.ts`). 364 tests.
+
+- 2026-12-27 : réunion de 2fcf565 (canots de sauvetage qu'on peut couler, capitaines qui défendent leur or). 366 tests.
