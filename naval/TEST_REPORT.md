@@ -87,3 +87,10 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - 2026-12-26, image enrichie sur ordinateur : 194 tests réussis ; navigateur sans carte graphique : bataille, retour au menu, nouvelle bataille, changement de qualité en plein combat, mode moderne ensuite ; iPhone 15 Pro simulé : `riche` non demandé, 48 navires. Non essayé : vraie carte graphique, son.
 - 2026-12-26, ordinateur de Vincent (RTX 4060 Ti), version en ligne modifiée sur place : bataille de 112 s avec 64 navires, puis 96 navires, sans erreur ; mesures dans NEXT_STEP.md. Image calculée hors affichage : cadence réelle à l'écran et son non vérifiés.
 - Objectifs de la guerre totale pirate et coffres : 244 essais réussis (dont 14 nouveaux). Convoi, sauvetage, amiral et passe essayés dans un navigateur sans carte graphique, formats iPhone et PC, du début au bilan ; butin et blocus joués sans écran seulement.
+
+## Spectacle sur ordinateur, deuxième vague (2026-12-26, 22:40 Paris)
+Mesuré sur l'ordinateur de Vincent (RTX 4060 Ti, 1920 × 1080, Ultra, calcul en 2400 de large), version en ligne 753aaf5, images avancées à la main. Temps médian / 95 % en millisecondes, au plus chargé :
+- Guerre totale, 64 navires, 7 100 particules : processeur 10,7 / 12,9, carte 11 / 13,5.
+- Que des géants et le fort, 9 600 particules : 10,7 / 13,5 et 10,6 / 13,7.
+- Géants, tempête de nuit : 8,6 / 10,4 et 9,1 / 10. Kraken : 8,4 / 10,9 et 7,9 / 10,8.
+Le budget de 60 images par seconde est de 16,7 ms. Une seule image longue (143 ms) dans les premières secondes de la première bataille. Pas mesuré : le ressenti fenêtre visible, les sons.
