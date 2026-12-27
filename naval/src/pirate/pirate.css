@@ -47,3 +47,11 @@
 .combat:hover,.combat:focus-visible{border-color:var(--amb)}.combat:hover b,.combat:focus-visible b{color:var(--amb)}
 @container (max-width:560px){.combats{grid-template-columns:1fr}.combat,.combat:nth-child(-n+2){grid-column:auto;min-height:150px}}
 .reglages{margin-bottom:15px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.reglages summary{padding:12px 2px;cursor:pointer}
+/* Le navire du joueur : doré partout, comme sur la carte */
+#pir>.moi{border-left:3px solid var(--or)}#pir>.moi .t b{color:var(--or)}
+/* Son naufrage : l'écran se vide, une seule annonce */
+#pir.naufrage>.moi{border-color:#ff5a3c}#pir.naufrage>.moi .t b{color:#ff9478}#pir.naufrage>:is(.lui,.rep,.brulot,.harpon,.scene,.rival,.haut .vc,canvas){display:none!important}#pir.naufrage .haut .vc{display:none}
+#pir .nauf{position:absolute;left:50%;top:9%;transform:translateX(-50%);padding:10px 28px 12px;background:linear-gradient(rgba(96,14,8,.9),rgba(40,8,6,.86));border-radius:4px;text-align:center;pointer-events:none;z-index:4;animation:nauf .35s ease-out}#pir .nauf[hidden]{display:none}#pir .nauf h2{margin:0;font-size:clamp(25px,2.6cqw,42px);line-height:1.15;color:#fff}#pir .nauf p{margin:3px 0 0;font-size:clamp(15px,1.25cqw,20px);color:var(--or);font-weight:600;white-space:nowrap}#pir .nauf .suite{color:#ffe9dc;font-weight:400}@keyframes nauf{from{opacity:0;transform:translateX(-50%) scale(1.12)}}
+#pir .choix.perdu{left:auto;right:calc(var(--sr) + 14px);transform:translateY(-50%);width:min(390px,46cqw)}#pir .choix.perdu h2{color:#ff9478;font-size:20px}#pir .choix .cd{font-size:12.5px;opacity:.8;text-align:center}
+@container (max-height:480px){#pir .choix.perdu{padding:10px 16px}#pir .choix.perdu p{font-size:13.5px}}
+@media (prefers-reduced-motion:reduce){#pir .nauf{animation:none}}
