@@ -31,6 +31,8 @@ export const MORTAR = { min: 75, max: 330, reload: 17, blast: 9, k: 52 * DEG };
 const SMASH = 8; /** Boulets de 18 pour abattre un bas mât. */ const MAST = 1.9; const smash = (s: PSpec) => SMASH * (s.L / 12) ** 4;
 /** Élan d'un choc de plein flanc qui fait chavirer un bateau six fois plus léger (m/s). */
 const TIP = 5.2;
+/** Tenue d'une coque : gîte (rad) à partir de laquelle elle se redresse, force du rappel, eau à bord où il faiblit sur `fade` puis disparaît, gîte qui met les sabords à l'eau, erre perdue barre toute. */
+export const KEEL = { lean: 0.3, push: 14, full: 0.46, fade: 0.12, port: 0.42, slow: 0.14 };
 /** Part des pertes qui ne sont que des blessés. */ const WOUND = 0.4;
 export const PATCH = 28, SAFE = 225;
 /** Solidité : pertes d'équipage par coup, boulets avant qu'un pan de coque cède (en boulets de 18), risque de toucher les poudres, vitesse à laquelle un navire perdu s'enfonce. */
@@ -106,7 +108,7 @@ export class PShip {
     // --- Voilure et barre ---
     this.set = approach(this.set, alive ? this.sail : 0, dt * 0.45); this.rudder = approach(this.rudder, alive ? this.helm : 0, dt * 1.6);
     const wind = drive(this.heading - w.windTo, lithe(s)) * (1 + GALE.speed * w.gale); // le vent aide sans jamais bloquer
-    const full = s.v * wind * (0.1 + 0.9 * Math.pow(this.rig, 0.7)) * (1 - 0.55 * Math.min(1, this.flood * 1.8)), target = (this.lost ? 0 : full * this.set) * (1 - 0.45 * this.drag);
+    const full = s.v * wind * (0.1 + 0.9 * Math.pow(this.rig, 0.7)) * (1 - 0.55 * Math.min(1, this.flood * 1.8)), target = (this.lost ? 0 : full * this.set) * (1 - 0.45 * this.drag) * (1 - KEEL.slow * Math.abs(this.rudder)); // un virage serré casse un peu l'erre
     this.u += (target - this.u) * dt * (target > this.u ? 0.4 : 0.24); this.drag = Math.max(0, this.drag - dt / 9);
     const grip = 0.3 + 0.7 * sat(Math.abs(this.u) / (s.v * 0.5)), yaw = this.rudder * s.turn * DEG * grip * (0.08 + 0.92 * this.steer) + this.dragS * this.drag * 3.5 * DEG; this.yaw += (yaw - this.yaw) * dt * 1.5; this.heading = (this.heading + this.yaw * dt + TAU) % TAU;
     this.pos.x += this.fx * this.u * dt; this.pos.z += this.fz * this.u * dt; w.shore(this, dt);
@@ -118,7 +120,7 @@ export class PShip {
     const M = this.mass + Mw; this.vy += ((F * G - M * G) / (M * 1.3)) * dt; this.vy *= 1 - dt * (this.lost ? 1.1 : 0.9); this.vy = clamp(this.vy, this.lost ? -0.55 : -5, 5); this.pos.y += this.vy * dt;
     const lean = this.lost ? 0 : Math.sin(wrapPi(w.windTo - this.heading)) * this.set * this.rig * 0.055 + this.yaw * this.u * 0.055; // gîte au vent et en virage
     Tr += this.mass * (this.hG * sr + lean * 0.1 * s.B) + this.kick; this.kick *= Math.exp(-dt * 7); Tr += this.dragS * this.drag * this.mass * 0.009 * s.B;
-    this.wr += ((Tr * G) / (M * (0.4 * s.B) ** 2 * 1.25)) * dt; /* gros temps : l'équipage tient le bateau, seul un navire déjà plein d'eau peut chavirer */ const hold = this.lost ? 0 : w.gale * sat(1 - this.flood * 5); this.wr *= 1 - dt * (0.75 + 2.6 * hold); this.wr -= this.roll * 1.6 * hold * dt; this.roll += this.wr * dt; this.wp += ((Tp * G) / (M * (0.27 * s.L) ** 2 * 1.5)) * dt; this.wp *= 1 - dt * 0.95; this.pitch = clamp(this.pitch + this.wp * dt, -1.2, 1.2); if (Math.abs(this.roll) > Math.PI) this.roll = wrapPi(this.roll);
+    this.wr += ((Tr * G) / (M * (0.4 * s.B) ** 2 * 1.25)) * dt; /* gros temps : l'équipage tient le bateau, seul un navire déjà plein d'eau peut chavirer */ const hold = this.lost ? 0 : w.gale * sat(1 - this.flood * 5); this.wr *= 1 - dt * (0.75 + 2.6 * hold); this.wr -= this.roll * 1.6 * hold * dt; /* au-delà d'une bonne gîte, l'équipage largue et pompe : seule une cale vraiment pleine laisse le bateau se coucher. Vagues de flanc et coups d'étrave passent par `capsize` */ const firm = this.lost ? 0 : sat((KEEL.full - this.flood) / KEEL.fade), past = Math.abs(this.roll) - KEEL.lean; if (firm > 0 && past > 0) { this.wr -= Math.sign(this.roll) * past * KEEL.push * firm * dt; this.wr *= 1 - Math.min(0.5, 3 * firm * dt); } this.roll += this.wr * dt; this.wp += ((Tp * G) / (M * (0.27 * s.L) ** 2 * 1.5)) * dt; this.wp *= 1 - dt * 0.95; this.pitch = clamp(this.pitch + this.wp * dt, -1.2, 1.2); if (Math.abs(this.roll) > Math.PI) this.roll = wrapPi(this.roll);
     if (w.gale > 0 && !this.lost) this.surge(hx / xx, hf / ff, dt, w);
     if (this.over) { /* il se couche, hésite sur le flanc, puis se retourne */ const left = Math.PI - Math.abs(this.roll); this.wr = left > 0.03 ? this.over * Math.min(1.15, 0.25 + Math.abs(Math.abs(this.roll) - 1.5) * 0.9) * Math.min(1, left * 2 + 0.1) : 0; if (Math.sign(this.roll) !== this.over && Math.abs(this.roll) > 2) this.roll = this.over * 3.12; } this.sync();
     // --- Équipage : pièces, pompes, charpentiers, feu ---
@@ -132,7 +134,7 @@ export class PShip {
     const pour = (x: number, y: number, f: number, i: number, a: number, hole?: Hole) => { this.world(x, y, f, A); if (this.pos.y > -3 && A.y > 3) return; const h = sea.height(A.x, A.z, 1) - A.y; if (h <= 0) return; if (hole) this.wet.add(hole); const inner = this.water[i] * this.H - s.T - y, head = h - Math.max(0, inner); if (head > 0) this.water[i] = Math.min(1, this.water[i] + ((this.over ? 0.12 : 0.6) * a * Math.sqrt(2 * G * head) * LEAK * this.guard * dt) / cv); };
     for (const h of this.holes) if (h.plug < 1) pour(h.x, h.y, h.f, h.sec * 2 + h.s, h.a * (1 - h.plug), h);
     // sabords ouverts et écoutilles : si le bateau s'enfonce ou se couche, la mer entre aussi par là
-    if (s.guns[0].y < s.D) for (const g of this.guns) if (g.y < s.D && (this.flood > 0.12 || Math.abs(this.roll) > 0.25)) pour((g.s ? 1 : -1) * hullX(s, g.f, g.y), g.y - 0.4, g.f, this.sec(g.f) * 2 + g.s, 0.05);
+    if (s.guns[0].y < s.D) for (const g of this.guns) if (g.y < s.D && (this.flood > 0.12 || Math.abs(this.roll) > KEEL.port)) pour((g.s ? 1 : -1) * hullX(s, g.f, g.y), g.y - 0.4, g.f, this.sec(g.f) * 2 + g.s, 0.05);
     if (this.flood > 0.2) for (let i = 0; i < NS; i++) for (const q of [0, 1]) pour((q ? 1 : -1) * s.B * 0.12, s.D, this.cols[i * 2].f, i * 2 + q, 0.16);
     /* charpente à bout : les coutures s'ouvrent partout sous l'eau */ if (this.worn > 1) for (let i = 0; i < NS; i++) for (const q of [0, 1]) pour((q ? 1 : -1) * s.B * 0.3, -s.T * 0.5, this.cols[i * 2].f, i * 2 + q, 0.012 * Math.min(1.5, this.worn - 1) + 0.002);
     // l'eau cherche le point le plus bas : vers le bord penché, puis d'une tranche à l'autre
@@ -324,7 +326,7 @@ export class PWorld {
   private crash(a: PShip, fa: number, b: PShip, fb: number, nx: number, nz: number, vr: number) {
     const p = new THREE.Vector3(a.pos.x + a.fx * fa + nx * hullX(a.spec, fa, 0.5), 1, a.pos.z + a.fz * fa + nz * hullX(a.spec, fa, 0.5)), bow = (s: PShip, f: number) => f > s.spec.L * 0.33 && s.u > 1;
     const hurt = (s: PShip, f: number, by: PShip, bf: number, sx: number, sz: number) => { const rel = Math.min(1.6, (2 * by.vol) / (by.vol + s.vol)), k = vr * rel, x = Math.sign(sx * -s.fz + sz * s.fx) || 1, hx = (y: number) => x * hullX(s.spec, f, y), ram = bow(by, bf) && !bow(s, f); s.wr += x * Math.min(0.22, k * 0.022) * -1; s.lastHit = this.time; if (by.side !== s.side && !by.lost) s.sunkBy = by; this.tally.by = by.lost ? null : by;
-      /* un gros navire lancé dans le flanc d'un petit le renverse ; de biais ou lentement, ce n'est qu'un choc */ if (bow(by, bf) && !by.lost && vr * Math.abs(sx * s.fz - sz * s.fx) * clamp(Math.sqrt(by.vol / s.vol / 6), 0, 1.4) > TIP) s.capsize(Math.sign(-sx * -s.fz - sz * s.fx) || 1, this, by);
+      /* un gros navire lancé dans le flanc d'un petit le renverse ; de biais ou lentement, ce n'est qu'un choc. Entre alliés aussi, sauf si le joueur tient la barre de celui qui fonce */ if (bow(by, bf) && !by.lost && (by.side !== s.side || !by.ai) && vr * Math.abs(sx * s.fz - sz * s.fx) * clamp(Math.sqrt(by.vol / s.vol / 6), 0, 1.4) > TIP) s.capsize(Math.sign(-sx * -s.fz - sz * s.fx) || 1, this, by);
       if (ram && k > 1.6) { this.tally.ram(by, s); s.hole(hx(-0.3), -0.3, f, 18 + k * 2, this, true); if (k > 7) s.hole(hx(-0.5), -0.5, f - 1.8, 24, this, true); this.note(s, by.side === s.side ? `éperonné par un allié, ${by.name}` : 'éperonné, la coque est ouverte', 2); } else if (!s.lost) this.note(s, by.lost ? `heurte l’épave de ${by.name}` : `choc contre ${by.name}`, 1);
       for (let i = 0; i < Math.min(4, 1 + k * 0.5); i++) { const f2 = f + this.rng.range(-2.6, 2.6), y = this.rng.range(0.8, s.spec.D); s.hole(x * hullX(s.spec, f2, y), y, f2, 9 + k, this); }
       for (const g of s.guns) if (g.ok && (g.s ? 1 : -1) === x && Math.abs(g.f - f) < 2.6 && this.rng.chance(clamp(k * 0.09, 0, 0.7))) { g.ok = false; this.emit({ t: 'pièce', ship: s, p: s.muzzle(g), gun: g }); }
