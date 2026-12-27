@@ -22,7 +22,7 @@ export const helpless = (s: PShip) => s.rig < GRAB.rig || s.steer < GRAB.steer;
 /** Hors de combat, de n'importe quelle manière : coulé, rendu, pris à l'abordage ou au harpon. */
 export const done = (s: PShip) => !s.alive || s.side !== 1;
 export type Spot = Home;
-export type Setup = { w: PWorld; war: Armada; me: () => PShip; region: Region; seed: number; fails?: number; twist?: number; muster?: Muster | null; fort?: Fort | null; /** trajet complet depuis le port, avec ses rencontres (ordinateur) */ trip?: boolean; touch?: boolean; /** fait monter le joueur sur un autre navire */ take?: (s: PShip) => void };
+export type Setup = { w: PWorld; war: Armada; me: () => PShip; region: Region; seed: number; fails?: number; twist?: number; muster?: Muster | null; fort?: Fort | null; /** trajet complet depuis le port, avec ses rencontres (ordinateur) */ trip?: boolean; touch?: boolean; };
 
 /** Le navire du joueur, au port ou près du lieu, tourné vers lui. Sur téléphone (`near`), on part plus près. */
 export function launch(w: PWorld, ch: Chapter, R: Region, near: boolean) { const h = R.home, l = Math.hypot(h.x, h.z), dry = (d: number) => !w.land.empty && w.land.depth((h.x / l) * d, (h.z / l) * d) < 12; let d = Math.min(l, ch.from ?? (near ? 380 : l)); for (let k = 0; k < 20 && dry(d); k++) d *= 0.93; return w.add(ch.ship[0], 0, ch.ship[1], (h.x / l) * d, (h.z / l) * d, Math.atan2(-h.x, h.z)); }
@@ -80,7 +80,7 @@ export class Sortie implements Mission {
     if (!this.me.alive) return this.wrecked(dt); this.lostT = 0;
     return this.shelter(dt, !!s.home);
   }
-  private wrecked(dt: number) { this.lostT += dt; return this.lostT > 3 && !this.war.choices().length ? this.end(false, 'Navire perdu', 'On vous repêche, vous et une partie de l’équipage. L’histoire continue.') : 0; }
+  private wrecked(dt: number) { this.lostT += dt; return this.lostT > 3 ? this.end(false, 'Navire perdu', 'On vous repêche, vous et une partie de l’équipage. L’histoire continue.') : 0; }
   /** Au large de tout : on le dit une fois. */ private edge() { const p = this.me.pos, off = Math.min(p.length(), this.home ? this.dist(this.home) : 1e9) > 2300; if (off && !this.lostSea) this.say(['nine', 'Il n’y a que de l’eau par là, capitaine. Regardez la carte.']); this.lostSea = off; }
   private speak(dt: number) { this.hush -= dt; if (this.hush > 0 || !this.talk.length || this.voice?.line) return; const [who, t, mood] = this.talk.shift()!; this.voice = { who: GENS[who], line: { t, mood: mood ?? 'fier' } }; this.hush = 3 + t.length * 0.045; }
   /** Le port reste ouvert : y revenir met fin à la sortie, sans rien perdre. */

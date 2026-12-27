@@ -32,8 +32,9 @@ export class Armada {
   up(side: number) { return this.g.w.ships.filter(s => s.side === side && s.alive && !s.fuse && !s.out); }
   left(side: 0 | 1 | 2) { return this.up(side).length; }
   /** Alliés à commander, le plus utile d'abord : en état, bien armé, proche. */
-  choices() { const p = this.g.p, val = (s: PShip) => s.gunsOk * (1 - s.flood) * (0.4 + 0.6 * s.rig) * (0.4 + (0.6 * s.crew) / s.spec.crew) - s.pos.distanceTo(p.pos) * 0.02; return this.up(0).filter(s => s !== p && !s.ai?.order.to).sort((a, b) => val(b) - val(a)); }
-  take(s: PShip) { const old = this.g.p; if (!s.alive || s === old) return; old.helm = 0; old.repair = false; if (old.alive) this.crew(old); this.pick = 0; this.g.board(s); this.g.hud.choose(null); this.g.hud.say(`${old.alive ? 'Vous prenez la barre' : 'Votre nouveau navire'} : ${s.name}`, 1); }
+  /** Alliés à qui donner des ordres, du plus vaillant au plus abîmé. */ mates() { const p = this.g.p, val = (s: PShip) => s.gunsOk * (1 - s.flood) * (0.4 + 0.6 * s.rig) * (0.4 + (0.6 * s.crew) / s.spec.crew) - s.pos.distanceTo(p.pos) * 0.02; return this.up(0).filter(s => s !== p && !s.ai?.order.to).sort((a, b) => val(b) - val(a)); }
+  /** Navires dont le joueur peut prendre la barre. Dans l'aventure, aucun : il n'a que le sien, même coulé. */ choices(): PShip[] { return this.g.c.chapter ? [] : this.mates(); }
+  take(s: PShip) { const old = this.g.p; if (this.g.c.chapter || !s.alive || s === old) return; old.helm = 0; old.repair = false; if (old.alive) this.crew(old); this.pick = 0; this.g.board(s); this.g.hud.choose(null); this.g.hud.say(`${old.alive ? 'Vous prenez la barre' : 'Votre nouveau navire'} : ${s.name}`, 1); }
   set(o: Order) { const no = this.g.foot?.flag.mute(); if (no) { this.g.hud.say(no, 0); return; } this.order = o; if (o === 'cible') { this.focus = this.g.lock ?? this.g.w.ships.filter(s => s.side > 0 && s.alive && !s.out).sort((a, b) => a.pos.distanceTo(this.g.p.pos) - b.pos.distanceTo(this.g.p.pos))[0] ?? null; } this.g.hud.say(o === 'cible' && this.focus ? `Toute la flotte sur : ${this.focus.name}` : ORDERS[o].say, 1); }
   /** Rend 1 ou -1 quand la bataille est gagnée ou perdue. */
   step(dt: number): number {
