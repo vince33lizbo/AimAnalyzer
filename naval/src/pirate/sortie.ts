@@ -22,12 +22,12 @@ export const helpless = (s: PShip) => s.rig < GRAB.rig || s.steer < GRAB.steer;
 /** Hors de combat, de n'importe quelle manière : coulé, rendu, pris à l'abordage ou au harpon. */
 export const done = (s: PShip) => !s.alive || s.side !== 1;
 export type Spot = Home;
-export type Setup = { w: PWorld; war: Armada; me: () => PShip; region: Region; seed: number; fails?: number; twist?: number; muster?: Muster | null; fort?: Fort | null; /** trajet complet depuis le port, avec ses rencontres (ordinateur) */ trip?: boolean; touch?: boolean; };
+export type Setup = { w: PWorld; war: Armada; me: () => PShip; region: Region; seed: number; fails?: number; twist?: number; muster?: Muster | null; fort?: Fort | null; /** trajet complet depuis le port, avec ses rencontres (ordinateur) */ trip?: boolean; touch?: boolean; /** secondes gagnées par nos harpons (chantier.ts) */ grip?: number; /** le colosse du port fait trembler les canonniers du roi */ dread?: boolean; /** nom du bateau du joueur, à la place de « La Puce » dans les répliques */ name?: string };
 
 /** Le navire du joueur, au port ou près du lieu, tourné vers lui. Sur téléphone (`near`), on part plus près. */
-export function launch(w: PWorld, ch: Chapter, R: Region, near: boolean) { const h = R.home, l = Math.hypot(h.x, h.z), dry = (d: number) => !w.land.empty && w.land.depth((h.x / l) * d, (h.z / l) * d) < 12; let d = Math.min(l, ch.from ?? (near ? 380 : l)); for (let k = 0; k < 20 && dry(d); k++) d *= 0.93; return w.add(ch.ship[0], 0, ch.ship[1], (h.x / l) * d, (h.z / l) * d, Math.atan2(-h.x, h.z)); }
+export function launch(w: PWorld, ch: Chapter, R: Region, near: boolean, [id, name]: [string, string] = [ch.hull, 'La Puce']) { const h = R.home, l = Math.hypot(h.x, h.z), dry = (d: number) => !w.land.empty && w.land.depth((h.x / l) * d, (h.z / l) * d) < 12; let d = Math.min(l, ch.from ?? (near ? 380 : l)); for (let k = 0; k < 20 && dry(d); k++) d *= 0.93; return w.add(id, 0, name, (h.x / l) * d, (h.z / l) * d, Math.atan2(-h.x, h.z)); }
 /** Le fort de la Passe, ou la batterie de notre port. Les murs du roi cèdent plus vite qu'en guerre totale : on y va avec peu de navires. */
-export function bastion(w: PWorld, ch: Chapter, R: Region) { if (!ch.keep && !ch.guard) return null; const king = !!ch.keep, p = R.to(king ? KEEP : GUARD), f = new Fort(w, p.x, p.z, king ? 1 : 0, king ? 0 : 2, king ? 'Fort de la Passe' : 'Batterie du port'); if (king) { f.core *= 0.6; for (const b of f.bays) b.wound = FORT.wall * 0.4; } return f; }
+export function bastion(w: PWorld, ch: Chapter, R: Region, /** remparts bâtis */ walls = false) { if (!ch.keep && !ch.guard) return null; const king = !!ch.keep, p = R.to(king ? KEEP : GUARD), f = new Fort(w, p.x, p.z, king ? 1 : 0, king ? 0 : 2, king ? 'Fort de la Passe' : 'Batterie du port'); if (king) { f.core *= 0.6; for (const b of f.bays) b.wound = FORT.wall * 0.4; } else if (walls) f.core *= 1.6; return f; }
 
 export class Sortie implements Mission {
   id: string; title: string; intro: string; goal = ''; limit = 0; time = 0; reward = 0; cues: Mission['cues'] = []; over: Mission['over'] = null; marks: PShip[] = [];
@@ -43,7 +43,7 @@ export class Sortie implements Mission {
   get left() { return this.until === null ? Infinity : Math.max(0, this.until - this.time); }
   get clock() { if (this.until === null) return ''; const t = Math.ceil(this.left); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
   get progress() { return this.note || this.goal; }
-  /** Adversaire adouci après des échecs : de 1 à 0,6. */ get ease() { return 1 - EASE * Math.min(3, this.o.fails ?? 0); }
+  /** Adversaire adouci après des échecs : de 1 à 0,6. */ get ease() { return (1 - EASE * Math.min(3, this.o.fails ?? 0)) * (this.o.dread ? 0.92 : 1); }
   // ------- Ce dont les chapitres se servent -------
   /** Annonce à l'écran. */ tell(msg: string, lvl: 0 | 1 | 2 = 1) { this.cues.push({ msg, lvl }); }
   /** Un personnage parle ; les répliques attendent leur tour. */ say(...L: Line[]) { this.talk.push(...L); }
@@ -82,7 +82,7 @@ export class Sortie implements Mission {
   }
   private wrecked(dt: number) { this.lostT += dt; return this.lostT > 3 ? this.end(false, 'Navire perdu', 'On vous repêche, vous et une partie de l’équipage. L’histoire continue.') : 0; }
   /** Au large de tout : on le dit une fois. */ private edge() { const p = this.me.pos, off = Math.min(p.length(), this.home ? this.dist(this.home) : 1e9) > 2300; if (off && !this.lostSea) this.say(['nine', 'Il n’y a que de l’eau par là, capitaine. Regardez la carte.']); this.lostSea = off; }
-  private speak(dt: number) { this.hush -= dt; if (this.hush > 0 || !this.talk.length || this.voice?.line) return; const [who, t, mood] = this.talk.shift()!; this.voice = { who: GENS[who], line: { t, mood: mood ?? 'fier' } }; this.hush = 3 + t.length * 0.045; }
+  private speak(dt: number) { this.hush -= dt; if (this.hush > 0 || !this.talk.length || this.voice?.line) return; const [who, t, mood] = this.talk.shift()!; this.voice = { who: GENS[who], line: { t: t.replaceAll('La Puce', this.o.name ?? 'La Puce'), mood: mood ?? 'fier' } }; this.hush = 3 + t.length * 0.045; }
   /** Le port reste ouvert : y revenir met fin à la sortie, sans rien perdre. */
   private shelter(dt: number, asked: boolean) {
     const H = this.home; if (!H || !this.me.alive || asked) return 0; const d = this.dist(H); if (!this.left0) { this.left0 = d > H.r + 70; return 0; } if (d > H.r) { this.inT = 0; return 0; }
@@ -98,7 +98,7 @@ export class Sortie implements Mission {
   private ropes(dt: number) {
     const w = this.w, on = new Map<PShip, PShip>(); for (const q of w.ropes) if (q.state === 'prise' && !q.dead) { const { from: a, to: b } = q; if (a.side === b.side || !a.alive || !b.alive || a.fuse || b.fuse) continue; /* la prise est toujours l'impuissant des deux */ if (helpless(b) && !helpless(a)) on.set(b, a); else if (helpless(a) && !helpless(b)) on.set(a, b); }
     for (const [s] of this.held) if (!on.has(s)) this.held.delete(s);
-    for (const [s, by] of on) { const h = this.held.get(s) ?? { t: 0, said: false }, need = s.side ? GRAB.us : this.marks.includes(s) ? GRAB.kept : GRAB.them, me = this.me; h.t += dt; this.held.set(s, h); if (!h.said) { h.said = true; if (s === me) this.tell(`${by.name} vous tient ! Coupez les cordes ou vous êtes pris`, 2); else if (by === me) this.tell(`${s.name} ne peut plus manœuvrer : tenez-le au harpon !`, 1); else if (this.marks.includes(s) && !s.side) this.tell(`${by.name} emporte ${s.name} ! Chassez-le`, 2); }
+    for (const [s, by] of on) { const h = this.held.get(s) ?? { t: 0, said: false }, need = s.side ? GRAB.us - (by === this.me ? this.o.grip ?? 0 : 0) : this.marks.includes(s) ? GRAB.kept : GRAB.them, me = this.me; h.t += dt; this.held.set(s, h); if (!h.said) { h.said = true; if (s === me) this.tell(`${by.name} vous tient ! Coupez les cordes ou vous êtes pris`, 2); else if (by === me) this.tell(`${s.name} ne peut plus manœuvrer : tenez-le au harpon !`, 1); else if (this.marks.includes(s) && !s.side) this.tell(`${by.name} emporte ${s.name} ! Chassez-le`, 2); }
       if (h.t < need) continue; this.held.delete(s); s.struck = true; s.sail = 0; s.sunkBy = by; w.emit({ t: 'rend', ship: s }); w.note(s, `est pris au harpon par ${by.name}`, 2); w.cut(s); if (s.side) this.found += s.gold; }
   }
 }
