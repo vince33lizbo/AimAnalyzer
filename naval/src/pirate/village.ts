@@ -10,7 +10,7 @@ import { type WorkId, has } from './travaux';
 import { W, woodMaterial } from './wood';
 /** Matières par camp : pirates en bois sombre et chaume, roi en pierre blanche et ardoise bleue. */
 interface Style { wall: M; base: M; roof: M; beam: M; trim: M; stone: M }
-const STYLE: [Style, Style] = [
+export const STYLE: [Style, Style] = [
   { wall: colr(0.27, 0.15, 0.075, 0.85, 1), base: colr(0.2, 0.18, 0.16, 0.95, 3), roof: colr(0.5, 0.35, 0.14, 0.95, 1), beam: W.dark, trim: W.blood, stone: colr(0.3, 0.27, 0.23, 0.95, 3) },
   { wall: colr(0.66, 0.62, 0.53, 0.9, 1), base: colr(0.36, 0.35, 0.34, 0.95, 3), roof: colr(0.06, 0.13, 0.33, 0.7, 1), beam: colr(0.3, 0.2, 0.12, 0.85, 1), trim: W.royal, stone: colr(0.56, 0.53, 0.47, 0.95, 3) },
 ];
@@ -20,14 +20,14 @@ function roof(g: Geo, w: number, l: number, h: number, rise: number, m: M, over 
 /** Pignon : le triangle du mur sous le toit. */
 const gable = (g: Geo, w: number, h: number, rise: number, z: number, m: M) => g.tri([-w / 2, h, z], [w / 2, h, z], [0, h + rise, z], m);
 /** La façade regarde vers -f, donc vers la mer quand la maison n'est pas tournée. */
-function house(g: Geo, st: Style, w: number, l: number, h: number, seed: number, lit: boolean) {
+export function house(g: Geo, st: Style, w: number, l: number, h: number, seed: number, lit: boolean) {
   const r = new Rng(seed), rise = w * 0.5, z = l / 2; g.box(0, 0, 0, w + 0.5, 1.2, l + 0.5, st.base); g.box(0, 0.6 + h / 2, 0, w, h, l, shade(st.wall, 0.85 + r.next() * 0.3)); g.push(0, 0.6, 0); for (const q of [-z, z]) gable(g, w, h, rise, q, st.wall); roof(g, w, l, h, rise, shade(st.roof, 0.85 + r.next() * 0.3)); g.pop();
   for (const a of [-1, 1]) for (const b of [-1, 1]) g.box((a * w) / 2, 0.6 + h / 2, b * z, 0.32, h, 0.32, st.beam); const pane = lit ? W.lamp : W.glass, win = (x: number, y: number, f: number, side: boolean) => { g.box(x, y, f, side ? 0.12 : 1.15, 1.25, side ? 1.15 : 0.12, st.beam); g.box(x + (side ? Math.sign(x) * 0.05 : 0), y, f - (side ? 0 : 0.05), side ? 0.1 : 0.85, 0.95, side ? 0.85 : 0.1, pane); for (const q of [-1, 1]) g.box(x + (side ? Math.sign(x) * 0.05 : q * 0.85), y, f + (side ? q * 0.85 : -0.04), side ? 0.1 : 0.5, 1.25, side ? 0.5 : 0.1, st.trim); };
   g.box(0, 1.65, -z - 0.05, 1.5, 2.5, 0.18, st.beam); g.box(0, 1.6, -z - 0.1, 1.15, 2.2, 0.16, st.trim); g.box(0, 0.4, -z - 0.7, 1.9, 0.4, 1.2, st.base); for (const a of [-1, 1]) { win(a * w * 0.31, 2, -z - 0.03, false); win(a * (w / 2 + 0.02), 2, 0.4, true); } win(0, h + 1.3, -z - 0.03, false); g.box(w * 0.27, h + rise * 0.8, z * 0.4, 0.9, rise + 1.2, 0.9, st.base);
 }
-const keg = (g: Geo) => { g.tube([0, 0, 0], [0, 0.45, 0], 0.3, 0.38, 8, W.oak, false); g.tube([0, 0.45, 0], [0, 0.9, 0], 0.38, 0.3, 8, W.oak); for (const y of [0.12, 0.7]) g.cyl(0, y, 0, 0.36, 0.36, 0.07, 8, W.iron); };
+export const keg = (g: Geo) => { g.tube([0, 0, 0], [0, 0.45, 0], 0.3, 0.38, 8, W.oak, false); g.tube([0, 0.45, 0], [0, 0.9, 0], 0.38, 0.3, 8, W.oak); for (const y of [0.12, 0.7]) g.cyl(0, y, 0, 0.36, 0.36, 0.07, 8, W.iron); };
 /** Coffre ; ouvert, il déborde d'or. */
-function chest(g: Geo, open: boolean) { g.box(0, 0.32, 0, 1.1, 0.64, 0.7, W.oak); for (const x of [-0.42, 0, 0.42]) g.box(x, 0.33, 0, 0.1, 0.68, 0.75, W.iron); if (open) { g.sphere(0, 0.6, 0, 0.44, W.gold, 7, false, 0.45); g.push(0, 0.66, 0.36, 0, 0.9); g.box(0, 0.05, 0.3, 1.1, 0.12, 0.7, W.oak); g.pop(); } else { g.tube([-0.55, 0.62, 0], [0.55, 0.62, 0], 0.35, 0.35, 10, W.oak); for (const x of [-0.42, 0, 0.42]) g.tube([x - 0.05, 0.62, 0], [x + 0.05, 0.62, 0], 0.38, 0.38, 10, W.iron); g.box(0, 0.62, -0.38, 0.2, 0.26, 0.08, W.gold); } }
+export function chest(g: Geo, open: boolean) { g.box(0, 0.32, 0, 1.1, 0.64, 0.7, W.oak); for (const x of [-0.42, 0, 0.42]) g.box(x, 0.33, 0, 0.1, 0.68, 0.75, W.iron); if (open) { g.sphere(0, 0.6, 0, 0.44, W.gold, 7, false, 0.45); g.push(0, 0.66, 0.36, 0, 0.9); g.box(0, 0.05, 0.3, 1.1, 0.12, 0.7, W.oak); g.pop(); } else { g.tube([-0.55, 0.62, 0], [0.55, 0.62, 0], 0.35, 0.35, 10, W.oak); for (const x of [-0.42, 0, 0.42]) g.tube([x - 0.05, 0.62, 0], [x + 0.05, 0.62, 0], 0.38, 0.38, 10, W.iron); g.box(0, 0.62, -0.38, 0.2, 0.26, 0.08, W.gold); } }
 /** Coffres montrés au plus : au-delà, l'or s'entasse. */
 const SHOWN = 54;
 const FLESH = colr(0.36, 0.07, 0.13, 0.35, 0), PALE = colr(0.75, 0.5, 0.42, 0.5, 0);
@@ -51,7 +51,7 @@ function pier(g: Geo, seed: number, f0 = PIER.f0, f1 = PIER.f1) {
   for (let i = 0; i < 16; i++) { g.push(r.range(-1, 1) * 0.6 + (i % 2 ? 2 : -2), y + 0.08, -(f0 + 6 + r.next() * (f1 - f0 - 14)), r.range(0, 6)); if (i % 3) keg(g); else g.box(0, 0.45, 0, 0.95, 0.85, 0.95, W.oak); g.pop(); }
 }
 function crane(g: Geo) { g.box(0, 0.3, 0, 3.4, 0.7, 3.4, W.dark); g.tube([0, 0.5, 0], [0, 8, 0], 0.32, 0.24, 8, W.spar); g.tube([0, 5.2, 0], [0, 10, 7.5], 0.24, 0.16, 7, W.spar); g.tube([0, 8, 0], [0, 10, 7.5], 0.05, 0.05, 4, W.rope, false); g.tube([0, 10, 7.5], [0, 4.6, 7.5], 0.04, 0.04, 4, W.rope, false); g.box(0, 4, -7.5, 1.4, 1.2, 1.4, W.oak); }
-function tower(g: Geo, st: Style, king: boolean) {
+export function tower(g: Geo, st: Style, king: boolean) {
   if (king) { g.cyl(0, -1, 0, 3.6, 2.9, 14, 16, st.stone); g.cyl(0, 13, 0, 3.7, 3.7, 1.2, 16, shade(st.stone, 0.85)); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; g.box(Math.cos(a) * 3.3, 14.7, Math.sin(a) * 3.3, 0.9, 1.1, 0.9, st.stone); } g.cyl(0, 14.2, 0, 1.5, 1.5, 2.2, 10, W.lamp); g.cyl(0, 16.4, 0, 2.4, 0.1, 2.4, 10, st.roof); return; }
   for (const a of [-1, 1]) for (const b of [-1, 1]) g.tube([a * 2.6, -1.5, b * 2.6], [a * 1.6, 13, b * 1.6], 0.26, 0.2, 7, W.spar); for (let k = 0; k < 5; k++) for (const a of [-1, 1]) { const y = 1 + k * 2.3, q = 2.6 - (y / 13) * 1; g.tube([-q, y, a * q], [q, y + 2, a * q], 0.1, 0.1, 5, W.sparD, false); g.tube([a * q, y + 2, -q], [a * q, y, q], 0.1, 0.1, 5, W.sparD, false); } g.box(0, 12.6, 0, 4.8, 0.25, 4.8, W.deck); for (const a of [-1, 1]) { g.box(a * 2.3, 13.5, 0, 0.12, 0.12, 4.7, W.sparD); g.box(0, 13.5, a * 2.3, 4.7, 0.12, 0.12, W.sparD); } g.cyl(0, 12.8, 0, 0.6, 0.5, 1.2, 8, W.lamp); for (const a of [-1, 1]) for (const b of [-1, 1]) g.tube([a * 1.7, 12.7, b * 1.7], [a * 1.7, 15.4, b * 1.7], 0.1, 0.1, 5, W.spar); g.cyl(0, 15.3, 0, 3.5, 0.1, 2.2, 8, st.roof);
 }
