@@ -18,6 +18,10 @@ export function drive(off: number, light = false) {
   const a = Math.min(180, Math.abs(wrapPi(off)) / DEG); let i = 1; while (POLAR[i][0] < a) i++;
   const [a0, v0] = POLAR[i - 1], [a1, v1] = POLAR[i], v = lerp(v0, v1, (a - a0) / (a1 - a0)); return light ? v + 0.13 * smooth(95, 160, a) : v;
 }
+/** Élan : secondes que met un bateau de 12 m, ou de 60 m, à perdre les deux tiers de sa vitesse en trop ; ce que freinent en plus, par seconde, des voiles ouvertes face au vent, la barre toute, un mât qui traîne, une cale pleine ; arrêt voulu (mouillage, capitaine qui ralentit). */
+export const COAST = { small: 32, big: 70, face: 0.14, helm: 0.06, drag: 0.2, flood: 0.25, stop: 0.24 };
+/** Vitesse en trop perdue par seconde (part). `off` : écart au vent ; `cloth` : toile ouverte et entière, 0 à 1. Voiles serrées, le vent de face ne freine plus. */
+export const coast = (L: number, off: number, cloth: number) => 1 / lerp(COAST.small, COAST.big, smooth(12, 60, L)) + COAST.face * cloth * smooth(95 * DEG, 160 * DEG, Math.abs(wrapPi(off)));
 /** Cap à prendre pour avancer le plus vite vers `course` : droit dessus, ou en louvoyant si le vent vient de là. Le cap actuel est un peu favorisé, pour ne pas virer sans arrêt. */
 export function tack(spec: PSpec, heading: number, course: number, windTo: number) {
   if (Math.abs(wrapPi(course - windTo)) < 115 * DEG) return course; const L = lithe(spec); let best = course, top = -9;

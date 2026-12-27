@@ -1,7 +1,7 @@
 // Mode pirate, simulation sans affichage : boulets, mâts qui cassent à l'endroit touché, trous dans la coque,
 // eau embarquée selon la hauteur réelle de chaque trou, flottabilité, pompes, charpentiers, feu, soute aux poudres.
 import { MOW, mow, relief, stations } from './posts';
-import { GAGE, GALE, drive, gage, lithe, SURGE, steady } from './weather';
+import { GAGE, GALE, drive, gage, lithe, COAST, coast, SURGE, steady } from './weather';
 import * as THREE from 'three';
 import { DEG, G, Rng, TAU, approach, clamp, sat, smooth, wrapPi } from '../sim/core';
 import { type PSpec, PIRATES, RAIL, gunF, hullX, keelY, pdeck, sheer } from './specs';
@@ -103,13 +103,19 @@ export class PShip {
     const k = Math.abs(sx) / steady(this.spec.L, this.flood) - 1; this.heel = Math.max(0, this.heel + dt * (w.gale > 0.4 && w.time > SURGE.grace && k > 0 ? Math.min(k, 1.2) * SURGE.rise : -SURGE.calm)); if (Math.hypot(sx, sf) > 0.1) this.brow = Math.atan2(sf * this.fx - sx * this.fz, -(sf * this.fz + sx * this.fx));
     if (k > 0) this.wr -= Math.sign(sx) * Math.min(1, this.heel) * 1.5 * dt; if (this.heel >= 1) this.capsize(-Math.sign(sx), w, null);
   }
+  /** Le bateau va plus vite que ses voiles ne le poussent (m/s) : il court sur son élan. */ glide = 0; private halting = 0;
+  /** Voiles serrées et presque arrivé : on jette l'ancre au lieu de courir sur l'élan. À rappeler tant que l'arrêt est voulu. */ halt() { if (!this.sail) this.halting = 0.4; }
+  /** Vitesse en trop perdue par seconde. Un capitaine de l'ordinateur qui réduit ses voiles veut ralentir : il met en panne. */
+  private brake(off: number) {
+    if (this.lost || this.halting > 0 || (this.ai && this.sail < 1)) return COAST.stop; return coast(this.spec.L, off, this.set * this.rig) + COAST.helm * Math.abs(this.rudder) + COAST.drag * this.drag + COAST.flood * Math.min(1, this.flood * 1.8);
+  }
   step(dt: number, w: PWorld) {
     const s = this.spec, sea = w.sea, alive = this.alive;
     // --- Voilure et barre ---
     this.set = approach(this.set, alive ? this.sail : 0, dt * 0.45); this.rudder = approach(this.rudder, alive ? this.helm : 0, dt * 1.6);
     const wind = drive(this.heading - w.windTo, lithe(s)) * (1 + GALE.speed * w.gale); // le vent aide sans jamais bloquer
     const full = s.v * wind * (0.1 + 0.9 * Math.pow(this.rig, 0.7)) * (1 - 0.55 * Math.min(1, this.flood * 1.8)), target = (this.lost ? 0 : full * this.set) * (1 - 0.45 * this.drag) * (1 - KEEL.slow * Math.abs(this.rudder)); // un virage serré casse un peu l'erre
-    this.u += (target - this.u) * dt * (target > this.u ? 0.4 : 0.24); this.drag = Math.max(0, this.drag - dt / 9);
+    this.u += (target - this.u) * dt * (target > this.u ? 0.4 : this.brake(this.heading - w.windTo)); this.glide = Math.max(0, this.u - target); this.halting -= dt; this.drag = Math.max(0, this.drag - dt / 9);
     const grip = 0.3 + 0.7 * sat(Math.abs(this.u) / (s.v * 0.5)), yaw = this.rudder * s.turn * DEG * grip * (0.08 + 0.92 * this.steer) + this.dragS * this.drag * 3.5 * DEG; this.yaw += (yaw - this.yaw) * dt * 1.5; this.heading = (this.heading + this.yaw * dt + TAU) % TAU;
     this.pos.x += this.fx * this.u * dt; this.pos.z += this.fz * this.u * dt; w.shore(this, dt);
     // --- Eau embarquée : chaque trou ne coule que s'il est vraiment sous la surface ---
