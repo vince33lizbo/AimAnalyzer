@@ -74,3 +74,5 @@
 - 2026-12-27 : réunion de 72e2409 et bba6a0e (missions qui restent ouvertes). Chavirage : seule la correction `KEEL` est gardée dans sim.ts, `hold` par beau temps retiré. 363 tests.
 
 - 2026-12-27 : réunion de e3184ce (rentrer à la base termine la mission accomplie). 364 tests.
+
+- 2026-12-27 : réunion de d9608f3 (mer continue sur PC, `fondu.ts`). 364 tests.
