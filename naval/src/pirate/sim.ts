@@ -148,12 +148,14 @@ export class PShip {
   }
   /** Radoub à l'abri : charpente resserrée, blessés de retour, canons remis en place un par un, voiles recousues, mâts de rechange dressés un par un. Les morts ne reviennent pas. */
   private dock(dt: number, c: number, w: PWorld) {
-    const s = this.spec; this.strain = Math.max(Math.min(this.strain, this.peak * 0.4), this.strain - dt * c * s.L * 0.02); if (this.hurtMen >= 1) { this.cure += dt * s.crew * 0.0035; const n = Math.min(Math.floor(this.cure), Math.floor(this.hurtMen)); this.cure = Math.min(this.cure - n, 1); this.hurtMen -= n; this.crew += n; }
+    const s = this.spec; this.strain = Math.max(Math.min(this.strain, this.peak * 0.4), this.strain - dt * c * s.L * 0.02); if (this.hurtMen >= 1) { this.cure += dt * s.crew * 0.0035; const n = Math.min(Math.floor(this.cure), Math.floor(this.hurtMen)); this.cure = Math.min(this.cure - n, 1); this.hurtMen -= n; this.crew += n; this.healed += n; if (this.hurtMen < 1 && this.healed > 0) { w.note(this, `${this.healed} blessé${this.healed > 1 ? 's' : ''} guéri${this.healed > 1 ? 's' : ''}`, 0); this.healed = 0; } }
     for (const m of this.masts) for (const q of m.sails) if (q.ok && q.k < 0.9) q.k = Math.min(0.9, q.k + dt * c * 0.006);
     if (this.gunsOk < this.guns.length * 0.8 && (this.refitG += (dt * c) / 16) >= 1) { this.refitG = 0; const g = this.guns.find(g => !g.ok); if (g) { g.ok = true; g.cd = s.reload; w.note(this, 'canon réparé', 0); } }
     const down = this.masts.find(m => m.top < m.h - 0.1); if (down && (this.jury += (dt * c) / 85) >= 1) { /* mât de rechange dressé, voiles de rechange */ this.jury = 0; down.top = down.h; down.crack = false; down.wound = 0; for (const q of down.sails) { q.ok = true; q.k = Math.max(q.k, 0.8); q.holes.length = 0; } w.emit({ t: 'mâté', ship: this }); w.note(this, `${down.name.toLowerCase()} réparé`, 1); }
   }
-  private cure = 0; /** blessés, soignés tout seuls à l'abri ; les autres pertes sont définitives */ hurtMen = 0;
+  /** Répit entre deux combats : tous les blessés reprennent leur poste, les morts ne reviennent pas. */
+  heal() { const n = Math.min(Math.floor(this.hurtMen), this.spec.crew - this.crew); this.crew += Math.max(0, n); this.hurtMen = 0; }
+  private healed = 0; private cure = 0; /** blessés, soignés tout seuls à l'abri ; les autres pertes sont définitives */ hurtMen = 0;
   /** Soute aux poudres : sous la flottaison, un peu en arrière du milieu. */
   get magF() { return -this.spec.L * 0.1; }
   /** Pertes par le canon, atténuées ; `flat` retire exactement n marins (combat à bord). */
