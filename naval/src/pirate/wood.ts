@@ -9,9 +9,11 @@ export const W = {
   deck: colr(0.36, 0.25, 0.145, 0.82, 2), hold: colr(0.09, 0.06, 0.038, 0.9, 2), gold: colr(0.75, 0.47, 0.11, 0.38, 3), black: colr(0.012, 0.011, 0.01, 0.8, 3), lamp: colr(1, 0.62, 0.22, 0.5, 4), lampR: colr(1, 0.34, 0.1, 0.5, 4), lampB: colr(0.62, 0.86, 1, 0.5, 4), lampG: colr(0.55, 1, 0.4, 0.5, 4), rope: colr(0.075, 0.058, 0.04, 0.95, 5), stay: colr(0.075, 0.058, 0.04, 0.95, 8), spar: colr(0.32, 0.19, 0.09, 0.7, 6), sparD: colr(0.07, 0.045, 0.03, 0.75, 6), sparK: colr(0.1, 0.045, 0.03, 0.75, 6), sparW: colr(0.52, 0.42, 0.27, 0.7, 6), iron: colr(0.028, 0.03, 0.033, 0.45, 7), glass: colr(0.03, 0.035, 0.04, 0.12, 9),
 } satisfies Record<string, M>;
 export const MAXH = 32;
-export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; /** 1 = visible, 0 = effacé (mâture du joueur par grosse mer) */ uSee: { value: number }; uInv: { value: THREE.Matrix4 } }
+export interface WoodU { uDmg: { value: THREE.Vector4[] }; uDmgN: { value: number }; uLo: { value: number }; uHi: { value: number }; uCord: { value: number }; uBreak: { value: number }; uBurn: { value: number }; /** 1 = doublure intérieure, sombre, sans pont */ uLining: { value: number }; /** 1 = visible, 0 = effacé (mâture du joueur par grosse mer) */ uSee: { value: number }; /** 1 = navire du joueur : son rouge devient or */ uMine: { value: number }; uInv: { value: THREE.Matrix4 } }
+/** Navire du joueur : tout ce qui est rouge vire à l'or, clair ou sombre comme avant ; le bois ne bouge pas. */
+const GILD = 'vec3 gild(vec3 c){float k=smoothstep(.62,.8,(c.r-max(c.g,c.b))/max(c.r,1e-4));return mix(c,c.r*vec3(2.1,1.1,.17),k*uMine);}';
 /** uLo, uHi : tranche visible d'un mât (hauteur au-dessus du pont). uCord : 1 = plus de haubans ni d'étais, 0,5 = plus d'étais. */
-export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uSee: { value: 1 }, uInv: { value: new THREE.Matrix4() }, ...o });
+export const woodU = (o: Partial<WoodU> = {}): WoodU => ({ uDmg: { value: Array.from({ length: MAXH }, () => new THREE.Vector4(0, -999, 0, 0.01)) }, uDmgN: { value: 0 }, uLo: { value: -1e3 }, uHi: { value: 1e3 }, uCord: { value: 0 }, uBreak: { value: 0 }, uBurn: { value: 0 }, uLining: { value: 0 }, uSee: { value: 1 }, uMine: { value: 0 }, uInv: { value: new THREE.Matrix4() }, ...o });
 export const ENV = ['uNoi', 'uTime', 'uPano', 'uAmb', 'uFog', 'uUnder', 'uWater', 'uSunDir', 'uSunCol', 'uClip', 'uWet', 'uLamp', 'uFlash', 'uTex', 'uStyle'] as const;
 /** Peinture du bois : coups de brosse dans le sens des planches, bois miel, creux prune. Attend `uv`, `n1`, `base`, `gK`. */
 export const PAINT_WOOD = ` if(uStyle>.5&&gK!=4.&&gK!=9.){
@@ -34,7 +36,7 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
     Object.assign(s.uniforms, u, pick(...ENV), { uD0: sea });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nin vec3 aM;out vec3 vM,vL,vLN,vWp;' + HAZE)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvM=aM;vL=position;vLN=normal;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp=(modelMatrix*wq).xyz;${SETHAZE}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;in vec4 vVe;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uSee,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vM,vL,vLN,vWp;in vec4 vVe;uniform vec4 uDmg[${MAXH}];uniform int uDmgN;uniform float uLo,uHi,uCord,uBreak,uBurn,uLining,uSee,uMine,uTime,uClip,uWet,uLamp,uFlash,uStyle;uniform sampler2D uD0;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}${GLSL_TEX}\nfloat gR,gK,gUnd,gGlow;vec2 gN,gDx,gDy;${GILD}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  gK=floor(vM.z*255./16.+.5);if(uClip>.5&&vWp.y<-.4)discard;
  if(uHi<900.||uLo>-900.){float j=(vn2(vec2(atan(vL.x,vL.z)*3.,vL.y*.7))-.5)*1.1;if(vL.y>uHi+j||vL.y<uLo+j)discard;}
@@ -42,7 +44,7 @@ export function woodMaterial(u: WoodU = woodU(), inst = false) {
  if(uLining>.5&&(gK!=1.||abs(vLN.y)>.8))discard;
  if(gK==5.&&uCord>.75)discard;if(gK==8.&&uCord>.25)discard;
  if(abs(uBreak)>.5){float j=(vn3(vL*.8)-.5)*3.4+(vn3(vL*vec3(4.,4.,.6))-.5)*2.2;if(uBreak*(vL.z-j)>0.)discard;}
- vec3 base=vColor.rgb*vColor.rgb;gR=vM.x;gN=vec2(0);gGlow=0.;vec3 a=abs(vLN);
+ vec3 base=gild(vColor.rgb*vColor.rgb);gR=vM.x;gN=vec2(0);gGlow=0.;vec3 a=abs(vLN);
  vec2 uv=gK==2.?vL.xz*vec2(.6,.2):gK==1.?(a.y>.8?vL.xz*vec2(.45,.18):vec2(vL.y*.42,(a.x>.45?vL.z:vL.x)*.15)):gK==6.?vec2(atan(vL.x,vL.z)*.3,vL.y*.12):vL.zy*.2;gDx=dFdx(uv);gDy=dFdy(uv);if(gK==6.){gDx.x=clamp(gDx.x,-.02,.02);gDy.x=clamp(gDy.x,-.02,.02);}
  float n1=fbm3(vL*.6);
  if(gK==1.||gK==2.||gK==6.){vec4 t=texL(3.,uv,gDx,gDy);base*=mix(1.,t.r,uStyle>.5?.6:gK==6.?.55:1.);gN=t.gb*(gK==6.?.3:1.);gR+=t.a*.5;base*=.7+.62*n1;}
@@ -65,8 +67,8 @@ ${PAINT_WOOD}
   m.customProgramCacheKey = () => 'bois' + (inst ? 'i' : ''); return m;
 }
 export const SAILH = 10;
-export interface SailU { uH: { value: THREE.Vector4[] }; uHN: { value: number }; uSet: { value: number }; uBelly: { value: number }; uSize: { value: THREE.Vector2 }; uK: { value: number }; uTint: { value: THREE.Color }; uMap: { value: THREE.Texture | null }; uFlag: { value: number }; uSeed: { value: number } }
-export const sailU = (w: number, h: number, tint: THREE.Color, map: THREE.Texture | null = null, flag = 0): SailU => ({ uH: { value: Array.from({ length: SAILH }, () => new THREE.Vector4()) }, uHN: { value: 0 }, uSet: { value: 1 }, uBelly: { value: 1 }, uSize: { value: new THREE.Vector2(w, h) }, uK: { value: 1 }, uTint: { value: tint }, uMap: { value: map }, uFlag: { value: flag }, uSeed: { value: Math.random() * 20 } });
+export interface SailU { uH: { value: THREE.Vector4[] }; uHN: { value: number }; uSet: { value: number }; uBelly: { value: number }; uSize: { value: THREE.Vector2 }; uK: { value: number }; uTint: { value: THREE.Color }; uMap: { value: THREE.Texture | null }; uFlag: { value: number }; /** 1 = navire du joueur : toile rouge et pavillon virent à l'or */ uMine: { value: number }; uSeed: { value: number } }
+export const sailU = (w: number, h: number, tint: THREE.Color, map: THREE.Texture | null = null, flag = 0): SailU => ({ uH: { value: Array.from({ length: SAILH }, () => new THREE.Vector4()) }, uHN: { value: 0 }, uSet: { value: 1 }, uBelly: { value: 1 }, uSize: { value: new THREE.Vector2(w, h) }, uK: { value: 1 }, uTint: { value: tint }, uMap: { value: map }, uFlag: { value: flag }, uMine: { value: 0 }, uSeed: { value: Math.random() * 20 } });
 /** Toile : l'attribut `aB` donne la direction du gonflement, `uv` la place dans la voile (v = 0 à la vergue). */
 export function sailMaterial(u: SailU) {
   /* une toile n'a pas de reflet : éclairage mat, deux fois moins cher */ const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
@@ -80,13 +82,14 @@ export function sailMaterial(u: SailU) {
       .replace('#include <begin_vertex>', `vec3 transformed=position+T*amp*bx*by;if(uFlag<.5)transformed.y=mix(position.y*.09+sin(uv.x*24.)*.12,transformed.y,uSet);`)
       .replace('void main() {', 'vec3 tangentU(vec3 n,vec3 t){return normalize(cross(vec3(0.,1.,0.),n)+vec3(1e-4));}\nvoid main() {')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvS=uv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;' + SETHAZE);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;in vec4 vVe;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nin vec3 vWp;in vec2 vS;in vec4 vVe;uniform vec4 uH[${SAILH}];uniform int uHN;uniform vec2 uSize;uniform vec3 uTint;uniform float uMine,uK,uSet,uFlag,uTime,uClip,uWet,uFlash,uSeed,uStyle;uniform sampler2D uD0,uMap;${GLSL_NOISE_T}${GLSL_PANO}${GLSL_FOG}\nfloat gUnd;${GILD}`)
       .replace('#include <color_fragment>', `if(uClip>.5&&vWp.y<-.4)discard;if(uClip<.5&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(9.,24.,distance(cameraPosition,vWp)))discard; /* une voile collée à l'œil ne masque pas la cible */vec2 p=vS*uSize;float edge=0.;
  for(int i=0;i<${SAILH};i++){if(i>=uHN)break;vec4 h=uH[i];vec2 d=(p-h.xy*uSize)*vec2(1.,h.y>.5?.62:.75);float r=length(d)/h.z;if(r>1.95)continue;float a=atan(d.y,d.x);r+=(vn2(vec2(a*2.2,float(i)*9.))-.5)*.95+(vn2(p*3.)-.5)*.35;if(r<.85)discard;edge=max(edge,smoothstep(1.25,.88,r));}
  if(uFlag<.5&&uK<.75){float f=vS.y+(vn2(vec2(p.x*1.1,uSeed))-.5)*.5+(vn2(vec2(p.x*5.,uSeed))-.5)*.14;if(f>.62+uK*.6)discard;}
  if(uFlag<.5)${TATTER}
  vec3 base=uTint;float seam=abs(fract(p.x/1.1)-.5);base*=1.-.16*smoothstep(.465,.49,seam)*(1.-uFlag);base*=.78+.4*fbm3(vec3(p*.35,uSeed));base*=1.-.22*smoothstep(.03,.0,abs(vS.y-.33))*(1.-uFlag)*step(.2,fract(p.x*.9));
  if(uFlag>.5||uFlag<-.5){vec4 t=texture(uMap,vec2(vS.x,1.-vS.y));base=uFlag>.5?t.rgb*t.rgb:mix(base,t.rgb*t.rgb,t.a*.92);}
+ if(uMine>.5)base=uFlag>.5?mix(vec3(.78,.47,.08),vec3(.012,.008,.006),smoothstep(.08,.4,base.g)):gild(base);
 ${PAINT_CLOTH}
  base*=1.-.6*edge;gUnd=textureLod(uD0,vWp.xz/1024.,0.).y-vWp.y;base*=1.-.35*max(uWet,step(0.,gUnd));diffuseColor.rgb=base;`)
       .replace('#include <emissivemap_fragment>', `{vec3 Nw=normalize((vec4(normal,0.)*viewMatrix).xyz);totalEmissiveRadiance+=base*uSunCol*max(dot(-Nw,uSunDir),0.)*(uStyle>.5?.24:.11)*(uSunDir.y>0.?1.:0.);totalEmissiveRadiance+=base*uFlash*1.5;}`)

@@ -1,7 +1,9 @@
 // Mode pirate : l'équipage à l'écran, au bilan de fin de bataille et avant de partir. Tout se fait seul, le joueur n'a rien à gérer.
 import './equipage.css';
 import { h } from '../ui/dom';
-import { boarding, type Fate, type Figure, type Muster, RANKS, ROLES, SAGA, type Unit, drill, perks, rank, stout } from './saga';
+import { plan } from './royaume';
+import { WORKS } from './travaux';
+import { type Camp, saga, boarding, type Fate, type Figure, type Muster, RANKS, ROLES, SAGA, type Unit, drill, perks, rank, stout } from './saga';
 import type { PShip } from './sim';
 import type { PSpec } from './specs';
 import type { Kid } from './bilan';
@@ -23,13 +25,19 @@ function story(q: PShip, f: Fate): HTMLElement {
     out.length > 0 && h('div', {}, h('h4', {}, 'Tombés au combat'), h('ul.bprises', {}, ...out.map(x => person(x, fights(x.b), '.mort')))),
     h('h4', {}, 'À bord pour la prochaine'), h('ul.bprises', {}, ...u.fig.map(x => person(x, f.fresh.includes(x) ? 'vient d’embarquer' : `${fights(x.b)} de survie`))));
 }
+/** Le trésor du roi : ce qu'il a gagné à la dernière bataille, ce qu'il a bâti, ce qu'il prépare. */
+export function crownCard(c: Camp): HTMLElement[] {
+  const t = c.last, p = plan(c), all = t?.gains.reduce((a, q) => a + q.n, 0) ?? 0; return [t && h('h3', {}, `Gagné à la dernière bataille : ${nf(all)} pièces`), t && h('ul.revenus', {}, ...t.gains.map(q => h('li', {}, h('span', {}, q.why), h('b', {}, `+${nf(q.n)}`)))),
+    t && t.built.length > 0 && h('p', {}, h('b', {}, `Il vient de bâtir : ${t.built.map(id => WORKS.find(w => w.id === id)!.name.toLowerCase()).join(', ')}.`)), p ? h('div.projet', {}, h('span', {}, `Prochain ouvrage : ${p.name.toLowerCase()}, ${nf(c.gold)} pièces sur ${nf(p.cost)}`), h('i', { role: 'presentation' }, h('i', { style: `width:${Math.round(p.k * 100)}%` }))) : h('p', {}, 'Son île est entièrement bâtie.')].filter(Boolean) as HTMLElement[];
+}
 /** Onglet « Équipage » du bilan. */
 export function crewTab(m: Muster, me: PShip, held: Iterable<PShip>): Kid[] {
   const t = m.tale; if (!t) return []; const mine = [me, ...[...held].filter(q => q !== me)].filter(q => t.fates.has(q)).slice(0, 3), row = (l: string, a: number, b: number) => h('tr', {}, h('td', {}, l), h('td', {}, nf(a)), h('td', {}, nf(b)));
   const best = [...t.fates].sort(([, a], [, b]) => drill(b.u) - drill(a.u) || b.u.sunk - a.u.sunk).slice(0, 6);
   return [...mine.map(q => story(q, t.fates.get(q)!)),
     ladder(t.fates.has(me) ? t.fates.get(me)!.after : 0),
-    h('section', {}, h('h3', {}, 'Les deux flottes'), h('table.bpalm.bcamps', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Pirates'), h('th', {}, 'Marine du roi')), row('Marins rentrés', t.live[0], t.live[1]), row('Marins morts', t.dead[0], t.dead[1]), row('Équipages promus', t.up[0], t.up[1]), row('Navires perdus', t.deed.lost[0], t.deed.lost[1]))),
+    h('section', {}, h('h3', {}, 'Les deux flottes'), h('table.bpalm.bcamps', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Pirates'), h('th', {}, 'Marine du roi')), row('Marins rentrés', t.live[0], t.live[1]), row('Marins morts', t.dead[0], t.dead[1]), t.saved && row('Marins repêchés', Math.round(t.saved[0]), Math.round(t.saved[1])), row('Équipages promus', t.up[0], t.up[1]), row('Navires perdus', t.deed.lost[0], t.deed.lost[1]))),
+    !!saga().camps[1].last && h('section.tresor', {}, h('h3', {}, 'Le trésor du roi'), ...crownCard(saga().camps[1])),
     h('section', {}, h('h3', {}, 'Équipages les plus aguerris'), h('ul.bprises', {}, ...best.map(([q, f]) => h('li', {}, h('b', {}, q.name, stripes(f.u)), h('span', {}, `${m.camp(q) ? 'Marine du roi' : 'Pirates'}, ${RANKS[f.after].toLowerCase()}${f.u.sunk ? `, ${f.u.sunk} navire${s(f.u.sunk)} vaincu${s(f.u.sunk)}` : ''}`)))))];
 }
 /** Équipage qui attend à bord du navire `name`, avant de partir. */
