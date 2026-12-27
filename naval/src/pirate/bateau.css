@@ -6,3 +6,4 @@
 #ile .niveau{display:inline-flex;gap:3px;margin-left:8px;vertical-align:middle}#ile .niveau i{width:9px;height:9px;border:1px solid var(--or)}#ile .niveau i.on{background:var(--or)}#ile .niveau i.non{opacity:.25}#ile .pieces .eu{color:var(--or);opacity:1}
 #ile .barre{display:block;height:9px;background:rgba(240,196,105,.18)}#ile .barre i{display:block;height:100%;background:var(--or)}
 #ile .qui .nous b{color:#ff9478}#ile .qui .eux b{color:#9fc4ff}#ile .ouvrages .sert{color:var(--or);opacity:1}
+#ile .fiche.large{width:min(430px,48cqw)}@container (max-width:600px){#ile .fiche.large{width:auto}}

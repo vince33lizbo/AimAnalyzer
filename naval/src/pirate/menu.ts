@@ -3,7 +3,7 @@ import { btn, h } from '../ui/dom';
 import { DIFF, WEATHER, type WeatherId } from '../game/session';
 import type { Fight, PConfig } from './game';
 import { HUNT } from './chasse';
-import { ALL, CORSAIRS, GIANTS, LEVIATHAN } from './fleet';
+import { CORSAIRS, GIANTS, LEVIATHAN } from './fleet';
 import { deskPanel } from './pc';
 import { QUESTS, type QuestId } from './quest';
 import { THEMES, type Theme, type Watch } from './tales';

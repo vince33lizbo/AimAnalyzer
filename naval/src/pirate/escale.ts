@@ -86,10 +86,10 @@ export class Escale {
     hv.trophies.forEach((o, i) => { const [a, f] = spot(i, Math.max(3, hv.trophies.length)); tag(o.name, o.n > 1 ? `vaincu ${o.n} fois` : 'vaincu', P(a, f, 6.4), 'faits'); }); hv.ships.forEach(o => tag(o.name, o.unit ? RANKS[rank(o.unit)] : '', new THREE.Vector3(hv.at.x + o.s, o.spec.masts.reduce((a, m) => Math.max(a, m.h), 0) + o.spec.D + 3, hv.at.z + o.f), 'port')); for (const w of WORKS) if (has(c, w.id)) tag(w.name, '', P(w.s, w.f, w.y + 9), 'travaux'); const y = this.side ? works(c) : null; if (y) tag(y.name, 'en chantier', P(y.s, y.f, 13), 'travaux'); }
   /** Va voir un lieu, ou reprend de la hauteur. */
   visit(id: PlaceId | null, move = true) {
-    this.at = id; this.naming.on = false; for (const b of this.bar.children as unknown as HTMLElement[]) { const on = b.dataset.l === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } this.card.hidden = !id;
+    this.at = id; this.naming.on = false; for (const b of this.bar.children as unknown as HTMLElement[]) { const on = b.dataset.l === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } this.card.hidden = !id; this.card.classList.toggle('large', id === 'port' && !this.side);
     if (id) { this.gaze(id); this.card.replaceChildren(...this.tell(id)); this.card.scrollTop = 0; } else if (move) { this.place(this.tfoc, 0, 34, 6); this.tyaw = this.yaw + wrapPi(0.55 - this.yaw); this.tup = 0.3; this.tdist = 215; this.drift = true; }
   }
-  private gaze(id: PlaceId) { const p = PLACES[id]; this.place(this.tfoc, p.s, p.f, p.y); this.tyaw = this.yaw + wrapPi(p.yaw - this.yaw); this.tup = p.up; this.tdist = p.dist; this.drift = false; }
+  private gaze(id: PlaceId) { const p = PLACES[id]; this.place(this.tfoc, p.s, p.f, p.y); this.tyaw = this.yaw + wrapPi(p.yaw - this.yaw); this.tup = p.up; this.tdist = p.dist; this.drift = false; const m = this.hv.ships[0]; if (id === 'port' && !this.side && m) { /* de près, à la taille du bateau */ this.place(this.tfoc, m.s, m.f, m.spec.L * 0.12 - YARD.h); this.tdist = 16 + m.spec.L * 1.7; this.tup = 0.2; } }
   /** Ce que raconte un lieu. */
   private tell(id: PlaceId): Node[] {
     const hv = this.hv, c = hv.camp, S = saga(), us = !this.side, li = (a: string, b: string, x: Node | null = null) => h('li', {}, h('b', {}, a, x), h('span', {}, b)), none = (t: string) => h('p', {}, t), head = (t: string) => h('h2', {}, t);
