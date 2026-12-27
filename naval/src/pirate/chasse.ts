@@ -1,7 +1,7 @@
 // La chasse au Kraken : combat spécial, très dur, choisi à la main. Trois équipages se disputent la bête, puis il faut rentrer avec les tentacules, l'amiral du roi aux trousses. Aucun affichage ici.
 import { TAU, wrapPi } from '../sim/core';
 import { CORSAIRS, GIANTS_ROYAL, ROYALS, SMALL } from './fleet';
-import { Kraken } from './kraken';
+import { Kraken, type Level } from './kraken';
 import { type Haven, PIER } from './havre';
 import { type Home, type Mission, nom } from './quest';
 import { type Face, type Mood, type Speaker, WHO, rivalMemory } from './rival';
@@ -12,7 +12,7 @@ import type { Armada } from './war';
 
 export const HUNT = { name: 'La chasse au Kraken', desc: 'Combat spécial, très dur. Vous, le roi et les Harponneurs, des baleiniers qui ont un compte à régler avec la bête. Une fois le Kraken mort, rentrez à notre île avec ses tentacules, le roi aux trousses.' };
 /** Durée au plus (s), et temps que l'amiral passe à nous poursuivre avant de renoncer ; premier bouillonnement ; tentacules tranchés par le joueur pour en garder un de plus. */
-export const TIME = 720, DUEL = 420, DAWN = 9, LIMBS = 5;
+export const TIME = 840, DUEL = 420, DAWN = 9, LIMBS = 5;
 /** Grands et petits navires par équipage, sur téléphone puis sur ordinateur ; le navire du joueur compte en plus. */
 const TEAM: [number, number][] = [[2, 4], [3, 6]];
 /** Équipage rival : coques de l'époque, noms de mer. */
@@ -50,7 +50,7 @@ export class Hunt implements Mission {
   readonly id = 'kraken'; title = 'La chasse au Kraken'; intro = 'Le roi a mis la tête du Kraken à prix, et sa marine est là pour l’avoir. En vert, les Harponneurs : des baleiniers dont la bête a mangé les familles. Ils la veulent pour eux seuls.'; goal = 'Tuez le Kraken, puis rentrez avec ses tentacules'; limit = TIME; time = 0; reward = 0; cues: Mission['cues'] = []; over: Mission['over'] = null; marks: PShip[] = [];
   /** la bête d'abord, le retour ensuite */ phase: 'bête' | 'roi' = 'bête'; /** tentacules rapportés */ limbs = 0; readonly beast: Kraken; voice: Speaker = { who: CACHALOT, line: null }; private told = 0; private tell = 0; private said = new Set<string>(); private late: { t: number; who: Face; line: { t: string; mood: Mood } }[] = []; private readonly mother: PShip | undefined;
   /** `port` : où rentrer une fois la bête morte ; sans lui, il faut couler l'amiral ou tenir jusqu'à ce qu'il renonce. */
-  constructor(private w: PWorld, private war: Armada, private me: () => PShip, private seed: number, private diff = 1, private port: Home | null = null) { this.beast = w.kraken = new Kraken(w, diff ? 2 : 1); this.beast.lure(DAWN, 0, 0); this.mother = w.ships.find(s => s.side === 2); for (const s of w.ships) if (!s.side && s !== me()) s.guard *= OURS[diff] ?? 0.7; }
+  constructor(private w: PWorld, private war: Armada, private me: () => PShip, private seed: number, private diff = 1, private port: Home | null = null) { this.beast = w.kraken = new Kraken(w, (Math.min(2, diff) + 1) as Level); this.beast.lure(DAWN, 0, 0); this.mother = w.ships.find(s => s.side === 2); for (const s of w.ships) if (!s.side && s !== me()) s.guard *= OURS[diff] ?? 0.7; }
   get chief(): PShip | null { return this.marks[0] ?? null; }
   get live() { return this.marks.filter(s => s.alive && s.side === 1); }
   get home(): Home | null { return this.phase === 'roi' ? this.port : null; }
