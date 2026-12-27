@@ -65,7 +65,7 @@ export class AI {
     const sworn = w.staff.court.oath(s); if (sworn) { w.staff.pick(s, sworn, this.target); this.target = sworn; this.aim = this.wit > 0.6 && w.linked(sworn).length ? 'canons' : 'coque'; return; }
     const val = (o: PShip) => {
       let n = 0; for (const q of w.staff.attackers(o)) if (q !== s && q.side === s.side) n += q.spec.L > 28 ? 1 : 0.6; /* un grand navire occupe plus de monde ; le joueur n'est jamais submergé */ const room = o === me && !o.ai ? w.press : o.spec.L > 40 ? 4 : o.spec.L > 26 ? 2.6 : 1.6, crowd = (n > 0.5 && n < room ? 1 - 0.12 * WEIGH.focus : 1) * (1 + (o === me && !o.ai ? 1.8 : 0.8) * Math.max(0, n - room + 1));
-      const d = s.pos.distanceTo(o.pos), weak = 1 - o.health, off = Math.max(0, Math.hypot(o.pos.x - w.hub.x, o.pos.z - w.hub.z) - 450), friend = o.ai?.target ?? null, help = friend && friend.side === s.side && friend !== s ? friend : null; let v = (d + off * 0.7 + 25) * crowd * w.staff.court.pull(s, o) / lure(o) ** c.greed;
+      const d = s.pos.distanceTo(o.pos), weak = 1 - o.health, off = Math.max(0, Math.hypot(o.pos.x - w.hub.x, o.pos.z - w.hub.z) - 450), friend = w.staff.court.threat(o), help = friend && friend.side === s.side && friend !== s ? friend : null; let v = (d + off * 0.7 + 25) * crowd * w.staff.court.pull(s, o) / lure(o) ** c.greed;
       v *= o === this.target ? 0.8 : 1; v *= o === this.shut ? 2.2 : 1; if (w.staff.ambush.unseen(o) && d > 130) v *= 6; v *= 1 - this.wit * 0.42 * clamp(weak * 1.5, 0, 1); /* estropié et tout près : on l'achève */ if (o.rig < 0.35 || o.steer < 0.3) v *= 0.85;
       if (big && o.spec.L < 26) v *= 1.45; if (o.ai?.back) v *= d < 90 ? 1 : 2.2; if (help) { if (help.ai?.back) v *= 1 - 0.33 * c.care ** 0.5; if (help.gold) v *= lure(help) ** (-0.5 * c.care); if (help.health < 0.45 && help.spec.L > 28) v *= 1 - 0.22 * c.care ** 0.5; } return v;
     };
@@ -97,7 +97,7 @@ export class AI {
       v += clamp(give, 0, 6) * WEIGH.give - clamp(take, 0, 6) * WEIGH.take * c.fear * (0.35 + 0.65 * this.wit) - Math.abs(dh) * 0.08 - Math.abs(wrapPi(h1 - this.course)) * 0.1 + w.rng.gauss() * 0.35 * (1 - this.wit); if (!k) idle = [give, take, rk, 0]; if (v > best) { best = v; H = h1; why = [give, take, rk, dh]; }
     }
     this.course = H; /* on ralentit pour ne pas dépasser sa proie, ou pour virer court */ const along = Math.cos(wrapPi(b0 - s.heading)); this.full = dT < want * 1.5 && (s.u > T.u + 2 || along < -0.3) && T.u > 1 ? 0.5 : 1;
-    const hero = T.ai?.target, saves = hero && hero !== s && hero.side === s.side && (hero.ai?.back || hero.gold || hero.health < 0.45); this.plan = chief && hero === chief && chief.side === s.side ? 'chef' : far ? (T.gold ? 'coffres' : saves ? 'défend' : 'approche') : david && dT > want * 0.55 ? 'harcèle' : T.health < 0.32 ? 'achève' : why[2] > 0.7 || (nimble && dT < 260) ? 'poupe' : idle[1] - why[1] > 0.45 && why[0] < 0.4 ? 'esquive' : open ? 'profite' : T.gold ? 'coffres' : saves ? 'défend' : 'bordée';
+    const hero = st.court.threat(T), saves = hero && hero !== s && hero.side === s.side && (hero.ai?.back || hero.gold || hero.health < 0.45); this.plan = chief && hero === chief && chief.side === s.side ? 'chef' : far ? (T.gold ? 'coffres' : saves ? 'défend' : 'approche') : david && dT > want * 0.55 ? 'harcèle' : T.health < 0.32 ? 'achève' : why[2] > 0.7 || (nimble && dT < 260) ? 'poupe' : idle[1] - why[1] > 0.45 && why[0] < 0.4 ? 'esquive' : open ? 'profite' : T.gold ? 'coffres' : saves ? 'défend' : 'bordée';
   }
   /** Ruse : poursuivi de près, un capitaine rusé feint de fuir vers les siens, puis se retourne avec eux. Une fois par bataille. */
   private feint(s: PShip, w: PWorld, T: PShip) {
@@ -154,9 +154,13 @@ export class AI {
     for (const q of [1, 0] as const) {
       let all = 0, up = 0, mort = false; for (const g of s.guns) if (g.ok) { if (g.m) mort ||= g.cd <= 0; else if (g.s === q) { all++; if (g.cd <= 0) up++; } } const guns = up >= Math.max(1, all * 0.6); if (!guns && !mort) continue; let B: PShip | null = null, bv = 1e9, bd = 0;
       for (const o of foes) { const dx = o.pos.x - s.pos.x, dz = o.pos.z - s.pos.z, d = Math.hypot(dx, dz); if (d > R) continue; const b = Math.atan2(dx, -dz), off = Math.abs(wrapPi(b - s.heading - ((q ? 1 : -1) * Math.PI) / 2)), bomb = mort && d > MORTAR.min + 10 && d < MORTAR.max - 10 && off < ARC * 1.2; if (!bomb && (!guns || off > ARC * 0.85)) continue; const v = (d * (o === T ? 0.5 : 1) * (1 + off * 0.5)) / (1 + 0.6 * this.wit * raking(b + Math.PI, o.heading)); if (v >= bv) continue; if (!bomb && this.friend(s, o, w, dx, dz, d)) { if (o === T && !this.back) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } B = o; bv = v; bd = d; }
-      if (!B) continue; if (!mort && w.blocked(s, q, { ship: B, x: 0, y: B.spec.D * 0.7, f: 0 })) { this.hush = 0.5; if (B === T) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } if (B === T) this.shut = null;
+      if (!B) { if (guns) this.sinkBoat(s, w, q); continue; } if (!mort && w.blocked(s, q, { ship: B, x: 0, y: B.spec.D * 0.7, f: 0 })) { this.hush = 0.5; if (B === T) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } if (B === T) this.shut = null;
       const L = B.spec.L, p = this.mark(s, B, bd, w); this.hush = 0.25; w.broadside(s, q, { ship: B, x: 0, y: p.y, f: p.f }, p.ammo, this.skill * (1 + 0.9 * clamp((26 - L) / 14, 0, 1) * clamp(bd / 160, 0.3, 1)));
     }
+  }
+  /** Rien d'autre à portée : les capitaines sans pitié tirent sur les canots d'en face. */
+  private sinkBoat(s: PShip, w: PWorld, q: 0 | 1) {
+    if (!w.rescue?.boats.length || this.trait.care >= 0.9) return; for (const b of w.rescue.boats) { if (b.side === s.side) continue; const dx = b.x - s.pos.x, dz = b.z - s.pos.z, d = Math.hypot(dx, dz); if (d > 150 || d < 20 || Math.abs(wrapPi(Math.atan2(dx, -dz) - s.heading - ((q ? 1 : -1) * Math.PI) / 2)) > ARC * 0.8 || this.friend(s, s, w, dx, dz, d)) continue; const l = (b.u * d) / 190; this.hush = 0.5; w.broadside(s, q, { ship: null, x: b.x + Math.sin(b.h) * l, y: 0.5, f: -(b.z - Math.cos(b.h) * l) }, 'boulet', this.skill * 1.5); return; }
   }
   /** Où pointer, et avec quoi : enfilade par la poupe, mitraille sur un équipage affaibli, chaînes sur qui s'enfuit, acharnement au même endroit de la coque. */
   private mark(s: PShip, B: PShip, d: number, w: PWorld): { y: number; f: number; ammo: Ammo } {

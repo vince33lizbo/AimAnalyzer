@@ -3,8 +3,8 @@
 import { clamp } from '../sim/core';
 import type { PShip, PWorld } from './sim';
 
-/** Réglages : gardes au plus, distance où l'on entend l'appel du chef (m), durée d'un serment (s), attente entre deux appels, temps pendant lequel sa proie reste désignée. */
-export const COURT = { guards: 3, hear: 460, oath: 24, cool: 20, prey: 16 };
+/** Réglages : gardes au plus, distance où l'on entend l'appel du chef (m), durée d'un serment (s), attente entre deux appels, temps pendant lequel sa proie reste désignée, distance à laquelle l'ennemi le voit venir sur son or (m). */
+export const COURT = { guards: 3, hear: 460, oath: 24, cool: 20, prey: 16, shield: 320 };
 
 export class Court {
   /** navires qui restent près de lui */ guards: PShip[] = []; /** ce que chacun a juré d'abattre */ private oaths = new Map<PShip, { foe: PShip; until: number }>();
@@ -12,6 +12,8 @@ export class Court {
   constructor(private w: PWorld, private say: (msg: string, lvl: 0 | 1 | 2, wait?: number) => void) {}
   /** Le navire du joueur, s'il le commande lui-même. */ get chief(): PShip | null { const m = this.w.tally.me; return m && m.alive && !m.ai ? m : null; }
   /** Le chef tire sur `o` : ses amis l'ont vu. */ point(o: PShip) { this.prey = o; this.till = this.w.time + COURT.prey; }
+  /** Navire que `o` menace : sa cible s'il est mené par l'ordinateur ; pour le joueur, celui qu'il canonne, sinon un navire chargé d'or qu'il approche. */
+  threat(o: PShip): PShip | null { if (o.ai) return o.ai.target; if (o !== this.w.tally.me || !COURT.shield) return null; const m = this.mark; if (m && m.side !== o.side) return m; let b: PShip | null = null, bd = COURT.shield; for (const g of this.w.ships) if (g.gold && g.side !== o.side && g.alive && !g.out) { const d = g.pos.distanceTo(o.pos); if (d < bd) { bd = d; b = g; } } return b; }
   get mark() { return this.prey?.alive && this.w.time < this.till ? this.prey : null; }
   /** Ennemi juré de ce navire. */ oath(s: PShip) { const q = this.oaths.get(s); if (!q) return null; if (this.w.time > q.until || !q.foe.alive || q.foe.out || q.foe.side === s.side) { this.oaths.delete(s); return null; } return q.foe; }
   /** Intérêt d'un ennemi `o` pour un allié `s` du chef : multiplie sa distance, donc plus c'est petit, plus il est visé. */

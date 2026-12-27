@@ -4,7 +4,6 @@ import { K, type Particles } from '../render/fx';
 import { Geo, type V3 } from '../render/geo';
 import { clamp, lerp, smooth } from '../sim/core';
 import { HELP, type Raft, type Rescue } from './sauvetage';
-import type { PShip } from './sim';
 import { type Look, type Troupe, look } from './troupe';
 import { W, woodMaterial } from './wood';
 
@@ -29,17 +28,14 @@ export class RescueView {
     this.boat.count = this.n; this.boat.visible = this.n > 0; if (this.n) this.boat.instanceMatrix.needsUpdate = true;
   }
   private group(r: Raft, d: number, T: Troupe, t: number, spray: boolean, fx: Particles) {
-    const left = this.R.left(r), done = r.got / Math.max(1, r.got + left), N = Math.min(HEADS, Math.ceil(r.n0 / 3.5)), s = r.row > 0 ? r.by : null, nb = s ? clamp(Math.ceil(r.n0 / 40), 1, 3) : 0, B: [number, number][] = [];
-    for (let k = 0; k < nb; k++) { /* aller, chargement sur place, retour */ const [x, z] = this.ship(s!, r, k, nb), [u, v] = spot(k * 3 + 1, r.id, r.r * 0.8), go = done > 0 ? 1 - smooth(0.5, 1, done) : smooth(0, HELP.ready, r.row), bx = lerp(x, r.x + u, go), bz = lerp(z, r.z + v, go), h = Math.atan2(r.x + u - x, -(r.z + v - z)) + (done > 0.5 ? Math.PI : 0); B.push([bx, bz]); const y = this.hull(bx, bz, h, t, k); for (let i = 0; i < 2 + Math.round(4 * smooth(0, 0.5, done)); i++) this.sit(r, T, bx, bz, y, h, i, k, t, d); }
-    /* le canot du naufragé, bondé, qui fait des signes */ if (r.n0 > 45 && done < 0.45 && r.t > 3) { const [u, v] = spot(0, r.id, r.r * 0.5), h = r.id * 2.1, y = this.hull(r.x + u, r.z + v, h, t, 7); for (let i = 0; i < 5; i++) this.sit(r, T, r.x + u, r.z + v, y, h, i, 9, t, d, true); }
-    const live = Math.max(0, left / Math.max(1, r.n0 - r.got)) * N; for (let i = 0; i < N; i++) {
-      if (i >= live) break; const [u, v] = spot(i + 2, r.id, r.r), swim = B.length ? smooth((i / N) * 0.3, (i / N) * 0.3 + 0.2, done) : 0; if (swim >= 1) continue; /* ils sautent du bord, l'un après l'autre */ if (r.t < 0.5 + i * 0.35) continue; const b = B[i % Math.max(1, B.length)], x = lerp(r.x + u, b?.[0] ?? 0, swim), z = lerp(r.z + v, b?.[1] ?? 0, swim), n = r.id * 7 + i, bob = Math.sin(t * 1.7 + n) * 0.09, tired = smooth(HELP.calm, HELP.calm + 60, r.t) * 0.2, y = this.wash(x, z) - 0.95 + bob - tired, L = who(r.side, n), wave = (n + Math.floor(t / 3)) % 3 > 0;
+    const left = this.R.left(r), N = Math.min(HEADS, Math.ceil(r.n0 / 3.5)), B: [number, number][] = [];
+    for (const b of this.R.boats) { if (b.raft !== r) continue; const y = this.hull(b.x, b.z, b.h, t, b.k + b.id); if (!b.by) { for (let i = 0; i < 5; i++) this.sit(r, T, b.x, b.z, y, b.h, i, 9, t, d, true); continue; } if (b.phase === 'charge') B.push([b.x, b.z]); let men = 0; for (const n of b.men.values()) men += n; for (let i = 0; i < 2 + Math.min(4, Math.ceil(men / 6)); i++) this.sit(r, T, b.x, b.z, y, b.h, i, b.k, t, d); }
+    const live = (left / r.n0) * N; for (let i = 0; i < N; i++) {
+      if (i >= live) break; const [u, v] = spot(i + 2, r.id, r.r), /* les suivants à embarquer nagent vers le canot */ swim = B.length ? clamp(1 - (live - i) / 6, 0, 0.92) : 0; /* ils sautent du bord, l'un après l'autre */ if (r.t < 0.5 + i * 0.35) continue; const b = B[i % Math.max(1, B.length)], x = lerp(r.x + u, b?.[0] ?? 0, swim), z = lerp(r.z + v, b?.[1] ?? 0, swim), n = r.id * 7 + i, bob = Math.sin(t * 1.7 + n) * 0.09, tired = smooth(HELP.calm, HELP.calm + 60, r.t) * 0.2, y = this.wash(x, z) - 0.95 + bob - tired, L = who(r.side, n), wave = (n + Math.floor(t / 3)) % 3 > 0;
       M.compose(P.set(x, y, z), Q.setFromEuler(E.set(-0.75, n * 1.9 + Math.sin(t * 0.5 + n) * 0.4, 0)), S); T.add(M, L, wave ? T.step(L.who, 'Wave', t * 0.7 + n * 0.3, true) : T.blend(L.who, 'rend', 'Idle', 0.5 + 0.5 * Math.sin(t * 3 + n)), T.step(L.who, 'Walk', t * 0.8 + n, true), d);
       if (spray && d < 180 && (n + Math.floor(t * 5)) % 5 === 0) fx.add({ x, y: this.wash(x, z) + 0.15, z, vx: Math.sin(n) * 0.8, vy: 0.9, vz: Math.cos(n) * 0.8, s0: 0.12, s1: 0.7, life: 0.7, kind: K.Spray, c: [0.9, 0.95, 1], a: 0.5, g: 5, wind: 0.2 });
     }
   }
-  /** Pied de l'échelle : le long du sauveteur, du côté des hommes à l'eau. */
-  private ship(s: PShip, r: Raft, k: number, n: number) { const q = (r.x - s.pos.x) * -s.fz + (r.z - s.pos.z) * s.fx > 0 ? 1 : -1, a = q * (s.spec.B * 0.5 + 1.6), f = (k - (n - 1) / 2) * 8; return [s.pos.x - s.fz * a + s.fx * f, s.pos.z + s.fx * a + s.fz * f] as const; }
   private hull(x: number, z: number, h: number, t: number, k: number) { const y = this.wash(x, z) + 0.1; if (this.n < BOATS) { const c = 2, dy = this.wash(x + Math.sin(h) * c, z - Math.cos(h) * c) - this.wash(x - Math.sin(h) * c, z + Math.cos(h) * c); M.compose(P.set(x, y, z), Q.setFromEuler(E.set(Math.atan2(dy, 2 * c), -h, Math.sin(t * 1.3 + k) * 0.06)), S); this.boat.setMatrixAt(this.n++, M); } return y; }
   private sit(r: Raft, T: Troupe, x: number, z: number, y: number, h: number, i: number, k: number, t: number, d: number, wave = false) { const f = [-1.9, 0.7, -0.6, 1.8, -0.6, 0.7][i], q = [0, 0, -0.4, 0, 0.4, 0.5][i], n = r.id * 5 + k * 6 + i, L = who(r.side, n); M.compose(P.set(x + Math.sin(h) * f + Math.cos(h) * q, y - 0.12, z - Math.cos(h) * f + Math.sin(h) * q), Q.setFromEuler(E.set(i < 2 && !wave ? 0.12 * Math.sin(t * 2.4) : 0, -h + (i < 2 && !wave ? Math.PI : i), 0)), S); T.add(M, L, wave && i % 2 ? T.step(L.who, 'Wave', t * 0.8 + n * 0.4, true) : i < 2 && !wave ? T.step(L.who, 'epaule') : T.step(L.who, 'Idle', t + n, true), T.step(L.who, 'Duck', 0.6), d); }
   dispose() { this.boat.removeFromParent(); this.boat.geometry.dispose(); this.boat.dispose(); }
