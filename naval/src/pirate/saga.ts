@@ -2,6 +2,7 @@
 // s'aguerrissent, les morts sont remplacés par des recrues. Aucun affichage ici (equipage.ts), aucune règle de combat (sim.ts lit `drill` et `stout`).
 import type { PShip, PWorld } from './sim';
 import type { Tally } from './stats';
+import type { Turn } from './royaume';
 import { spend } from './tresor';
 
 /** Réglages. */
@@ -25,7 +26,7 @@ export interface Unit {
 }
 /** Des marins : par batailles survécues, dont les figures. */
 export interface Crowd { men: number[]; fig: Figure[] }
-export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'île */ chests: number; /** pièces d'or à dépenser, ouvrages bâtis (travaux.ts) */ gold: number; built: string[]; /** navire où se trouve l'équipage du joueur, et ses anciens restés à terre faute de place */ aboard?: string; shore?: Crowd; dead: number; sunk: number; /** grands navires vaincus par ce camp : nom, nombre de fois */ prizes: Record<string, number>; /** dernières figures tombées */ graves: Grave[] }
+export interface Camp { u: Record<string, Unit>; /** coffres rapportés à l'île */ chests: number; /** pièces d'or à dépenser, ouvrages bâtis (travaux.ts) */ gold: number; built: string[]; /** navire où se trouve l'équipage du joueur, et ses anciens restés à terre faute de place */ aboard?: string; /** dernier tour du roi (royaume.ts) */ last?: Turn; shore?: Crowd; dead: number; sunk: number; /** grands navires vaincus par ce camp : nom, nombre de fois */ prizes: Record<string, number>; /** dernières figures tombées */ graves: Grave[] }
 /** Une tombe : nom, navire, batailles survécues, numéro de la bataille fatale. */
 export interface Grave { n: string; s: string; b: number; at: number }
 /** Une bataille au journal de bord. `win` : 1 victoire, -1 défaite. */
