@@ -66,3 +66,5 @@
 
 - 2026-12-27, touches du mode pirate (`touches.ts`) : une touche, une action. N ouvrait la liste des navires en plus du brûlot ; 7 seul la commande, jamais dans l’aventure. Liste ouverte : seules barre et voiles répondent. Entrée ne presse plus le dernier bouton touché. Une touche relâchée en pause ne reste plus collée. Une touche changée dans les réglages gagne, l’action chassée prend une lettre libre, et l’aide affiche la vraie. Clavier reconnu dès la première lettre déplacée. Nouvelles touches : les ajouter à `FIXED`, lire avec `canon`, afficher avec `label`. Chaque touche essayée dans un navigateur, pas sur l’ordinateur de Vincent.
 - 2026-12-27 : objectif « Le trésor de l'île » (razzia.ts, descente.ts, campview.ts) à la place des navires chargés d'or : débarquement à pied sur PC, depuis le navire sur téléphone.
+
+- 2026-12-27 : réunion de 26120bb, 4fb22d4, b982eac, c64c416, 6eb3e70, 407c683 et 7db60e2. 357 tests. `stays` (foot.ts) rend faux à terre, sur l'île au trésor.
