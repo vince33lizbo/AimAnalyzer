@@ -268,3 +268,10 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Une étape se juge sur son résultat (`done`), jamais sur les dégâts. Un échec adoucit le chapitre (`EASE`), rentrer au port ne coûte rien.
 - Sauvegardes : `merdefer.pirate.aventure` et `merdefer.pirate.aventure.saga`. L'ancienne `merdefer.pirate.saga` n'est plus lue ni effacée.
 - Reste : avis de Vincent sur la difficulté, essai sur un vrai iPhone et sur son PC.
+
+### Aventure : le bateau du joueur (`chantier.ts`, `bateau.ts`)
+- Un seul bateau, gardé dans `voyage().boat` : nom, coque (rang dans `HULLS`), niveau de six améliorations (`PARTS`). `Chapter.hull` est la coque conseillée : elle se débloque à ce chapitre et se paie. Coque en retard : `behind()` adoucit les ennemis comme un échec.
+- `tuned()` donne la fiche améliorée, `fit()` règle le navire à la mise à l'eau. Voiles : `look` (sails.ts), de la toile rapiécée à la rouge.
+- Or : `payday()` ajoute les prises aux coffres, même en cas de défaite. Les ouvrages de l'île ont un prix (`fee`) et un effet (`use`) pour le joueur ; `cost` reste le prix du roi.
+- Équilibre vu au banc (ordinateur aux commandes, peu d'essais) : Kraken et amiral demandent deux ou trois niveaux d'améliorations.
+- Reste : avis de Vincent sur les prix et la difficulté, essai sur un vrai iPhone.

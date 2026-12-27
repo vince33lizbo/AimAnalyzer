@@ -26,7 +26,7 @@ describe('îles pirates', () => {
   });
   test('l’or bâtit chaque ouvrage une seule fois ; le roi dépense le sien tout seul', () => {
     const c = freshSaga().camps[0]; expect(build(c, 'marche')).toBe(false); c.gold = 1000; expect(build(c, 'marche')).toBe(true); expect(build(c, 'marche')).toBe(false); expect(c.gold).toBe(600); reign(c); expect(has(c, 'quai')).toBe(true); expect(c.gold).toBe(0); c.gold = 1e5; reign(c); expect(c.built.length).toBe(WORKS.length);
-    saga().camps[0].gold = 700; expect(raise('phare')).toBe(false); expect(raise('quai')).toBe(true); expect(haven(0, 5).ships.length).toBe(4); const g = freshSaga(); g.camps[0].built = WORKS.map(w => w.id); const v = haven(0, 8, g), T = new Terrain(3200, [v.isle], v.flats, -60), m = v.ships[2]; for (const k of [-0.5, 0.5]) expect(-T.exact(m.s, v.at.z + m.f + k * m.spec.L)).toBeGreaterThan(m.spec.D * 0.6);
+    saga().camps[0].gold = 300; expect(raise('phare')).toBe(false); expect(raise('quai')).toBe(true); expect(haven(0, 5).ships.length).toBe(4); const g = freshSaga(); g.camps[0].built = WORKS.map(w => w.id); const v = haven(0, 8, g), T = new Terrain(3200, [v.isle], v.flats, -60), m = v.ships[2]; for (const k of [-0.5, 0.5]) expect(-T.exact(m.s, v.at.z + m.f + k * m.spec.L)).toBeGreaterThan(m.spec.D * 0.6);
   });
   test('un objectif rempli rapporte deux ou trois coffres, un objectif perdu aucun', () => { expect([0, 0.6, 1].map(bounty)).toEqual([0, 2, 3]); });
   test('le roi gagne de l’or même battu, et bâtit au fur et à mesure', () => {
