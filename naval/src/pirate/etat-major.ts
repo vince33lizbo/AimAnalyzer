@@ -3,7 +3,6 @@
 import { DEG, clamp, wrapPi } from '../sim/core';
 import { Ambush } from './embuscade';
 import { Court } from './garde';
-import { Tricks } from './ruses';
 import type { PShip, PWorld } from './sim';
 
 /** Placement des attaquants : écart entre deux voisins, ouverture au plus de part et d'autre du centre. */
@@ -20,8 +19,8 @@ export class Staff {
   /** bordées récentes du joueur : bâbord, tribord */ private fired = [0, 0]; private seen = 0; /** bord que sa flotte ennemie évite : 0, 1, ou rien */ learnt: 0 | 1 | null = null;
   /** navires qui feignent de fuir, et leur cible */ bait = new Map<PShip, { foe: PShip; until: number; near: number }>();
   private t = 0; private quiet = 6; private last = '';
-  /** embuscades derrière les îles */ readonly ambush: Ambush; /** le joueur et sa garde */ readonly court: Court; /** ruses du plus faible */ readonly tricks: Tricks;
-  constructor(private w: PWorld) { const say = (m: string, l: 0 | 1 | 2, q?: number) => this.say(m, l, q); this.ambush = new Ambush(w, say); this.court = new Court(w, say); this.tricks = new Tricks(w, say); }
+  /** embuscades derrière les îles */ readonly ambush: Ambush; /** le joueur et sa garde */ readonly court: Court;
+  constructor(private w: PWorld) { const say = (m: string, l: 0 | 1 | 2, q?: number) => this.say(m, l, q); this.ambush = new Ambush(w, say); this.court = new Court(w, say); }
   /** Une bordée part : on retient de quel bord le joueur aime tirer. */
   heard(s: PShip, side: 0 | 1, at: PShip | null = null) {
     if (s !== this.w.tally.me || s.ai) return; if (at && at.side !== s.side) this.court.point(at); this.fired[0] *= 0.88; this.fired[1] *= 0.88; this.fired[side]++; this.seen++;
@@ -38,7 +37,7 @@ export class Staff {
     for (const s of w.ships) { const T = s.alive ? s.ai?.target : null; if (T?.alive && !s.ai!.back) { const L = this.on.get(T); if (L) L.push(s); else this.on.set(T, [s]); } }
     for (const [T, L] of this.on) this.ring(T, L);
     for (const [s, b] of this.bait) if (!s.alive || !b.foe.alive || w.time > b.until + 25) this.bait.delete(s);
-    this.tricks.step(); this.court.step(); this.warn();
+    this.court.step(); this.warn();
   }
   /** Tenaille : les attaquants s'ouvrent en éventail autour d'une même proie, tournés vers sa poupe. Jamais face à face : ils se tireraient dessus. */
   private ring(T: PShip, L: PShip[]) {

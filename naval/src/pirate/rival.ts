@@ -5,7 +5,11 @@ import { ALL } from './fleet';
 export type Mood = 'fier' | 'colère' | 'panique';
 type Cue = 'salut' | 'gagné' | 'perdu' | 'vexé' | 'proche' | 'touche' | 'mâté' | 'mal' | 'pire' | 'ami' | 'feu' | 'repli' | 'fuite' | 'battu' | 'volé' | 'victoire' | 'retraite';
 const MOOD: Partial<Record<Cue, Mood>> = { perdu: 'colère', vexé: 'colère', mal: 'colère', pire: 'panique', repli: 'panique', battu: 'panique', volé: 'colère', retraite: 'panique' };
-export interface Who { name: string; short: string; /** couleurs du portrait : habit, perruque, peau */ look: [string, string, string]; hat: 'tricorne' | 'bicorne' | 'plume'; say: Record<Cue, string[]> }
+/** Visage : couleurs de l'habit, des cheveux et de la peau, puis le chapeau. */
+export interface Face { name: string; look: [string, string, string]; hat: 'tricorne' | 'bicorne' | 'plume' | 'bonnet' | 'bandana' | 'rien' }
+/** Celui qui parle ; `line` : réplique à afficher, prise par l'écran. */
+export interface Speaker { who: Face; line: { t: string; mood: Mood } | null }
+export interface Who extends Face { short: string; say: Record<Cue, string[]> }
 export const WHO: Who[] = [
   { name: 'Amiral de Grandmorgue', short: 'Grandmorgue', look: ['#2b4fa8', '#efece2', '#eec3a0'], hat: 'tricorne', say: {
     salut: ['Philibert de Grandmorgue. Retenez ce nom, il sera gravé sur votre épave.'], gagné: ['Encore vous ? Je croyais vous avoir laissé au fond.', 'Vous flottez de nouveau ! Quelle charmante erreur.'], perdu: ['Vous m’avez coulé, et ma perruque a rétréci. Vous allez payer les deux.', 'La dernière fois ne comptait pas : j’avais le soleil dans l’œil.'], vexé: ['La dernière fois, on nous a interrompus. Reprenons.'],
@@ -34,7 +38,7 @@ export const freshRival = (who = Math.floor(Math.random() * WHO.length), gone = 
 export function rivalMemory(): Memory { if (kept) return kept; try { const j = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (j?.v === 1 && WHO[j.who]) return (kept = { ...freshRival(j.who), ...j }); } catch { /* illisible ou stockage bloqué : nouvel amiral */ } return (kept = freshRival()); }
 function keep(m: Memory) { kept = m; try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* stockage bloqué : il s'en souvient le temps de la page */ } }
 
-export class Rival {
+export class Rival implements Speaker {
   ship: PShip; who: Who; /** réplique à afficher, prise par l'écran */ line: { t: string; mood: Mood } | null = null; private t = 0; private quiet = 4; private once = new Set<string>(); private seen = { oops: 0, burnt: 0, hit: 0, mast: 0, lost: 0 }; private over = false; private last = '';
   /** Remplace un grand navire du roi : la flotte garde son nombre. `me` : navire tenu par le joueur en ce moment. */
   constructor(private w: PWorld, private me: () => PShip, crew: (s: PShip) => void, private diff: number, giants = false, public m: Memory = rivalMemory(), private save: (m: Memory) => void = keep) {
