@@ -32,7 +32,7 @@ export class Ambush {
   private hideout(s: PShip, foes: PShip[], mx: number, mz: number) {
     const w = this.w, p = s.pos.clone(); let cx = 0, cz = 0; for (const o of foes) { cx += o.pos.x / foes.length; cz += o.pos.z / foes.length; } let best: { x: number; z: number; v: number } | null = null; const eyes = [...foes].sort((a, b) => a.id - b.id).filter((_, i) => i % Math.ceil(foes.length / 8) === 0);
     for (let r = 140; r <= 560; r += 60) for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2, x = s.pos.x + Math.sin(a) * r, z = s.pos.z - Math.cos(a) * r, far = Math.hypot(x - cx, z - cz); if (far < 240 || far > 900 || Math.hypot(x, z) > 720 || /* de notre côté de la bataille */ Math.hypot(x - mx, z - mz) > far) continue; if ([[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]].some(([u, v]) => w.land.depth(x + u, z + v) < 9)) continue;
+      const a = (i / 28) * Math.PI * 2, x = s.pos.x + Math.sin(a) * r, z = s.pos.z - Math.cos(a) * r, far = Math.hypot(x - cx, z - cz); if (far < 240 || far > 900 || Math.hypot(x - w.hub.x, z - w.hub.z) > 720 || /* de notre côté de la bataille */ Math.hypot(x - mx, z - mz) > far) continue; if ([[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]].some(([u, v]) => w.land.depth(x + u, z + v) < 9)) continue;
       p.set(x, 0, z); let n = 0; for (const o of eyes) if (w.hidden(p, o.pos)) n++; if (n < eyes.length * 0.5) continue; const v = n / eyes.length - r / 380 - far / 1100 + 0.45 * drive(a - w.windTo); if (!best || v > best.v) best = { x, z, v };
     } return best;
   }
