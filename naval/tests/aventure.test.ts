@@ -16,7 +16,7 @@ const H = 1 / 20;
 /** Une sortie prête à jouer, sans affichage ; le joueur ne fait rien tant qu'on ne le lui dit pas. */
 function sail(ch: Chapter, o: { near?: boolean; twist?: number; fails?: number } = {}) {
   const near = o.near ?? true, R = region(ch.place, { far: near ? 420 : undefined, keep: ch.keep, guard: ch.guard }), c = { ship: ch.ship[0], fight: 'guerre', diff: 0, hour: ch.hour, weather: ch.weather, isles: true, seed: 7, chapter: ch.id } as const, P = place(c, R.isles, { flats: R.flats, size: SPAN }), w = P.w; let me = launch(w, ch, R, near);
-  const host = { c, w, get p() { return me; }, lock: null, foot: null, fires: null as Brulots | null, hud: { say() {}, choose() {} }, board(s: PShip) { me = s; s.ai = null; } }, war = new Armada(host as never, c.ship); if (ch.fires) host.fires = new Brulots(w, 0); const muster = new Muster(freshSaga(), w, () => 0.5, me), fort = bastion(w, ch, R), S = new Sortie(ch, { w, war, me: () => me, region: R, seed: 7, twist: o.twist, fails: o.fails, muster, fort, trip: !near, take: s => war.take(s) });
+  const host = { c, w, get p() { return me; }, lock: null, foot: null, fires: null as Brulots | null, hud: { say() {}, choose() {} }, board(s: PShip) { me = s; s.ai = null; } }, war = new Armada(host as never, c.ship); if (ch.fires) host.fires = new Brulots(w, 0); const muster = new Muster(freshSaga(), w, () => 0.5, me), fort = bastion(w, ch, R), S = new Sortie(ch, { w, war, me: () => me, region: R, seed: 7, twist: o.twist, fails: o.fails, muster, fort, trip: !near });
   const run = (t: number, each?: () => void) => { let r = 0; for (let i = 0; i < t / H && !r; i++) { P.env.step(H); each?.(); w.advance(H); r = S.step(H); w.events.length = w.notes.length = 0; } return r; }; return { S, w, war, muster, R, run, me: () => me };
 }
 beforeEach(() => { const m = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } }); restart(); });
@@ -41,8 +41,11 @@ describe('aventure pirate', () => {
     const a = sail(byId('percepteur')); a.run(1); a.me().pos.set(a.R.home.x, 0, a.R.home.z); expect(a.run(9, () => { a.me().sail = 0; a.me().u = 0; })).toBe(-1); expect(a.S.fled).toBe(true);
     const k = sail(byId('kraken')); k.run(1); k.w.tally.beast.dead = { t: 1, by: null }; k.run(1); expect(k.w.ships.some(s => /Grandmorgue/.test(s.name) && s.alive)).toBe(true); expect(k.S.spot?.name).toBe('Notre île'); k.me().pos.set(k.R.home.x, 0, k.R.home.z); expect(k.run(2)).toBe(1); expect(k.w.ships.some(s => /Grandmorgue/.test(s.name) && s.alive)).toBe(true);
   }, 30000);
-  test('le fort de la Passe peut rester debout : prendre le navire enchaîné suffit', () => {
-    const { S, run, me } = sail(byId('passe')), q = S.marks[0]; expect(run(12, () => { me().guard = 0; if (me() !== q) me().pos.set(q.pos.x - 30, 0, q.pos.z); else { q.u = 0; q.sail = 0; } })).toBe(0); expect(me()).toBe(q); expect(S.fort!.fallen).toBe(false); q.guard = 0; q.pos.set(200, 0, -330); expect(run(2)).toBe(1); expect(S.fort!.fallen).toBe(false);
+  test('le fort de la Passe peut rester debout : libérer le navire et l’escorter suffit, sans quitter le sien', () => {
+    const { S, run, me, war } = sail(byId('passe')), q = S.marks[0], own = me(); own.guard = 0; expect(run(12, () => own.pos.set(q.pos.x - 30, 0, q.pos.z))).toBe(0); expect(me()).toBe(own); expect(q.ai!.order.wait).toBe(false); q.guard = 0; q.pos.set(200, 0, -330); expect(run(2)).toBe(1); expect(S.fort!.fallen).toBe(false); expect(war.choices()).toEqual([]);
+  });
+  test('le joueur n’a que son bateau : coulé, la sortie est perdue même s’il reste des alliés', () => {
+    const { run, me, war, w } = sail(byId('harpons')), own = me(); expect(war.mates().length).toBeGreaterThan(1); expect(war.choices()).toEqual([]); war.take(war.mates()[0]); expect(me()).toBe(own); own.lose(w); expect(run(6)).toBe(-1); expect(me()).toBe(own); expect(war.mates().length).toBeGreaterThan(0);
   });
   test('sur ordinateur, le lieu attend l’arrivée du joueur', () => {
     const { S, run, me, w } = sail(byId('marchand'), { near: false }), m = w.ships.find(s => s.name === 'La Bonne Affaire')!, x = m.pos.x; expect(S.goal).toMatch(/^Cap sur/); run(20); expect(m.pos.x).toBeCloseTo(x, 0); expect(S.time).toBe(0); me().pos.set(-100, 0, -330); run(20); expect(S.goal).toMatch(/marchand/); expect(m.pos.x).toBeGreaterThan(x + 20);
