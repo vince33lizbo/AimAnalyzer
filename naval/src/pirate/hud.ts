@@ -66,7 +66,7 @@ export class PHud {
     const off = s.heading - w.windTo, v = Math.round((drive(off, L) - 1) * 100), T = g.lock && g.lock.side > 0 ? g.lock : null, q = T ? gage(s.pos, T.pos, w.windTo) : 0; txt(this.E.va, point(off)); txt(this.E.vp, `Vitesse ${v > 0 ? '+' : ''}${v} %`); this.E.vp.style.color = tone(1 + v / 100); txt(this.E.vg, q > 0.5 ? 'Avantage du vent' : q < -0.5 ? 'L’ennemi a le vent' : ''); this.E.vg.className = q > 0 ? 'g' : 'r';
   }
   show(b: boolean) { this.el.hidden = !b; /* aventure : on n'a que le sien */ this.E.other.style.display = this.g.c?.chapter ? 'none' : ''; this.foe.hush(); const W = !!this.g.war; this.el.classList.toggle('guerre', W); this.E.fl0.hidden = this.E.carte.hidden = !W; this.E.ord.hidden = this.E.choix.hidden = true; this.E.pan.hidden = true; this.ended = false; this.logs.forEach(l => l.e.remove()); this.logs = []; this.ptr.clear(); this.E.roue.classList.remove('on'); this.hint = b ? (this.g.quest ? 14 : 9) : 0; this.E.goal.hidden = !this.g.quest; this.E.mer.hidden = !this.g.c?.chapter; this.briefT = 0; this.E.brief.hidden = this.E.gm.hidden = true; }
-  private briefT = 0;
+  private briefT = 0; /** objectif, conseil ou message déjà à lire : ceux qui ne pressent pas attendent leur tour */ get reading() { return this.briefT > 0 || this.hint > 6.3 || this.msgT > 0; }
   /** Le scénario et l'objectif, au début, sans bloquer le jeu. */
   brief(q: Mission) { const E = this.E; txt(E.b0, q.title); txt(E.b1, q.intro); txt(E.b2, q.goal); E.brief.hidden = false; this.briefT = Math.max(7.5, (q.intro.length + q.goal.length) * 0.045); }
   /** Repère doré : le navire de l'objectif le plus proche. */
