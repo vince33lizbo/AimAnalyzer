@@ -68,3 +68,7 @@
 - 2026-12-27 : objectif « Le trésor de l'île » (razzia.ts, descente.ts, campview.ts) à la place des navires chargés d'or : débarquement à pied sur PC, depuis le navire sur téléphone.
 
 - 2026-12-27 : réunion de 26120bb, 4fb22d4, b982eac, c64c416, 6eb3e70, 407c683 et 7db60e2. 357 tests. `stays` (foot.ts) rend faux à terre, sur l'île au trésor.
+
+- 2026-12-27 : réunion de f688d60 (naufrage à terre) et 6ed6236 (chavirage, `KEEL`). 359 tests.
+
+- 2026-12-27 : réunion de 72e2409 et bba6a0e (missions qui restent ouvertes). Chavirage : seule la correction `KEEL` est gardée dans sim.ts, `hold` par beau temps retiré. 363 tests.
