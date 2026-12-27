@@ -1,8 +1,9 @@
 // Mode pirate : l'équipage à l'écran, au bilan de fin de bataille et avant de partir. Tout se fait seul, le joueur n'a rien à gérer.
 import './equipage.css';
 import { h } from '../ui/dom';
-import { type Fate, type Figure, type Muster, RANKS, ROLES, SAGA, type Unit, drill, perks, rank, saga, stout } from './saga';
+import { boarding, type Fate, type Figure, type Muster, RANKS, ROLES, SAGA, type Unit, drill, perks, rank, stout } from './saga';
 import type { PShip } from './sim';
+import type { PSpec } from './specs';
 import type { Kid } from './bilan';
 const nf = (n: number) => Math.round(n).toLocaleString('fr-FR'), s = (n: number) => (n > 1 ? 's' : ''), fights = (n: number) => (n ? `${n} bataille${s(n)}` : 'première bataille');
 /** Cinq crans : l'expérience d'un équipage, lisible d'un coup d'œil. */
@@ -32,7 +33,7 @@ export function crewTab(m: Muster, me: PShip, held: Iterable<PShip>): Kid[] {
     h('section', {}, h('h3', {}, 'Équipages les plus aguerris'), h('ul.bprises', {}, ...best.map(([q, f]) => h('li', {}, h('b', {}, q.name, stripes(f.u)), h('span', {}, `${m.camp(q) ? 'Marine du roi' : 'Pirates'}, ${RANKS[f.after].toLowerCase()}${f.u.sunk ? `, ${f.u.sunk} navire${s(f.u.sunk)} vaincu${s(f.u.sunk)}` : ''}`)))))];
 }
 /** Équipage qui attend à bord du navire `name`, avant de partir. */
-export function waiting(id: string, name: string): HTMLElement {
-  const u = saga().camps[0].u[name]; if (!u || u.id !== id) return h('div.fld.attend', {}, h('span.lab', {}, 'Votre équipage'), h('p.dim', {}, 'Des novices. Les survivants s’aguerrissent à chaque bataille : ils rechargent plus vite, visent mieux et réparent mieux. L’équipage du roi aussi.'));
-  const old = [...u.fig].sort((a, b) => b.b - a.b).slice(0, 4); return h('div.fld.attend', {}, h('span.lab', {}, 'Votre équipage'), h('p', {}, h('b', {}, RANKS[rank(u)]), stripes(u), h('span.dim', {}, u.b ? ` ${u.b} bataille${s(u.b)} de suite à flot` : ' Navire neuf')), gains(u), h('ul', {}, ...old.map(f => person(f, fights(f.b)))));
+export function waiting(sp: PSpec): HTMLElement {
+  const { u, ashore } = boarding(sp.id, sp.name, sp.crew), new_ = !u.men.slice(1).some(n => n > 0); if (new_) return h('div.fld.attend', {}, h('span.lab', {}, 'Votre équipage'), h('p.dim', {}, 'Des novices. Les survivants s’aguerrissent à chaque bataille : ils rechargent plus vite, visent mieux et réparent mieux. Ils vous suivent quand vous changez de bateau. L’équipage du roi progresse aussi.'));
+  const old = u.fig.filter(f => f.b > 0).sort((a, b) => b.b - a.b).slice(0, 4); return h('div.fld.attend', {}, h('span.lab', {}, 'Votre équipage'), h('p', {}, h('b', {}, RANKS[rank(u)]), stripes(u), h('span.dim', {}, u.b ? ` Navire à flot depuis ${u.b} bataille${s(u.b)}` : ' Navire neuf')), gains(u), h('p.dim', {}, `Vos marins vous suivent : ${nf(u.men[0])} recrue${s(u.men[0])} sur ${nf(sp.crew)}${ashore ? `, ${nf(ashore)} ancien${s(ashore)} à terre faute de place` : ''}.`), h('ul', {}, ...old.map(f => person(f, fights(f.b)))));
 }

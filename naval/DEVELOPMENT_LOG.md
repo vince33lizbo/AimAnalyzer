@@ -56,3 +56,6 @@
 
 ## 2026-12-26 (soir) : spectacle sur ordinateur, deuxième vague
 `fracas.ts` : fumée par canon portée par le vent, explosions en chaîne, fort en pierre, eau du Kraken, flou. Chargé avec le fichier riche, donc jamais sur téléphone. Mesures dans `TEST_REPORT.md` : aucun réglage à baisser.
+- 2026-12-26 : réunion du spectacle PC (3f5a551), des noms des amiraux et de l'équilibre refait (c30beea), des embuscades (b88d17c). 305 tests.
+
+- 2026-12-27 : réunion de l'équipage qui suit le joueur d'un bateau à l'autre (130b329). 307 tests.
