@@ -108,7 +108,7 @@ export class Desk {
       if (this.goal) { const d = wrapPi(this.goal() - p.yaw); p.yaw = (p.yaw + d * (1 - Math.exp(-dt * 8)) + TAU) % TAU; if (Math.abs(d) < 0.02) this.goal = null; }
       if (this.firing && (this.fireT -= dt) <= 0) { this.fireT = 0.2; const B = p.battery(); if (B.bear > 0 ? B.ok > 0 : B.load > 0 && B.load === B.all) p.fire(); /* feu roulant : chaque pièce part dès qu'elle est prête */ }
     }
-    if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${keyName('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.guns(B.q); this.reveal(B.bear); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
+    if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${keyName('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.guns(B.q); this.reveal(); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
   }
   private guns(q: number) { const s = this.p.p, L = s.guns.filter(g => g.s === q || g.m).sort((a, b) => a.f - b.f || a.y - b.y), E = this.pips; while (E.childElementCount < L.length) E.append(h('i')); while (E.childElementCount > L.length) E.lastElementChild!.remove(); L.forEach((g, i) => { const e = E.children[q ? i : L.length - 1 - i] as HTMLElement, k = g.ok ? clamp(1 - g.cd / s.spec.reload, 0, 1) : 0; e.className = !g.ok ? 'hs' : k >= 1 ? 'ok' : ''; e.style.setProperty('--k', k.toFixed(2)); }); }
   /** Début de partie : appelé après la mise en place. */
@@ -119,13 +119,12 @@ export class Desk {
   private plain() { Object.assign(this.p.lens, { base: 55, fov: 20, far: 1, shadow: 0, helm: 0 }); this.p.onView = null; }
   /** Le capitaine, c'est vous : l'homme de barre et les marins trop près de l'œil ne sont pas dessinés. */
   private clear() { const p = this.p; if (p.lens.helm >= 0.5) p.view.models.get(p.p.id)?.part(p.p.local(this.g.engine.cam.position, V)); }
-  // ------- Écran épuré : chaque élément n'apparaît que lorsqu'il sert -------
+  // ------- Écran épuré : en haut, chaque cadre n'apparaît que lorsqu'il sert ; le bas reste toujours affiché -------
   private seen = new Map<string, { v: string; t: number }>();
   /** Vrai pendant `hold` secondes après un changement de `v`. */
   private fresh(k: string, v: string, hold: number) { const o = this.seen.get(k); if (!o) { this.seen.set(k, { v, t: this.age - 99 }); return false; } if (o.v !== v) { o.v = v; o.t = this.age; } return this.age - o.t < hold; }
-  private reveal(bear: number) {
-    const p = this.p, s = p.p, c = p.hud.el.classList, intro = this.age < 9, turn = this.fresh('barre', String(Math.round(s.helm)), 1.5) || s.helm !== 0;
-    c.toggle('v-voiles', this.fresh('voiles', String(s.sail), 3) || turn || intro); c.toggle('v-arme', bear > 0 || p.zoom || this.fresh('boulet', p.ammo, 3) || this.fresh('pompe', String(s.repair), 3) || intro);
+  private reveal() {
+    const p = this.p, s = p.p, c = p.hud.el.classList, intro = this.age < 9;
     c.toggle('v-moi', this.fresh('coups', `${s.holes.length}/${s.gunsOk}/${s.masts.filter(m => m.top >= m.h - 0.1).length}`, 7) || s.leaking > 0 || s.flood > 0.03 || s.repair); c.toggle('v-lui', !!p.aim.ship || (p.zoom && !!p.lock)); c.toggle('v-flotte', intro || !!p.war && this.fresh('ordre', p.war.order + p.war.left(0) + '/' + p.war.left(1), 5));
   }
   // ------- Affichage -------

@@ -59,3 +59,5 @@
 - 2026-12-26 : réunion du spectacle PC (3f5a551), des noms des amiraux et de l'équilibre refait (c30beea), des embuscades (b88d17c). 305 tests.
 
 - 2026-12-27 : réunion de l'équipage qui suit le joueur d'un bateau à l'autre (130b329). 307 tests.
+
+- 2026-12-27, PC : la barre du bas (roue, voiles, canons, brûlot) ne disparaît plus selon l’angle (`pc.css`, `reveal` dans `pc.ts`), demande de Vincent. Seuls les cadres du haut restent discrets. Vu sous quatre angles en 1920 × 1080, sans carte graphique ; à pied et suite complète des essais non refaits.
