@@ -154,9 +154,13 @@ export class AI {
     for (const q of [1, 0] as const) {
       let all = 0, up = 0, mort = false; for (const g of s.guns) if (g.ok) { if (g.m) mort ||= g.cd <= 0; else if (g.s === q) { all++; if (g.cd <= 0) up++; } } const guns = up >= Math.max(1, all * 0.6); if (!guns && !mort) continue; let B: PShip | null = null, bv = 1e9, bd = 0;
       for (const o of foes) { const dx = o.pos.x - s.pos.x, dz = o.pos.z - s.pos.z, d = Math.hypot(dx, dz); if (d > R) continue; const b = Math.atan2(dx, -dz), off = Math.abs(wrapPi(b - s.heading - ((q ? 1 : -1) * Math.PI) / 2)), bomb = mort && d > MORTAR.min + 10 && d < MORTAR.max - 10 && off < ARC * 1.2; if (!bomb && (!guns || off > ARC * 0.85)) continue; const v = (d * (o === T ? 0.5 : 1) * (1 + off * 0.5)) / (1 + 0.6 * this.wit * raking(b + Math.PI, o.heading)); if (v >= bv) continue; if (!bomb && this.friend(s, o, w, dx, dz, d)) { if (o === T && !this.back) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } B = o; bv = v; bd = d; }
-      if (!B) continue; if (!mort && w.blocked(s, q, { ship: B, x: 0, y: B.spec.D * 0.7, f: 0 })) { this.hush = 0.5; if (B === T) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } if (B === T) this.shut = null;
+      if (!B) { if (guns) this.sinkBoat(s, w, q); continue; } if (!mort && w.blocked(s, q, { ship: B, x: 0, y: B.spec.D * 0.7, f: 0 })) { this.hush = 0.5; if (B === T) { this.shut = T; this.t = Math.min(this.t, 1.5); } continue; } if (B === T) this.shut = null;
       const L = B.spec.L, p = this.mark(s, B, bd, w); this.hush = 0.25; w.broadside(s, q, { ship: B, x: 0, y: p.y, f: p.f }, p.ammo, this.skill * (1 + 0.9 * clamp((26 - L) / 14, 0, 1) * clamp(bd / 160, 0.3, 1)));
     }
+  }
+  /** Rien d'autre à portée : les capitaines sans pitié tirent sur les canots d'en face. */
+  private sinkBoat(s: PShip, w: PWorld, q: 0 | 1) {
+    if (!w.rescue?.boats.length || this.trait.care >= 0.9) return; for (const b of w.rescue.boats) { if (b.side === s.side) continue; const dx = b.x - s.pos.x, dz = b.z - s.pos.z, d = Math.hypot(dx, dz); if (d > 150 || d < 20 || Math.abs(wrapPi(Math.atan2(dx, -dz) - s.heading - ((q ? 1 : -1) * Math.PI) / 2)) > ARC * 0.8 || this.friend(s, s, w, dx, dz, d)) continue; const l = (b.u * d) / 190; this.hush = 0.5; w.broadside(s, q, { ship: null, x: b.x + Math.sin(b.h) * l, y: 0.5, f: -(b.z - Math.cos(b.h) * l) }, 'boulet', this.skill * 1.5); return; }
   }
   /** Où pointer, et avec quoi : enfilade par la poupe, mitraille sur un équipage affaibli, chaînes sur qui s'enfuit, acharnement au même endroit de la coque. */
   private mark(s: PShip, B: PShip, d: number, w: PWorld): { y: number; f: number; ammo: Ammo } {
