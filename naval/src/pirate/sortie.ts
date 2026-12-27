@@ -6,7 +6,7 @@ import { ALL } from './fleet';
 import { FORT, Fort } from './fort';
 import { GENS, type Line } from './gens';
 import { GUARD, HOME_R, KEEP, LIEUX, type Region } from './monde';
-import type { Berth, Mission } from './quest';
+import type { Home, Mission } from './quest';
 import type { Muster } from './saga';
 import type { PShip, PWorld } from './sim';
 import type { Armada } from './war';
@@ -21,7 +21,7 @@ const EASE = 0.13;
 export const helpless = (s: PShip) => s.rig < GRAB.rig || s.steer < GRAB.steer;
 /** Hors de combat, de n'importe quelle manière : coulé, rendu, pris à l'abordage ou au harpon. */
 export const done = (s: PShip) => !s.alive || s.side !== 1;
-export type Spot = Berth;
+export type Spot = Home;
 export type Setup = { w: PWorld; war: Armada; me: () => PShip; region: Region; seed: number; fails?: number; twist?: number; muster?: Muster | null; fort?: Fort | null; /** trajet complet depuis le port, avec ses rencontres (ordinateur) */ trip?: boolean; touch?: boolean; /** fait monter le joueur sur un autre navire */ take?: (s: PShip) => void };
 
 /** Le navire du joueur, au port ou près du lieu, tourné vers lui. Sur téléphone (`near`), on part plus près. */

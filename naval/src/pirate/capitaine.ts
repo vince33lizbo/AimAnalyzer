@@ -45,7 +45,7 @@ export class AI {
   intent(me: PShip | null) { const [you, other] = SAY[this.back ? 'repli' : this.plan]; return this.target === me ? you : other(this.target?.name ?? 'l’ennemi'); }
 
   step(s: PShip, w: PWorld, dt: number) {
-    this.temper ??= temper(s); this.hush -= dt; const way = this.order.to; if (this.order.wait) { this.plan = 'guet'; s.helm = 0; s.sail = 0; return; } const foes = w.ships.filter(o => o.side !== s.side && o.alive && !o.out);
+    this.temper ??= temper(s); this.hush -= dt; const way = this.order.to; if (this.order.wait) { this.plan = 'guet'; s.helm = 0; s.sail = 0; return; } /* sorti de la bataille : il s'en va sans tirer */ const foes = s.out ? [] : w.ships.filter(o => o.side !== s.side && o.alive && !o.out);
     if (!foes.length) { this.target = null; const h = w.away(s) ?? (way ? Math.atan2(way.x - s.pos.x, -(way.z - s.pos.z)) : s.heading); s.helm = clamp(wrapPi(h - s.heading) * 2.2, -1, 1); s.sail = way ? (this.order.pace ?? 1) : 0.5; return; }
     if ((this.t -= dt) < 0 || !this.target?.alive || this.target.side === s.side || this.target.out) this.choose(s, w, foes);
     if (!way && this.away(s, w, foes, dt)) return;

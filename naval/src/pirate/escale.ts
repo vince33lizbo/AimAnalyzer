@@ -46,7 +46,7 @@ export class Escale {
   async open(side: 0 | 1, progress: (p: number, t: string) => void) { this.loading = true; try { await this.setup(side, progress); } finally { this.loading = false; } }
   private async setup(side: 0 | 1, progress: (p: number, t: string) => void) {
     const tick = () => new Promise(r => setTimeout(r, 30)), g = this.g; if (this.active) this.close(); this.side = side; progress(0.2, side ? 'On approche de l’île du roi' : 'Terre en vue'); await Promise.all([tick(), loadMen()]);
-    const hv = (this.hv = haven(side, view.touch ? 5 : 8, undefined, side ? null : band())), windDir = 2.2, sea = { wind: 5, windDir, swell: 0.35, swellDir: 0.5, swellLen: 70 }, terrain = new Terrain(3200, [hv.isle], hv.flats, -60), sky = { cover: 0.32, storm: 0, vis: 26000, cirrus: 0.5 };
+    const hv = (this.hv = haven(side, view.touch ? 5 : 8, undefined, undefined, side ? null : band())), windDir = 2.2, sea = { wind: 5, windDir, swell: 0.35, swellDir: 0.5, swellLen: 70 }, terrain = new Terrain(3200, [hv.isle], hv.flats, -60), sky = { cover: 0.32, storm: 0, vis: 26000, cirrus: 0.5 };
     this.env = new World({ seed: 4, sea, vis: sky.vis, terrain, hour: side ? 10.2 : 17.3 }); this.env.dayRate = 0; this.w = new PWorld(this.env.ocean, terrain, 5); this.w.windTo = windDir;
     for (const m of hv.ships) { const q = this.w.add(m.spec.id, side, m.name, hv.at.x + m.s, hv.at.z + m.f, m.h); q.sail = 0; q.set = 0; }
     progress(0.5, 'On jette l’ancre'); await tick(); g.audio.hush(); g.audio.alarm(null); paint(true); g.stage(this.env, sky, sea); this.own = new Set(g.view.root.children); g.guest = this; this.view = new PView(g.view, this.w, g.audio, (x, z) => this.env.ocean.height(x, z, 1)); this.settle(); this.build(); this.people();

@@ -2,8 +2,8 @@
 import { Rng } from '../sim/core';
 import type { Isle } from '../sim/terrain';
 import type { PConfig } from './game';
-import type { Mood, Who } from './rival';
 import { type PShip, type PWorld, lure } from './sim';
+import type { Speaker } from './rival';
 import { captain, hasCaptain } from './tales';
 import type { Armada } from './war';
 
@@ -23,13 +23,13 @@ export function draw(c: Pick<PConfig, 'seed' | 'quest'>, last: QuestId | null = 
 /** Îles qui laissent la route libre au convoi ; nul : le lieu habituel. */
 export function shores(id: QuestId, seed: number): Isle[] | null { if (id !== 'convoi' && id !== 'butin') return null; const k = id === 'convoi' ? 1 : -1, I = (x: number, z: number, r: number, h: number, s: number): Isle => ({ x, z: z * k, r, h, seed: s, kind: 'tropical' }); return [I(1080, 420, 400, 150, 3 + (seed % 5)), I(-1130, 480, 430, 170, 11 + (seed % 7)), I(80, -1330, 540, 210, 17)]; }
 /** Nom à mettre dans une phrase : « l’amiral de Grandmorgue », « HMS Lyme ». */
-const nom = (s: PShip) => s.name.replace(/^A(?=mirale? )/, 'l’a'), elle = (s: PShip) => /^Amirale /.test(s.name);
+export const nom = (s: PShip) => s.name.replace(/^A(?=mirale? )/, 'l’a'), elle = (s: PShip) => /^Amirale /.test(s.name);
 const big1 = (t: string) => t[0].toUpperCase() + t.slice(1), who = (s: PShip | undefined) => (s && hasCaptain(s.spec.id) ? captain(s) : null);
 
 /** Ce que l'écran montre d'un but de bataille, et ce que la partie lui demande. */
-export interface Mission { id: string; title: string; intro: string; goal: string; limit: number; /** secondes restantes, puis en clair */ left: number; clock: string; progress: string; /** navires au cœur du but, et ceux encore en jeu */ marks: PShip[]; live: PShip[]; reward: number; cues: { msg: string; lvl: 0 | 1 | 2 }[]; over: { win: boolean; title: string; text: string } | null; /** lieu où aller, en doré, et port où l'on est à l'abri, en vert */ spot?: Berth | null; home?: Berth | null; /** quelqu'un parle : portrait et réplique, effacée une fois montrée */ voice?: { who: Pick<Who, 'name' | 'look' | 'hat'>; line: { t: string; mood: Mood } | null } | null; step(dt: number): number }
-/** Un lieu en mer : on y est à moins de `r` mètres. */
-export interface Berth { x: number; z: number; r: number; name: string }
+export interface Mission { id: string; title: string; intro: string; goal: string; limit: number; /** secondes restantes, puis en clair */ left: number; clock: string; progress: string; /** navires au cœur du but, et ceux encore en jeu */ marks: PShip[]; live: PShip[]; reward: number; cues: { msg: string; lvl: 0 | 1 | 2 }[]; over: { win: boolean; title: string; text: string } | null; /** lieu où aller, en doré */ spot?: Home | null; /** où rentrer : repère vert à l'écran, ancre sur la carte ; c'est la mission qui juge l'arrivée */ home?: Home | null; /** quelqu'un parle : portrait et bulle ; l'écran prend `line` */ voice?: Speaker | null; step(dt: number): number }
+/** Lieu à rejoindre, et rayon où l'on est arrivé. */
+export interface Home { x: number; z: number; r: number; name: string }
 export class Quest implements Mission {
   title = ''; intro = ''; /** consigne, en une phrase */ goal: string; limit: number; time = 0; /** navires au cœur de l'objectif */ marks: PShip[] = []; over: { win: boolean; title: string; text: string } | null = null;
   /** réussite : 0 si perdu, sinon de 0,6 à 1 */ reward = 0; /** annonces à faire au joueur */ cues: { msg: string; lvl: 0 | 1 | 2 }[] = []; private safe = 0; private dead = 0; private need = 0; private start = 0; private seen = new Set<PShip>(); private told = 0; private way = 1;

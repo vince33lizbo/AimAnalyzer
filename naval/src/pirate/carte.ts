@@ -3,7 +3,7 @@ import { Terrain } from '../sim/terrain';
 import { app } from '../ui/view';
 import { CHAPTERS, type Chapter } from './chapitres';
 import { KEEP, LIEUX, type Lieu, type LieuId, region } from './monde';
-import type { Berth } from './quest';
+import type { Home } from './quest';
 /** Carré de mer dessiné : centre et demi-côté (m). */
 const MID = { x: 0, z: 1050 }, HALF = 1980, INK = '#3b2414', RED = '#b3261a';
 let paper: HTMLCanvasElement | null = null;
@@ -18,7 +18,7 @@ function sheet() {
   q.putImageData(I, 0, 0); return (paper = c);
 }
 export interface Dot { x: number; z: number; h: number; col: string; me?: boolean }
-export interface View { /** chapitre en cours : indice, et le chapitre joué */ at: number; ch: Chapter | null; /** en mer, repère de la mer : navires, destination, port */ dots?: Dot[]; spot?: Berth | null }
+export interface View { /** chapitre en cours : indice, et le chapitre joué */ at: number; ch: Chapter | null; /** en mer, repère de la mer : navires, destination, port */ dots?: Dot[]; spot?: Home | null }
 /** Dessine la carte dans un canevas carré. */
 export function drawMap(c: HTMLCanvasElement, v: View) {
   const x = c.getContext('2d')!, N = c.width, k = N / 2 / HALF, u = N / 620, X = (a: number) => N / 2 + (a - MID.x) * k, Y = (b: number) => N / 2 + (b - MID.z) * k, font = getComputedStyle(app).fontFamily; x.imageSmoothingEnabled = true; x.drawImage(sheet(), 0, 0, N, N); x.lineCap = 'round'; x.textAlign = 'center';
