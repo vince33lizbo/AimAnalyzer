@@ -37,3 +37,13 @@
 #pir .rep.vise{color:#ffd36a;font-weight:600}
 @media (prefers-reduced-motion:reduce){#pir .scene{animation:none}}
 #pir .plan{display:flex;flex-direction:column;border-top:1px solid rgba(240,196,105,.25);margin-top:4px;padding-top:3px;font-size:11px;line-height:14px}#pir .plan b,#pir .plan span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}#pir .plan b{opacity:.75}#pir .plan.r span{color:#ff9a7a}@container (max-height:480px){#pir .plan{font-size:10px;line-height:12px;margin-top:2px;padding-top:2px}#pir .plan b{display:none}#pir .lui canvas{height:42px!important;object-fit:contain}}
+
+/* choix du combat */
+.combats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.combat{grid-column:span 2;min-height:clamp(150px,32cqh,300px);padding:0;border:1px solid var(--line);border-radius:6px;background:#0b1a22 center/cover;display:flex;align-items:flex-end;text-align:left;overflow:hidden}
+.combat:nth-child(-n+2){grid-column:span 3}
+.combat>span{width:100%;padding:34px 14px 12px;background:linear-gradient(transparent,rgba(4,10,14,.86) 45%)}
+.combat b{display:block;font-size:20px;line-height:1.2}.combat span span{display:block;font-size:13px;line-height:1.4;color:#c9d3d8;margin-top:3px}
+.combat:hover,.combat:focus-visible{border-color:var(--amb)}.combat:hover b,.combat:focus-visible b{color:var(--amb)}
+@container (max-width:560px){.combats{grid-template-columns:1fr}.combat,.combat:nth-child(-n+2){grid-column:auto;min-height:150px}}
+.reglages{margin-bottom:15px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.reglages summary{padding:12px 2px;cursor:pointer}
