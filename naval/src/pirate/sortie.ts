@@ -99,7 +99,7 @@ export class Sortie implements Mission {
     const w = this.w, on = new Map<PShip, PShip>(); for (const q of w.ropes) if (q.state === 'prise' && !q.dead) { const { from: a, to: b } = q; if (a.side === b.side || !a.alive || !b.alive || a.fuse || b.fuse) continue; /* la prise est toujours l'impuissant des deux */ if (helpless(b) && !helpless(a)) on.set(b, a); else if (helpless(a) && !helpless(b)) on.set(a, b); }
     for (const [s] of this.held) if (!on.has(s)) this.held.delete(s);
     for (const [s, by] of on) { const h = this.held.get(s) ?? { t: 0, said: false }, need = s.side ? GRAB.us : this.marks.includes(s) ? GRAB.kept : GRAB.them, me = this.me; h.t += dt; this.held.set(s, h); if (!h.said) { h.said = true; if (s === me) this.tell(`${by.name} vous tient ! Coupez les cordes ou vous êtes pris`, 2); else if (by === me) this.tell(`${s.name} ne peut plus manœuvrer : tenez-le au harpon !`, 1); else if (this.marks.includes(s) && !s.side) this.tell(`${by.name} emporte ${s.name} ! Chassez-le`, 2); }
-      if (h.t < need) continue; this.held.delete(s); s.struck = true; s.sail = 0; s.sunkBy = by; w.emit({ t: 'rend', ship: s }); w.note(s, `est pris au harpon par ${by.name}`, 2); w.cut(s); if (s.side) this.found += s.gold; }
+      if (h.t < need) continue; this.held.delete(s); s.struck = true; s.sail = 0; s.sunkBy = by; w.emit({ t: 'rend', ship: s }); w.note(s, `est pris au harpon par ${by.name}`, 2); w.cut(s); if (s.side) { this.found += s.gold; s.gold = 0; } }
   }
 }
 /** Ce qu'on croise en route, sur ordinateur : une seule chose par sortie, jamais obligatoire. */
