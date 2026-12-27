@@ -267,7 +267,7 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `PWorld.hub` : centre dont les capitaines ne s'éloignent pas trop, (0, 0) par défaut.
 - Le faible contre le fort (`DAVID` dans capitaine.ts, jugement 0,7 au moins, donc pas en facile) : face à un navire 1,7 fois plus fort ou davantage, il reste de 170 à 290 m et le harcèle (`harcèle`) : de loin un petit est dur à toucher, un géant ne se rate pas. Mesuré, deux petits contre L'Hermione et trois contre le Soleil Royal, 176 batailles de chaque côté : 94 gagnées contre 74 sans. Grandes batailles, 18 de chaque : 7 gagnées par le joueur contre 9, écart dans le bruit.
 - Essayées puis retirées, 40 batailles ou plus chacune, aucune ne gagne davantage : faire le mort, recharger à couvert, coller à la poupe ou viser le gouvernail, agripper un géant, se changer en brûlot. Premier brouillon dans l'historique, d445bdb.
-- Reste à faire : escorter l'ennemi qui emporte un navire au trésor (brouillon `tow` et `screen` dans d445bdb, jamais mesuré).
+- Défendre l'or contre le joueur (`Court.threat`, `COURT.shield`) : les capitaines savaient protéger un des leurs d'un navire de l'ordinateur, pas du joueur. Ils retiennent maintenant celui qu'il canonne, sinon le navire chargé d'or qu'il approche à moins de 320 m. Mesuré sur 28 convois avec un joueur simulé qui chasse l'or : 6 marchands pris contre 12 sans, mais l'écart vient surtout de la première moitié des essais ; à confirmer en jouant.
 - Pas encore fait : se rassembler contre le Kraken, lier `Spouts.flee` et les niveaux d'équipage au jugement.
 
 ## Aventure pirate (mode à part)
