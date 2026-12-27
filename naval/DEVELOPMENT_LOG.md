@@ -57,3 +57,5 @@
 - 2026-12-26 : réunion du spectacle PC (3f5a551), des noms des amiraux et de l'équilibre refait (c30beea), des embuscades (b88d17c). 305 tests.
 
 - 2026-12-27 : réunion de l'équipage qui suit le joueur d'un bateau à l'autre (130b329). 307 tests.
+
+- 2026-12-27 : objectif « Le trésor de l'île » (razzia.ts, descente.ts, campview.ts) à la place des navires chargés d'or : débarquement à pied sur PC, depuis le navire sur téléphone.

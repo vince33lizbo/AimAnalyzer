@@ -6,3 +6,5 @@
 #pir .act{position:absolute;left:50%;bottom:calc(var(--sb) + 64px);transform:translateX(-50%);padding:8px 18px;background:rgba(14,9,6,.68);border:1px solid var(--or);border-radius:4px;font-size:18px;font-weight:600;white-space:pre}#pir .act[hidden],#pir .bord[hidden]{display:none}
 #pir .bord{position:absolute;left:50%;top:calc(var(--st) + 88px);transform:translateX(-50%);padding:4px 14px;background:rgba(14,9,6,.6);border-radius:3px;font-size:16px;white-space:nowrap}
 #pir .noir{position:absolute;inset:0;background:#050302;opacity:0;transition:opacity 1.2s .5s}
+#pir .noir.vite{transition:opacity .3s;pointer-events:none;z-index:3}
+#pir .pied.sol .bord{top:auto;bottom:calc(var(--sb) + 116px)}
