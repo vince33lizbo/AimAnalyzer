@@ -45,7 +45,7 @@ export class Foot {
   /** Des nôtres encore debout sur le même pont que `m`. */
   private mates(m: Man) { return this.crews.men.some(o => o !== m && o.side === m.side && o.ship === m.ship && !o.down && !o.yield && !o.leap); }
   /** Le joueur se bat chez l'ennemi : ni la perte de son navire ni le choix d'un autre ne doivent l'interrompre. */
-  get busy() { const m = this.me, s = m.leap?.to ?? m.ship; return this.on && !this.g.result && (this.g.p.alive || (!!this.g.war && !this.g.c.chapter)) /* en aventure on n'a que son bateau */ && s !== this.g.p && !s.lost && !s.broken && (!m.down || this.mates(m)); }
+  get busy() { const m = this.me, s = m.leap?.to ?? m.ship; return this.on && s !== this.land?.shore /* à terre, sans navire on n'emporte rien : le débarquement finit */ && !this.g.result && (this.g.p.alive || (!!this.g.war && !this.g.c.chapter)) /* en aventure on n'a que son bateau */ && s !== this.g.p && !s.lost && !s.broken && (!m.down || this.mates(m)); }
   /** Pose un homme sur le pont de notre navire, sans prendre la main au joueur. */
   private home(m: Man, why: string) { const g = this.g; this.crews.seat(m, g.p); m.f -= 0.3; m.safe = 1.5; if (m === this.me) { this.head = g.p.heading; g.yaw = g.p.heading; this.act = null; this.tAct = 1; g.hud.say(why, 2); } }
   /** Vu du ciel, le joueur a changé de navire : le chef l'y attend, prêt à être repris. */
