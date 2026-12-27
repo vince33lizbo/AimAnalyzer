@@ -48,6 +48,9 @@ describe('aventure pirate', () => {
       w.land = { depth: () => 60, empty: true }; expect(run(25, stay(120)), id).toBe(0); expect(S.over, id).toBe(null); expect(S.progress, id).toMatch(/Impossible/); expect(run(20, stay(900)), id).toBe(1);
     }
   }, 30000);
+  test('rentrer à la base finit la mission, sans avoir ramassé une seule caisse, dans tous les chapitres', () => {
+    for (const ch of CHAPTERS) { const { S, w, run, me } = sail(ch, { loose: true }); run(1); me().guard = 0; S.end(true, 'x', 'y'); expect(S.won, ch.id).toBeTruthy(); w.kraken = null; w.ships.filter(s => s.side === 1).forEach(s => { s.pos.x += 5000; s.ai = null; s.sail = 0; }); S.loot.spill(S.home!.x - 200, S.home!.z - 200, 3, 60); S.loot.spill(S.home!.x + 60, S.home!.z - 60, 3, 60); expect(run(3), ch.id).toBe(0); me().pos.set(S.home!.x, 0, S.home!.z); expect(run(3), ch.id).toBe(1); expect(S.loot.left(), ch.id).toBeGreaterThan(0); }
+  }, 60000);
   test('mission accomplie : la mer reste ouverte, on repêche les caisses, et on rentre quand on veut', () => {
     const { S, w, run, me } = sail(byId('percepteur'), { loose: true }), foe = S.marks[0]; run(1); foe.water.fill(1); foe.guard = 0; for (let i = 0; i < 60 && !S.won; i++) { foe.water.fill(1); run(1); } expect(foe.alive).toBe(false); expect(S.over).toBe(null); expect(S.won).toBeTruthy();
     for (let i = 0; i < 60 && !S.loot.crates.length; i++) run(1); expect(S.loot.crates.length).toBeGreaterThan(1); const c = S.loot.crates[0]; me().pos.set(c.x, 0, c.z); run(0.2); expect(S.loot.haul).toBeGreaterThan(0); expect(S.over).toBe(null);
