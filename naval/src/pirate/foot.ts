@@ -2,7 +2,8 @@
 // Les règles des combats sont dans crew.ts, le dessin des hommes dans men.ts, les navires de commandement dans flag.ts.
 import * as THREE from 'three';
 import './foot.css';
-import { h, keyName, txt } from '../ui/dom';
+import { h, txt } from '../ui/dom';
+import { label } from './touches';
 import { K } from '../render/fx';
 import { Geo } from '../render/geo';
 import { TAU, clamp, damp, wrapPi } from '../sim/core';
@@ -22,11 +23,11 @@ export class Foot {
     const o = new Geo(); o.tube([0, 0, 0], [0, 0, -1], 0.035, 0.035, 5, W.rope); this.ropes = new THREE.InstancedMesh(o.all(), woodMaterial(undefined, true), 30); this.ropes.frustumCulled = false; this.ropes.count = 0; g.view.v.root.add(this.ropes);
     const E = this.E; this.el = h('div.pied', {}, (E.vie = h('div.vie', {}, (E.nom = h('b')), h('div.jauge', {}, (E.pv = h('i'))), (E.pis = h('span')))), (E.bord = h('div.bord')), (E.act = h('div.act')), (E.noir = h('div.noir')), (E.mot = h('div.mot'))); g.hud.el.append(this.el); this.men.update(0, g.p.pos);
   }
-  get tips(): [string, string][] { return [[`${keyName('KeyW')} ${keyName('KeyA')} ${keyName('KeyS')} ${keyName('KeyD')}`, 'Marcher'], ['Maj', 'Courir'], ['Clic gauche', 'Coup de sabre'], ['Clic droit', 'Pistolet'], [keyName('KeyC'), 'Parer (maintenir)'], [keyName('Space'), 'Esquiver'], [keyName('KeyE'), 'Action affichée : grappin, abordage, barre'], [`${keyName('KeyG')} ${keyName('KeyX')}`, 'Lancer les harpons, couper les cordes'], [keyName('KeyV'), 'Avec moi ! Les hommes vous rejoignent'], [keyName('KeyR'), 'Incarner un matelot, puis redevenir le chef'], [keyName('KeyB'), 'Quitter ou reprendre la barre'], ['4 à 6', 'Ordres à la flotte, depuis le navire du chef']]; }
+  get tips(): [string, string][] { return [[`${label('KeyW')} ${label('KeyA')} ${label('KeyS')} ${label('KeyD')}`, 'Marcher'], ['Maj', 'Courir'], ['Clic gauche', 'Coup de sabre'], ['Clic droit', 'Pistolet'], [label('KeyC'), 'Parer (maintenir)'], [label('Space'), 'Esquiver'], [label('KeyE'), 'Action affichée : grappin, abordage, barre'], [`${label('KeyG')} ${label('KeyX')}`, 'Lancer les harpons, couper les cordes'], [label('KeyV'), 'Avec moi ! Les hommes vous rejoignent'], [label('KeyR'), 'Incarner un matelot, puis redevenir le chef'], [label('KeyB'), 'Quitter ou reprendre la barre'], ['4 à 6', 'Ordres à la flotte, depuis le navire du chef']]; }
   // ------- Barre et pont -------
   leave() {
     const g = this.g; if (this.on || !g.p.alive) return; /* jamais de refus muet : un chef à terre dit quand il se relève */ if (this.chief.down) { g.hud.say(`Le chef est à terre, debout dans ${Math.max(1, Math.ceil(this.out))} s`, 0); return; } this.out = 0;
-    this.on = true; g.zoom = false; this.me = this.chief; this.crews.seat(this.chief, g.p); this.chief.hp = Math.max(this.chief.hp, 4); this.chief.me = true; this.chief.f -= 0.3; g.p.ai = new AI(1.7, g.w.rng); g.p.helm = 0; this.head = g.p.heading; this.pitch = -0.16; g.helm.keyL = g.helm.keyR = false; g.hud.el.classList.add('apied'); if (!this.told) { this.told = true; g.hud.say(`Votre second tient la barre. ${keyName('KeyB')} pour la reprendre.`, 0); }
+    this.on = true; g.zoom = false; this.me = this.chief; this.crews.seat(this.chief, g.p); this.chief.hp = Math.max(this.chief.hp, 4); this.chief.me = true; this.chief.f -= 0.3; g.p.ai = new AI(1.7, g.w.rng); g.p.helm = 0; this.head = g.p.heading; this.pitch = -0.16; g.helm.keyL = g.helm.keyR = false; g.hud.el.classList.add('apied'); if (!this.told) { this.told = true; g.hud.say(`Votre second tient la barre. ${label('KeyB')} pour la reprendre.`, 0); }
   }
   /** Reprend la barre du navire du joueur. */
   helm() { const g = this.g; this.on = false; this.keys.clear(); for (const m of this.crews.men) m.me = false; this.me = this.chief; if (!this.chief.down) { const hp = this.chief.hp; this.crews.seat(this.chief, g.p); this.chief.hp = hp; } this.chief.me = true; if (g.p.ai) { g.p.ai = null; g.p.repair = false; } g.hud.el.classList.remove('apied'); this.act = null; }
@@ -40,20 +41,19 @@ export class Foot {
   private home(m: Man, why: string) { const g = this.g; this.crews.seat(m, g.p); m.f -= 0.3; m.safe = 1.5; if (m === this.me) { this.head = g.p.heading; g.yaw = g.p.heading; this.act = null; this.tAct = 1; g.hud.say(why, 2); } }
   /** Vu du ciel, le joueur a changé de navire : le chef l'y attend, prêt à être repris. */
   shift() { this.out = 0; this.crews.chief(this.g.p).me = true; this.me = this.chief; }
-  /** Plus aucune touche tenue : pause, fenêtre quittée, liste ouverte. Sans cela une touche relâchée ailleurs restait « enfoncée » et ne répondait plus. */
-  still() { this.keys.clear(); }
   private calm() { const m = this.me; return !this.crews.men.some(o => o.side !== m.side && o.ship === m.ship && !o.down && !o.yield && Math.hypot(o.x - m.x, o.f - m.f) < 7); }
   // ------- Commandes -------
+  /** Lâche toutes les touches tenues. */ drop() { this.keys.clear(); }
   /** Rend vrai si la touche a servi. */
   key(c: string, down: boolean, again = false): boolean {
     if (c === 'KeyB') { if (down && !again) { if (!this.on) this.leave(); else if (this.me.down || this.me.leap) return true; else if (this.chief.ship !== this.g.p && this.me.ship !== this.g.p) this.retreat(); else if (this.me === this.chief && !this.calm()) this.g.hud.say('Pas maintenant, on se bat sur le pont !', 0); else { if (this.me.ship !== this.g.p) this.g.hud.say(`Vous redevenez le chef, à la barre de ${this.g.p.name}`, 0); this.helm(); } } return true; }
-    if (!this.on) return false; if (/^Digit[4-6]$|^Key[GX]$/.test(c)) return false; if (!down) { this.keys.delete(c); return true; } if (again) return true; this.keys.add(c);
+    if (!this.on) return false; if (/^Digit[4-6]$|^Key[GX]$/.test(c)) return false; if (!down) { this.keys.delete(c); return true; } if (again || !c) return true; this.keys.add(c);
     if (c === 'KeyE') this.act?.run(); else if (c === 'Space') this.evade(); else if (c === 'KeyV') { const n = this.crews.rally(this.me); this.g.hud.say(n ? `Avec moi ! ${n} homme${n > 1 ? 's' : ''} en route` : 'Personne ne peut vous rejoindre', n ? 1 : 0); } else if (c === 'KeyR') this.swap(); return true;
   }
   /** Touche B loin de chez soi : on rentre d'un saut, ou en chaloupe si les navires se sont écartés. */
   private retreat() {
     const g = this.g, m = this.me, c = this.crews; if (!g.p.alive) { g.hud.say(`${g.p.name} est perdu : prenez ce navire !`, 2); return; } if (!this.calm()) { g.hud.say('Pas maintenant, on se bat sur le pont !', 0); return; }
-    if (m !== this.chief) { g.hud.say(`Le chef est à bord de ${this.chief.ship.name} : ${keyName('KeyR')} pour le reprendre`, 0); return; } if (c.reachable(m).some(q => q.s === g.p)) { c.leap(m, g.p); g.hud.say(`Vous revenez sur ${g.p.name}`, 0); } else this.home(m, `Une chaloupe vous ramène sur ${g.p.name}`);
+    if (m !== this.chief) { g.hud.say(`Le chef est à bord de ${this.chief.ship.name} : ${label('KeyR')} pour le reprendre`, 0); return; } if (c.reachable(m).some(q => q.s === g.p)) { c.leap(m, g.p); g.hud.say(`Vous revenez sur ${g.p.name}`, 0); } else this.home(m, `Une chaloupe vous ramène sur ${g.p.name}`);
   }
   look(dx: number, dy: number, k: number, inv: boolean) { const g = this.g; g.yaw = (g.yaw + dx * k + TAU) % TAU; this.pitch = clamp(this.pitch - dy * k * (inv ? -1 : 1), -0.95, 0.75); }
   private get ready() { return this.on && !this.me.down && !this.me.leap && !this.g.paused; }
@@ -70,7 +70,7 @@ export class Foot {
   private swap() {
     const g = this.g, m = this.me, c = this.chief; if (m !== c) { if (c.down) g.hud.say(`Le chef est à terre, debout dans ${Math.max(1, Math.ceil(this.out))} s`, 0); else if (!c.leap) { this.take(c); g.hud.say(`Vous êtes le chef, à bord de ${c.ship.name}`, 0); } return; }
     if (m.down || m.leap) return; const L = this.crews.men.filter(o => o !== c && o.side === m.side && !o.down && !o.leap && !o.yield && (o.ship === m.ship || this.crews.linked(o.ship, m.ship))).sort((a, b) => +(b.ship === m.ship) - +(a.ship === m.ship) || a.id - b.id), n = L.find(o => o.id > this.last && o.ship === m.ship) ?? L[0];
-    if (!n) { g.hud.say('Aucun matelot à incarner ici', 0); return; } this.last = n.id; this.take(n); g.hud.say(`Vous êtes un matelot, à bord de ${n.ship.name}. ${keyName('KeyR')} : redevenir le chef`, 0);
+    if (!n) { g.hud.say('Aucun matelot à incarner ici', 0); return; } this.last = n.id; this.take(n); g.hud.say(`Vous êtes un matelot, à bord de ${n.ship.name}. ${label('KeyR')} : redevenir le chef`, 0);
   }
   private last = -1;
   private take(n: Man) { this.me.me = false; this.me.guard = false; this.me = n; n.me = true; n.foe = null; n.wind = 0; n.follow = false; this.g.yaw = (n.ship.heading + n.h + TAU) % TAU; this.head = n.ship.heading; }
@@ -140,9 +140,9 @@ export class Foot {
       case 'pose': au.wood(e.p, 0.2); break;
       case 'pistolet': { const d = D.copy(e.to).sub(e.p).normalize(), p = A.copy(e.p).addScaledVector(d, 0.75); au.cannon(p, 0); fx.flash(p, 260, 0xffb060); P.add({ x: p.x, y: p.y, z: p.z, s0: 0.3, s1: 0.7, life: 0.07, kind: K.Glow, c: [30, 16, 5], a: 1, wind: 0 }); for (let i = 0; i < 6; i++) P.add({ x: p.x, y: p.y, z: p.z, vx: d.x * (2 + i) + (rnd() - 0.5), vy: rnd() * 0.7, vz: d.z * (2 + i) + (rnd() - 0.5), s0: 0.12, s1: 0.9 + rnd() * 0.6, life: 1 + rnd(), kind: K.Smoke, c: [0.62, 0.6, 0.56], a: 0.5, drag: 2.6, wind: 0.6 }); const l = e.p.distanceTo(e.to); fx.tr.list.push({ x: p.x, y: p.y, z: p.z, vx: d.x * 160, vy: d.y * 160, vz: d.z * 160, t: Math.max(0.02, l / 160), w: 0.03, c: [1, 0.85, 0.55] }); break; }
       case 'grappin': if (e.a === g.p || e.b === g.p) { const o = e.a === g.p ? e.b : e.a; if (o.side) g.hud.say(`Grappins lancés sur ${o.name}`, 1); au.wood(o.pos, 0.8); } break;
-      case 'aborde': g.hud.say(this.on ? `${e.from.name} nous aborde !` : `${e.from.name} nous aborde ! ${keyName('KeyB')} pour défendre le pont`, 2); break;
+      case 'aborde': g.hud.say(this.on ? `${e.from.name} nous aborde !` : `${e.from.name} nous aborde ! ${label('KeyB')} pour défendre le pont`, 2); break;
       case 'vide': if (g.c.chapter && g.quest && 'found' in g.quest) { (g.quest as { found: number }).found += e.ship.gold; e.ship.gold = 0; } /* comme une prise au harpon, comptée une seule fois */ break;
-      case 'pris': { const s = e.ship; g.hud.say(g.c.chapter ? `${s.name} est vidé ! ${s === this.me.ship ? `${keyName('KeyB')} : regagner votre bord` : 'Bien joué'}` : `${s.name} est à nous !`, 1); this.chief.hp = Math.min(this.chief.max, this.chief.hp + 4); g.p.crew = Math.min(g.p.spec.crew, g.p.crew + Math.round(g.p.spec.crew * 0.1)); if (!g.c.chapter) g.view.turned(s); break; }
+      case 'pris': { const s = e.ship; g.hud.say(g.c.chapter ? `${s.name} est vidé ! ${s === this.me.ship ? `${label('KeyB')} : regagner votre bord` : 'Bien joué'}` : `${s.name} est à nous !`, 1); this.chief.hp = Math.min(this.chief.max, this.chief.hp + 4); g.p.crew = Math.min(g.p.spec.crew, g.p.crew + Math.round(g.p.spec.crew * 0.1)); if (!g.c.chapter) g.view.turned(s); break; }
     } this.crews.events.length = 0;
   }
   draw(dt: number) {
@@ -156,7 +156,7 @@ export class Foot {
     cam.fov = 62; cam.near = 0.2; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); e.hs = g.env.ocean.hs; e.shadowAt.copy(s.pos); e.shadowR = Math.min(26, s.spec.L * 0.8); e.shadowAt.lerp(m.leap ? P : this.crews.at(m, A), 0.7); e.post.view = 0; e.post.fade = 1; return true;
   }
   private hud(dt: number) {
-    const E = this.E, m = this.me, c = this.crews; { const out = this.on && m.down > 0, back = m === this.chief && !this.stays(m); E.noir.style.opacity = out && m === this.chief ? (back ? '1' : '0.55') : '0'; E.mot.hidden = !out; if (out) txt(E.mot, `À terre : ${m.by ?? 'un coup'}${m !== this.chief ? '' : !back ? '\nVos hommes vous relèvent' : this.g.p.alive ? `\nOn vous ramène à la barre de ${this.g.p.name}` : ''}`); } if (!this.on) return; void dt; txt(E.nom, m === this.chief ? 'Le chef' : 'Matelot'); E.pv.style.width = `${Math.round(clamp(m.hp / m.max, 0, 1) * 100)}%`; E.vie.classList.toggle('bas', m.hp < m.max * 0.35); txt(E.pis, m.load > 0 ? `Pistolet : ${m.load.toFixed(1)} s` : 'Pistolet chargé'); txt(E.act, this.act && !m.down && !m.leap ? `${keyName('KeyE')}   ${this.act.label}` : ''); E.act.hidden = !E.act.textContent;
+    const E = this.E, m = this.me, c = this.crews; { const out = this.on && m.down > 0, back = m === this.chief && !this.stays(m); E.noir.style.opacity = out && m === this.chief ? (back ? '1' : '0.55') : '0'; E.mot.hidden = !out; if (out) txt(E.mot, `À terre : ${m.by ?? 'un coup'}${m !== this.chief ? '' : !back ? '\nVos hommes vous relèvent' : this.g.p.alive ? `\nOn vous ramène à la barre de ${this.g.p.name}` : ''}`); } if (!this.on) return; void dt; txt(E.nom, m === this.chief ? 'Le chef' : 'Matelot'); E.pv.style.width = `${Math.round(clamp(m.hp / m.max, 0, 1) * 100)}%`; E.vie.classList.toggle('bas', m.hp < m.max * 0.35); txt(E.pis, m.load > 0 ? `Pistolet : ${m.load.toFixed(1)} s` : 'Pistolet chargé'); txt(E.act, this.act && !m.down && !m.leap ? `${label('KeyE')}   ${this.act.label}` : ''); E.act.hidden = !E.act.textContent;
     const s = m.ship, foe = s.side !== m.side, inv = c.aboard(s, 1 - s.side).length; if (foe && s.alive) { const d = c.defence(s); txt(E.bord, `${s.name} : ${d.left} défenseur${d.left > 1 ? 's' : ''}${d.captain ? `, capitaine ${'●'.repeat(Math.ceil(d.captain.hp / 2))}` : ', capitaine à terre'}`); } else if (!foe && inv) txt(E.bord, `${inv} assaillant${inv > 1 ? 's' : ''} à bord`); else txt(E.bord, foe && s.struck ? `${s.name} se rend` : ''); E.bord.hidden = !E.bord.textContent;
   }
   dispose() { this.g.hud.el.classList.remove('apied'); this.el.remove(); this.men.dispose(); this.flag.dispose(); this.ropes.removeFromParent(); this.ropes.geometry.dispose(); (this.ropes.material as THREE.Material).dispose(); this.ropes.dispose(); }
