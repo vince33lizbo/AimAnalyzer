@@ -15,6 +15,7 @@ import { career, enlist, keep } from './stats';
 import { AMMO, type Ammo, NS, type PShip, SAFE } from './sim';
 import type { Mission } from './quest';
 import { captain, hasCaptain } from './tales';
+import { WORKS } from './travaux';
 import { ORDERS, type Order } from './war';
 import { drive, gage, lithe, point } from './weather';
 import { hullX, keelY, pdeck, RAIL } from './specs';
@@ -92,6 +93,6 @@ export class PHud {
   /** Fin de bataille : la carrière est mise à jour, puis le bilan s'affiche. */
   end() {
     this.ended = true; const g = this.g, r = g.result!, T = g.w.tally, wv = g.c.fight === 'vagues', n = g.war?.left(0) ?? 0; T.point(g.w.ships); if (g.c.watch) { g.sky.epilogue(); return; } const c = career(), won = enlist(c, T, r.win); keep(c);
-    this.E.pan.hidden = false; board(this.E.pan, T, { title: g.quest?.over ? `${r.win ? 'Victoire !' : 'Défaite.'} ${g.quest.over.title}` : r.win ? 'Victoire !' : wv ? `Coulé à la vague ${g.wave}` : 'Défaite', sub: `${g.quest?.over ? g.quest.over.text + ' ' : ''}${r.taken} navire${r.taken > 1 ? 's' : ''} du roi hors de combat${g.war ? ` sur ${g.war.size}, ${n} pirate${n > 1 ? 's' : ''} encore à flot` : ''}, en ${Math.floor(r.t / 60)} min ${String(Math.floor(r.t % 60)).padStart(2, '0')}${g.rival?.end ? `. ${g.rival.end}` : ''}`, won, foot: [btn('Rejouer', () => this.again(), { className: 'go' }), ...(g.muster?.tale ? [btn('Notre île', () => this.onIsle())] : []), btn('Quitter', () => g.onQuit())], click: () => g.g.audio.ui('clic'), more: g.muster?.tale ? [['Équipage', () => crewTab(g.muster!, g.p, T.held)]] : [] });
+    this.E.pan.hidden = false; board(this.E.pan, T, { title: g.quest?.over ? `${r.win ? 'Victoire !' : 'Défaite.'} ${g.quest.over.title}` : r.win ? 'Victoire !' : wv ? `Coulé à la vague ${g.wave}` : 'Défaite', sub: `${g.quest?.over ? g.quest.over.text + ' ' : ''}${r.taken} navire${r.taken > 1 ? 's' : ''} du roi hors de combat${g.war ? ` sur ${g.war.size}, ${n} pirate${n > 1 ? 's' : ''} encore à flot` : ''}, en ${Math.floor(r.t / 60)} min ${String(Math.floor(r.t % 60)).padStart(2, '0')}${g.rival?.end ? `. ${g.rival.end}` : ''}${g.crown?.built.length ? `. Le roi agrandit sa base : ${g.crown.built.map(id => WORKS.find(w => w.id === id)!.name.toLowerCase()).join(', ')}` : ''}`, won, foot: [btn('Rejouer', () => this.again(), { className: 'go' }), ...(g.muster?.tale ? [btn('Notre île', () => this.onIsle())] : []), btn('Quitter', () => g.onQuit())], click: () => g.g.audio.ui('clic'), more: g.muster?.tale ? [['Équipage', () => crewTab(g.muster!, g.p, T.held)]] : [] });
   }
 }
