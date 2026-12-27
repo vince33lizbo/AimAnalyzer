@@ -36,7 +36,7 @@ export function crewTab(m: Muster, me: PShip, held: Iterable<PShip>): Kid[] {
   const best = [...t.fates].sort(([, a], [, b]) => drill(b.u) - drill(a.u) || b.u.sunk - a.u.sunk).slice(0, 6);
   return [...mine.map(q => story(q, t.fates.get(q)!)),
     ladder(t.fates.has(me) ? t.fates.get(me)!.after : 0),
-    h('section', {}, h('h3', {}, 'Les deux flottes'), h('table.bpalm.bcamps', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Pirates'), h('th', {}, 'Marine du roi')), row('Marins rentrés', t.live[0], t.live[1]), row('Marins morts', t.dead[0], t.dead[1]), row('Équipages promus', t.up[0], t.up[1]), row('Navires perdus', t.deed.lost[0], t.deed.lost[1]))),
+    h('section', {}, h('h3', {}, 'Les deux flottes'), h('table.bpalm.bcamps', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Pirates'), h('th', {}, 'Marine du roi')), row('Marins rentrés', t.live[0], t.live[1]), row('Marins morts', t.dead[0], t.dead[1]), t.saved && row('Marins repêchés', Math.round(t.saved[0]), Math.round(t.saved[1])), row('Équipages promus', t.up[0], t.up[1]), row('Navires perdus', t.deed.lost[0], t.deed.lost[1]))),
     !!saga().camps[1].last && h('section.tresor', {}, h('h3', {}, 'Le trésor du roi'), ...crownCard(saga().camps[1])),
     h('section', {}, h('h3', {}, 'Équipages les plus aguerris'), h('ul.bprises', {}, ...best.map(([q, f]) => h('li', {}, h('b', {}, q.name, stripes(f.u)), h('span', {}, `${m.camp(q) ? 'Marine du roi' : 'Pirates'}, ${RANKS[f.after].toLowerCase()}${f.u.sunk ? `, ${f.u.sunk} navire${s(f.u.sunk)} vaincu${s(f.u.sunk)}` : ''}`)))))];
 }

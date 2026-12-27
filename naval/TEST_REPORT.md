@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 307 tests automatiques sur 307 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 320 tests automatiques sur 320 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -31,6 +31,7 @@
 - Trombes marines (tempête), équilibre des objectifs et capitaines intelligents réunis : six objectifs joués jusqu'au bilan sans joueur, formats iPhone et ordinateur, sans erreur. Fluidité réelle sur iPhone non mesurée.
 - Spectacle PC deuxième vague, embuscades et noms des amiraux réunis : trombe en tempête avec l'image riche, vue du ciel et retour, deux objectifs sur iPhone simulé, sans erreur. Fluidité non mesurée sur vrais appareils.
 - Équipage qui suit le joueur : deux batailles de suite sur deux navires différents, mêmes marins à bord, anciens en trop à terre, sauvegarde relue, sans erreur.
+- Guerre totale en menu de cinq combats, navire doré, naufrage annoncé, base du roi, repêchage, Kraken revu, menu du bas : vus à l'image. Après la réunion du menu du bas, seuls 59 essais ciblés ont été relancés.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
@@ -87,3 +88,10 @@ Basse 57 images/s (carte 20,4 ms), Moyenne 36 (32,1 ms), Haute 18 (61,1 ms) : la
 - 2026-12-26, image enrichie sur ordinateur : 194 tests réussis ; navigateur sans carte graphique : bataille, retour au menu, nouvelle bataille, changement de qualité en plein combat, mode moderne ensuite ; iPhone 15 Pro simulé : `riche` non demandé, 48 navires. Non essayé : vraie carte graphique, son.
 - 2026-12-26, ordinateur de Vincent (RTX 4060 Ti), version en ligne modifiée sur place : bataille de 112 s avec 64 navires, puis 96 navires, sans erreur ; mesures dans NEXT_STEP.md. Image calculée hors affichage : cadence réelle à l'écran et son non vérifiés.
 - Objectifs de la guerre totale pirate et coffres : 244 essais réussis (dont 14 nouveaux). Convoi, sauvetage, amiral et passe essayés dans un navigateur sans carte graphique, formats iPhone et PC, du début au bilan ; butin et blocus joués sans écran seulement.
+
+## Spectacle sur ordinateur, deuxième vague (2026-12-26, 22:40 Paris)
+Mesuré sur l'ordinateur de Vincent (RTX 4060 Ti, 1920 × 1080, Ultra, calcul en 2400 de large), version en ligne 753aaf5, images avancées à la main. Temps médian / 95 % en millisecondes, au plus chargé :
+- Guerre totale, 64 navires, 7 100 particules : processeur 10,7 / 12,9, carte 11 / 13,5.
+- Que des géants et le fort, 9 600 particules : 10,7 / 13,5 et 10,6 / 13,7.
+- Géants, tempête de nuit : 8,6 / 10,4 et 9,1 / 10. Kraken : 8,4 / 10,9 et 7,9 / 10,8.
+Le budget de 60 images par seconde est de 16,7 ms. Une seule image longue (143 ms) dans les premières secondes de la première bataille. Pas mesuré : le ressenti fenêtre visible, les sons.
