@@ -3,9 +3,8 @@ import { btn, h } from '../ui/dom';
 import { DIFF, WEATHER, type WeatherId } from '../game/session';
 import type { Fight, PConfig } from './game';
 import { HUNT } from './chasse';
-import { ALL, CORSAIRS, GIANTS, LEVIATHAN } from './fleet';
+import { CORSAIRS, GIANTS, LEVIATHAN } from './fleet';
 import { deskPanel } from './pc';
-import { waiting } from './equipage';
 import { QUESTS, type QuestId } from './quest';
 import { THEMES, type Theme, type Watch } from './tales';
 /** Les combats de la guerre totale : on en touche un, puis on règle le départ. */
@@ -44,6 +43,6 @@ export function pirateSetup(back: () => void, play: (c: PConfig) => void, redraw
       watch && h('div.fld', {}, h('span.lab', {}, 'À regarder'), h('div.list', {}, ...SHOWS.map(([k, n, d]) => row(watch === k, () => { st.watch = k; }, n, d)))),
       watch === 'grande' && h('div.fld', {}, h('span.lab', {}, 'Flottes'), pickOne([['Toutes les tailles', false], ['Que des géants', true]], st.giants, v => { st.giants = v; })),
       !watch && h('div.fld', {}, h('span.lab', {}, 'Votre bateau'), h('div.list', {}, ...(bout === 'leviathan' ? [LEVIATHAN] : giants ? GIANTS : [LEVIATHAN, ...CORSAIRS]).map(s => row(ship === s.id, () => { if (giants) st.giant = s.id; else if (bout !== 'leviathan') st.ship = s.id; }, s.name, s.desc.replace(/^[^.]*\. /, '') + ' ' + s.real, s.desc.match(/^[^.]*/)![0]))))),
-    h('div', {}, !watch && h('div.fld', {}, h('span.lab', {}, 'Difficulté'), pickOne(LEVELS.map((d, i) => [d.name, i]), st.diff, v => { st.diff = v; })), !watch && waiting(ALL.find(s => s.id === ship)!), place, deskPanel(redraw, st, tale ? 'histoire' : st.fight),
+    h('div', {}, !watch && h('div.fld', {}, h('span.lab', {}, 'Difficulté'), pickOne(LEVELS.map((d, i) => [d.name, i]), st.diff, v => { st.diff = v; })), place, deskPanel(redraw, st, tale ? 'histoire' : st.fight),
       !watch && h('p.dim', { style: 'line-height:1.5' }, 'Visez une partie précise : un boulet dans un mât abat ce mât, un boulet à la flottaison fait entrer l’eau, un boulet dans un canon le détruit. La croix vous dit ce que vous allez toucher. Le vent dans le dos rend plus rapide, et attaquer du côté d’où il vient rend plus précis. Tous ces navires ont existé, sauf Le Léviathan.'), extra)));
 }

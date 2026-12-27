@@ -6,7 +6,7 @@ export type Mood = 'fier' | 'colère' | 'panique';
 type Cue = 'salut' | 'gagné' | 'perdu' | 'vexé' | 'proche' | 'touche' | 'mâté' | 'mal' | 'pire' | 'ami' | 'feu' | 'repli' | 'fuite' | 'battu' | 'volé' | 'victoire' | 'retraite';
 const MOOD: Partial<Record<Cue, Mood>> = { perdu: 'colère', vexé: 'colère', mal: 'colère', pire: 'panique', repli: 'panique', battu: 'panique', volé: 'colère', retraite: 'panique' };
 /** Visage : couleurs de l'habit, des cheveux et de la peau, puis le chapeau. */
-export interface Face { name: string; look: [string, string, string]; hat: 'tricorne' | 'bicorne' | 'plume' | 'bonnet' }
+export interface Face { name: string; look: [string, string, string]; hat: 'tricorne' | 'bicorne' | 'plume' | 'bonnet' | 'bandana' | 'rien' }
 /** Celui qui parle ; `line` : réplique à afficher, prise par l'écran. */
 export interface Speaker { who: Face; line: { t: string; mood: Mood } | null }
 export interface Who extends Face { short: string; say: Record<Cue, string[]> }

@@ -170,3 +170,6 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:5px 8px 
 #nuk span{white-space:nowrap}
 @container (max-height:480px){#hud.fly #def{left:calc(50% + 62px);bottom:10px}#nuk span{font-size:10px}}
 #app.film #fly{display:none!important}
+
+/* les deux modes pirates, côte à côte */
+.home-in{max-width:calc(440px + 10cqw)}.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.home-in nav .modes button.gros{margin:0}.home-in nav .modes button.av{background:#1f6f78;color:#fff}.home-in nav .modes button.av span{color:#d3ecee}.home-in nav .modes button.av:hover,.home-in nav .modes button.av:focus-visible{background:#28868f;color:#fff}
