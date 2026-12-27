@@ -19,7 +19,7 @@ export interface Leap { from: THREE.Vector3; to: PShip; x: number; f: number; t:
 export interface Man {
   id: number; ship: PShip; /** navire d'origine */ home: PShip; side: number; role: Role; x: number; f: number; y: number; h: number;
   hp: number; max: number; musket: boolean; post: { x: number; f: number; h: number }; /** joué par le joueur */ me: boolean; foe: Man | null; seek: number;
-  /** coup préparé : secondes avant qu'il porte */ wind: number; cd: number; aim: number; load: number; guard: boolean; leap: Leap | null; /** secondes depuis la chute */ down: number; yield: boolean; follow: boolean; /** navire à rejoindre */ goal: PShip | null; call: number; /** esquive en cours : intouchable */ dodge: number;
+  /** coup préparé : secondes avant qu'il porte */ wind: number; cd: number; aim: number; load: number; guard: boolean; leap: Leap | null; /** secondes depuis la chute */ down: number; /** ce qui l'a mis à terre */ by?: string; /** secondes sans pouvoir être touché, juste relevé */ safe?: number; yield: boolean; follow: boolean; /** navire à rejoindre */ goal: PShip | null; call: number; /** esquive en cours : intouchable */ dodge: number;
   /** animation : vitesse, phase de marche, coup donné, coup reçu, recul du pistolet, joie */ v: number; walk: number; swing: number; hurt: number; kick: number; cheer: number; seed: number;
 }
 export type CEvent = { t: 'lame' | 'touche' | 'parade' | 'tombe' | 'saut' | 'pose'; m: Man; p: THREE.Vector3 } | { t: 'pistolet'; m: Man; p: THREE.Vector3; to: THREE.Vector3 } | { t: 'aborde'; from: PShip; to: PShip } | { t: 'grappin'; a: PShip; b: PShip } | { t: 'pris'; ship: PShip };
@@ -58,7 +58,7 @@ export function landing(s: PShip, p: THREE.Vector3) {
 let ids = 1;
 export class Crews {
   men: Man[] = []; events: CEvent[] = []; moors: Moor[] = []; /** difficulté 0 à 2 */ diff = 1; private strength = new Map<number, number>(); private wait = new Map<number, number>(); private near = new Map<number, number>(); /** navires rendus : secondes avant la prise */ private prize = new Map<PShip, number>(); private slow = 0; /** le joueur est à pied : lui aussi peut être fauché */ afoot = false; /** secondes avant la prochaine relève */ private rest = new Map<number, number>();
-  constructor(public w: PWorld, public player: () => PShip) { w.deck = (s, x, y, f, r, max) => this.mow(s, x, y, f, r, max); }
+  constructor(public w: PWorld, public player: () => PShip) { w.deck = (s, x, y, f, r, max, from) => this.mow(s, x, y, f, r, max, from); }
   // ------- Équipages présents -------
   /** Nombre de pirates montrés pour un équipage complet. */
   static size(s: PSpec) { return clamp(Math.round(5 + s.crew * 0.07), 6, 24); }
@@ -76,7 +76,7 @@ export class Crews {
   /** Arme ou désarme les navires selon leur distance. Le chef est ajouté par `chief`. */
   private muster() {
     const w = this.w, P = this.player(), L = w.ships.filter(s => !s.lost && !s.broken).map(s => ({ s, d: s.pos.distanceTo(P.pos) })).sort((a, b) => a.d - b.d); let n = 0;
-    for (const { s, d } of L) { const has = this.strength.has(s.id), busy = s === P || this.moored(s); if ((d < (has ? 175 : 140) && n < 6) || busy) { n++; if (!has && !s.struck) { const c = Crews.size(s.spec), k = Math.max(2, Math.ceil(c * clamp(s.crew / s.spec.crew, 0, 1))); this.strength.set(s.id, c); for (let i = 0; i < k; i++) if (i || s !== P) this.make(s, i, i ? 'matelot' : 'officier'); } } else if (has) this.leave(s); }
+    for (const { s, d } of L) { const has = this.strength.has(s.id), busy = s === P || this.moored(s) || this.men.some(m => m.me && m.ship === s); if ((d < (has ? 175 : 140) && n < 6) || busy) { n++; if (!has && !s.struck) { const c = Crews.size(s.spec), k = Math.max(2, Math.ceil(c * clamp(s.crew / s.spec.crew, 0, 1))); this.strength.set(s.id, c); for (let i = 0; i < k; i++) if (i || s !== P) this.make(s, i, i ? 'matelot' : 'officier'); } } else if (has) this.leave(s); }
     for (const id of [...this.strength.keys()]) if (!w.ships.some(s => s.id === id && !s.lost && !s.broken)) this.strength.delete(id);
   }
   private leave(s: PShip) { this.strength.delete(s.id); this.men = this.men.filter(m => m.me || m.role === 'chef' || m.ship !== s); }
@@ -98,7 +98,7 @@ export class Crews {
   // ------- Navires bord à bord -------
   moored(s: PShip) { return this.moors.some(m => m.a === s || m.b === s); }
   linked(a: PShip, b: PShip) { return this.moors.some(m => (m.a === a && m.b === b) || (m.a === b && m.b === a)); }
-  moor(a: PShip, b: PShip) { if (a === b || this.linked(a, b)) return; this.moors.push({ a, b, t: 0, idle: 0, gap: between(a, b).gap }); this.events.push({ t: 'grappin', a, b }); }
+  moor(a: PShip, b: PShip) { if (a === b || a.lost || b.lost || this.linked(a, b)) return; this.moors.push({ a, b, t: 0, idle: 0, gap: between(a, b).gap }); this.events.push({ t: 'grappin', a, b }); }
   /** Largue les amarres de `s` là où personne n'est passé d'un bord à l'autre. Rend le nombre de navires encore tenus. */
   loose(s: PShip) { const away = (a: PShip, b: PShip) => this.men.some(m => !m.down && !m.yield && ((m.home === a && (m.leap?.to ?? m.ship) === b) || (m.home === b && (m.leap?.to ?? m.ship) === a))); this.moors = this.moors.filter(m => (m.a !== s && m.b !== s) || away(m.a, m.b)); return this.moors.filter(m => m.a === s || m.b === s).length; }
   free(s: PShip) { this.moors = this.moors.filter(m => m.a !== s && m.b !== s); }
@@ -124,7 +124,7 @@ export class Crews {
   leap(m: Man, to: PShip) { const p = this.at(m), q = landing(to, p), r = this.w.rng, f = clamp(q.f + (m.me ? 0 : r.range(-2.5, 2.5)), -to.spec.L * 0.44, to.spec.L * 0.36), w = width(to.spec, f); m.leap = { from: p, to, x: clamp(q.x, -w + 0.3, w - 0.3), f, t: 0, d: 0.55 + Math.max(0, q.d) * 0.075 }; m.foe = null; m.wind = 0; m.guard = false; this.events.push({ t: 'saut', m, p }); }
   // ------- Vie d'un homme -------
   private live(m: Man, dt: number) {
-    const sp = m.ship.spec, w = this.w, r = w.rng; m.swing = Math.max(0, m.swing - dt * 3.2); m.hurt = Math.max(0, m.hurt - dt * 3); m.kick = Math.max(0, m.kick - dt * 3); m.cheer = Math.max(0, m.cheer - dt); m.cd = Math.max(0, m.cd - dt); m.load = Math.max(0, m.load - dt); m.dodge = Math.max(0, m.dodge - dt);
+    const sp = m.ship.spec, w = this.w, r = w.rng; m.swing = Math.max(0, m.swing - dt * 3.2); m.hurt = Math.max(0, m.hurt - dt * 3); m.kick = Math.max(0, m.kick - dt * 3); m.cheer = Math.max(0, m.cheer - dt); m.cd = Math.max(0, m.cd - dt); m.load = Math.max(0, m.load - dt); m.dodge = Math.max(0, m.dodge - dt); if (m.safe) m.safe = Math.max(0, m.safe - dt);
     if (m.down) { m.down += dt; m.v = 0; return; }
     if (m.leap) { const l = m.leap; l.t += dt / l.d; m.v = 0; if (l.t >= 1) { m.ship = l.to; m.x = l.x; m.f = l.f; m.leap = null; settle(m, l.to.spec); m.y = floorY(l.to.spec, m.x, m.f); if (!m.me) m.h = r.range(-1, 1); this.events.push({ t: 'pose', m, p: this.at(m) }); if (l.to.side !== m.side) this.moor(m.home, l.to); } return; }
     if (m.me) { m.y = approach(m.y, floorY(sp, m.x, m.f), dt * 6); return; }
@@ -157,20 +157,22 @@ export class Crews {
     m.kick = 1; this.events.push({ t: 'pistolet', m, p: this.at(m, undefined, 1.45), to: o.clone().addScaledVector(d, b ? bt : max) }); if (b) { const l = Math.hypot(d.x, d.z) || 1, h = b.ship.heading, x = d.x / l, z = d.z / l; this.damage(b, FOOT.pistol, m, x * Math.cos(h) + z * Math.sin(h), x * Math.sin(h) - z * Math.cos(h), true); } return b;
   }
   damage(m: Man, n: number, by: Man, dx: number, df: number, shot = false) {
-    if (m.down || m.yield || m.dodge > 0) return; if (m.guard && !shot && Math.abs(wrapPi(Math.atan2(-dx, -df) - m.h)) < 1.2) { this.events.push({ t: 'parade', m, p: this.at(m, undefined, 1.35) }); by.cd = Math.max(by.cd, m.me ? 1.5 : 0.7); by.wind = 0; if (!m.me) m.guard = false; return; }
-    m.hp -= n * (m.me ? FOOT.hurt[this.diff] : 1); m.hurt = 1; if (!m.me && m.role === 'matelot') { m.wind = 0; m.aim = 0; m.cd = Math.max(m.cd, 0.5); } if (!m.leap) { const k = m.me ? 0.15 : 0.35; m.x += dx * k; m.f += df * k; settle(m, m.ship.spec); } this.events.push({ t: 'touche', m, p: this.at(m, undefined, 1.2) }); if (!m.foe && by.ship === m.ship) m.foe = by; if (m.hp <= 0) { if (by.side !== m.side) m.home.sunkBy = by.home; this.fall(m, true); }
+    if (m.down || m.yield || m.dodge > 0 || (m.safe ?? 0) > 0) return; if (m.guard && !shot && Math.abs(wrapPi(Math.atan2(-dx, -df) - m.h)) < 1.2) { this.events.push({ t: 'parade', m, p: this.at(m, undefined, 1.35) }); by.cd = Math.max(by.cd, m.me ? 1.5 : 0.7); by.wind = 0; if (!m.me) m.guard = false; return; }
+    m.hp -= n * (m.me ? FOOT.hurt[this.diff] : 1); m.hurt = 1; if (!m.me && m.role === 'matelot') { m.wind = 0; m.aim = 0; m.cd = Math.max(m.cd, 0.5); } if (!m.leap) { const k = m.me ? 0.15 : 0.35; m.x += dx * k; m.f += df * k; settle(m, m.ship.spec); } this.events.push({ t: 'touche', m, p: this.at(m, undefined, 1.2) }); if (!m.foe && by.ship === m.ship) m.foe = by; if (m.hp <= 0) { if (by.side !== m.side) m.home.sunkBy = by.home; m.by = shot ? 'une balle de mousquet' : 'un coup de sabre'; this.fall(m, true); }
   }
   /** Boulet ou mitraille qui passe : les hommes sur son chemin tombent. À la barre, le chef est épargné. -1 : navire sans équipage à pied. */
-  private mow(s: PShip, x: number, y: number, f: number, r: number, max: number) { if (!this.strength.has(s.id)) return -1; let n = 0; for (const m of this.men) { if (n >= max) break; if (m.ship !== s || m.down || m.leap || y < m.y || y > m.y + MOW.h || Math.hypot(m.x - x, m.f - f) > r || (!this.afoot && (m.me || m.role === 'chef'))) continue; this.rest.set(m.home.id, MOW.relief); this.fall(m, false); if (m.home === s) n++; else m.home.kill((m.home.spec.crew / m.home.posts.length) * MOW.cost * m.home.guard, this.w, true); } return n; }
+  private mow(s: PShip, x: number, y: number, f: number, r: number, max: number, from: PShip | null = null) { if (!this.strength.has(s.id)) return -1; let n = 0; for (const m of this.men) { if (n >= max) break; if (m.ship !== s || m.down || m.leap || y < m.y || y > m.y + MOW.h || Math.hypot(m.x - x, m.f - f) > r || (!this.afoot && (m.me || m.role === 'chef')) || (m.me && ((m.safe ?? 0) > 0 || from?.side === m.side)) /* jamais fauché par les siens */) continue; m.by = 'un boulet'; this.rest.set(m.home.id, MOW.relief); this.fall(m, false); if (m.home === s) n++; else m.home.kill((m.home.spec.crew / m.home.posts.length) * MOW.cost * m.home.guard, this.w, true); } return n; }
   /** Hors de combat. `toll` : son navire perd la part d'équipage qu'il représentait. */
   private fall(m: Man, toll: boolean) { m.down = 0.001; m.hp = 0; m.wind = 0; m.guard = false; m.leap = null; m.follow = false; this.events.push({ t: 'tombe', m, p: this.at(m) }); if (toll && m.role !== 'chef') m.home.kill((m.home.spec.crew / Crews.size(m.home.spec)) * (m.home === this.player() ? m.home.guard : 1), this.w, true); }
+  /** Relève un homme là où il est tombé. */
+  raise(m: Man, hp: number) { m.down = 0; m.hp = hp; m.hurt = 0; m.safe = 2; m.foe = null; m.wind = 0; }
   /** Position dans le monde pendant un saut. */
   flight(m: Man, o = new THREE.Vector3()) { const l = m.leap!, t = clamp(l.t, 0, 1), b = l.to.world(l.x, floorY(l.to.spec, l.x, l.f), l.f, new THREE.Vector3()), d = l.from.distanceTo(b); o.lerpVectors(l.from, b, t); o.y += Math.sin(Math.PI * t) * (0.9 + d * 0.16); return o; }
   // ------- Reddition et prise -------
   /** Défenseurs restants et force de départ d'un navire. */
   defence(s: PShip) { return { left: this.aboard(s).length, all: this.strength.get(s.id) ?? 0, captain: this.men.find(m => m.home === s && m.role === 'officier' && !m.down) ?? null }; }
   private surrender(dt: number) {
-    for (const s of this.w.ships) { if (!this.strength.has(s.id) || s.lost) continue; const inv = this.men.filter(m => m.ship === s && m.side !== s.side && !m.down && !m.leap && !m.yield);
+    for (const s of this.w.ships) { if ((!this.strength.has(s.id) && !s.struck) || s.lost) continue; const inv = this.men.filter(m => m.ship === s && m.side !== s.side && !m.down && !m.leap && !m.yield);
       if (s.alive && inv.length) { const D = this.defence(s); if (s === this.player()) { if (!D.left) this.strike(s); } else if (D.left === 0 || (!D.captain && D.left <= D.all * 0.45)) this.strike(s); }
       if (s.struck) { for (const m of this.men) if (m.home === s && !m.yield && !m.down) { m.yield = true; m.wind = 0; m.guard = false; m.foe = null; } if (s.side > 0 && inv.some(m => m.side === 0) && !this.prize.has(s)) { this.prize.set(s, 4.5); for (const m of inv) m.cheer = 3.5; } } }
     for (const [s, t] of this.prize) { if (s.lost) { this.prize.delete(s); continue; } if (t > dt) this.prize.set(s, t - dt); else { this.prize.delete(s); this.take(s); } }

@@ -42,6 +42,7 @@ export class Armada {
     // un navire rendu est sabordé : la mer se dégage
     for (const s of w.ships) if (s.struck && !s.lost) { const t = (this.down.get(s) ?? 0) + dt; this.down.set(s, t); if (t > (this.line > 12 ? 14 : 28)) { s.lose(w); this.down.delete(s); } }
     /* la chasse au Kraken a sa propre fin */ if (!g.c.hunt && !this.left(1)) return 1; if (!this.left(0)) return -1;
+    /* à l'abordage, la perte du navire n'arrache pas le joueur au combat */ if (g.foot?.busy) { this.away = 0; return 0; }
     if (!g.p.alive) { const L = this.choices(); if (!L.length) return 0; this.away += dt; if (this.away < 2.2) return 0; if (g.sky?.on) this.take(L[0]); else if (!this.pick) { this.pick = 9; hud.choose(L.slice(0, 4)); } else if ((this.pick -= dt) <= 0) this.take(L[0]); } else this.away = 0; return 0;
   }
 }
