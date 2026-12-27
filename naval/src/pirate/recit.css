@@ -9,5 +9,5 @@
 @container (max-width:700px){#ile .ordre{flex-direction:column}#ile .mission{width:100%}#ile .dit .rp{width:72px;height:72px}}
 #pir .rep.cap{color:#ffd36a;font-weight:600}#pir .rep.cap.port{color:#8fe39b}
 #pir .marine{align-items:center;width:max-content!important;max-width:94cqw!important}#pir .parchemin{max-width:100%}
-/* téléphone : la carte tient à côté de la pause, la vue du ciel garde sa place */
-#pir .haut .vc.mer{position:static}
+/* téléphone : en aventure, la carte prend la place de la vue du ciel, qui reste dans la pause */
+#pir .haut .mer[hidden]{display:none}@container (max-height:480px){#pir .haut:has(.mer:not([hidden])) .vc:not(.mer){display:none}}

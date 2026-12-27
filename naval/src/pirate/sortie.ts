@@ -64,7 +64,7 @@ export class Sortie implements Mission {
   private next() { const s = this.stages[++this.n]; if (!s) return; this.marks = []; this.spot = null; this.until = null; this.note = ''; this.goal = s.goal; s.start?.(this); if (this.n) this.tell(this.goal, 1); }
   // ------- Le trajet -------
   /** Le lieu attend : ses navires ne bougent pas, son histoire commence à l'arrivée. */
-  private depart(had: Set<PShip>) { const name = LIEUX[this.ch.place].name; this.way = { goal: this.goal, spot: this.spot, marks: this.marks, talk: this.talk, pins: this.w.ships.filter(s => !had.has(s) && this.dist(s) > 200).map(s => ({ s, x: s.pos.x, z: s.pos.z })) }; this.goal = `Cap sur ${name[0].toLowerCase()}${name.slice(1)}`; this.spot = { x: 0, z: 0, r: TRIP.near, name }; this.marks = []; this.talk = []; }
+  private depart(had: Set<PShip>) { const name = LIEUX[this.ch.place].name; this.way = { goal: this.goal, spot: this.spot, marks: this.marks, talk: this.talk, pins: this.w.ships.filter(s => !had.has(s) && this.dist(s) > 200).map(s => ({ s, x: s.pos.x, z: s.pos.z })) }; this.goal = `Cap sur ${name.replace(/^L(?=[ae’])/, 'l')}`; this.spot = { x: 0, z: 0, r: TRIP.near, name }; this.marks = []; this.talk = []; }
   /** Vrai tant qu'on est en route. */
   private sail() {
     const W = this.way; if (!W) return false; const me = this.me; for (const s of this.w.ships) if (s.side === 0 && s.ai && s !== me && !s.ai.order.to && !W.pins.some(p => p.s === s)) s.ai.order.follow = me; for (const p of W.pins) { p.s.pos.x = p.x; p.s.pos.z = p.z; p.s.u = 0; }
