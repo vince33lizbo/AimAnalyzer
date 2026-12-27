@@ -42,3 +42,5 @@
 #pir.pc>.brulot{zoom:var(--z);position:absolute;left:50%;right:auto;bottom:92px;margin-left:170px;width:134px;height:52px;padding:4px 34px 4px 10px}#pir.pc>.brulot[data-k]::after{right:8px;bottom:50%;transform:translateY(50%)}
 /* Barre du bas lisible devant l'écume, les voiles et la fumée */
 #pir.pc>.arme button:not(.on):not(.feu),#pir.pc>.voiles button{background:rgba(20,13,8,.8)}#pir.pc .feu.non{background:rgba(60,28,18,.88)}
+/* Île au trésor */
+#pir.pc>.razzia{position:absolute;zoom:var(--z);left:50%;bottom:156px;transform:translateX(-50%);width:auto;min-width:170px;height:56px;padding:4px 44px 4px 18px}#pir.pc>.razzia[data-k]::after{right:10px;bottom:50%;transform:translateY(50%)}

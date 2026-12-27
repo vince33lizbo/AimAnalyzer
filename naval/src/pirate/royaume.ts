@@ -1,5 +1,5 @@
 // Mode pirate, trésor du roi : ce que la marine gagne après chaque bataille, même perdue, et ce qu'elle bâtit avec. Aucun affichage.
-import { COFFER, type Camp } from './saga';
+import { COFFER, type Camp, type Gain0 } from './saga';
 import type { PShip } from './sim';
 import { WORKS, type WorkId, has, reign } from './travaux';
 
@@ -8,8 +8,7 @@ export const CROWN = {
   /** impôts : touchés à chaque bataille, plus élevés à chaque ouvrage déjà bâti */ tax: 150, grow: 20,
   /** par coffre d'un convoi arrivé à bon port, et par coffre repris aux pirates */ freight: 40, seize: 60, /** prime par navire pirate perdu */ bounty: 10,
 };
-/** Un revenu : d'où il vient, combien. */
-export interface Gain { why: string; n: number }
+type Gain = Gain0;
 /** Le dernier tour du roi : revenus, ouvrages bâtis. */
 export interface Turn { gains: Gain[]; built: WorkId[] }
 /** Prochain ouvrage, et avancée des économies de 0 à 1. Nul quand tout est bâti. */

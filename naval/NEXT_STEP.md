@@ -77,6 +77,10 @@ Demandes du joueur : image nette, paysage, guerre totale avec des flottes entiè
 - Mitraille : désigner le navire suffit, la visée se cale au ras du pont ; 9 balles par pièce, bordée étalée sur toute la cible (`PWorld.sweep`). Une bordée de 20 pièces couche 9 à 12 hommes et retire environ un quart de l'équipage. Retour au joueur : `w.reaped`, compteur sous la croix (`PHud.reap`), barre d'équipage, cri (`cry`, jamais écouté). Le navire visé garde sa maquette complète deux fois plus loin (`PView.focus`), sinon ses marins n'étaient pas dessinés au-delà de 125 m sur téléphone.
 - Flotte : meilleure cadence et visée tant que son navire de commandement tient ; désordre de 45 s s'il est perdu, 25 s si son chef est battu. Pas d'ordres pendant ce temps, ni depuis un autre navire.
 - L'ordinateur n'aborde que le navire du joueur ; entre eux, les navires de l'ordinateur ne s'abordent pas. Tests : `tests/abordage.test.ts`. Jamais vérifié : sons à l'écoute, fluidité sur une vraie carte graphique, difficulté ressentie.
+- Retour au navire : jamais sans raison ni message. `Foot.stays` (relevé sur place s'il reste des nôtres), `wrecks` (navire qui coule ou saute sous le joueur, ou le sien perdu), `retreat` (B : saut ou chaloupe). `Foot.busy` : le joueur se bat chez l'ennemi, `War.step` n'ouvre pas le choix d'un navire.
+- Reprendre son personnage : R va du chef à un matelot, puis toujours du matelot au chef. B à la barre remet à pied, ou dit dans combien de secondes le chef se relève. `Foot.shift` quand on change de navire vu du ciel.
+- Aventure (`c.chapter`) : `Crews.alone`, un navire vidé reste rendu, son or va dans `quest.found` (événement `vide`, `gold` remis à 0). Pas de prise de commandement ; son navire perdu termine la sortie même à l'abordage.
+- `PHud` est construit au chargement, avant toute partie : ne pas y lire `g.c` ni `g.war` hors d'une fonction.
 
 **Vent et tempête du mode pirate** (branche `naval/meteo`)
 - Règles sans affichage : `src/pirate/weather.ts`. `drive` (vitesse selon l'allure, table `POLAR`, jamais sous 55 %), `tack` (louvoyer : ordinateur et repli), `gage` (avantage du vent), `Weather` (sautes de vent annoncées, cycle des tempêtes). Réglages : `POLAR`, `GAGE`, `GALE`, `PACE`.
@@ -193,11 +197,22 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 ## Objectifs de la guerre totale pirate (2026-12-26)
 
 - Demande de Vincent : chaque guerre totale est liée à un objectif, avec un scénario. Tout est dans `pirate/quest.ts` : `draw` tire l'objectif (jamais deux fois de suite le même, ou choisi au menu, ligne « Objectif »), `Quest` place ce qu'il faut autour des deux flottes entières, donne des consignes à une partie des navires, et décide de la fin.
-- Six objectifs : piller le convoi, rentrer le butin, couler l'amiral, sauver un des nôtres, briser le blocus, tenir la passe. Pas de trahison : Vincent a écarté la mutinerie.
-- Temps limité de 4 min 30 à 5 min 30 (`QUESTS[..].limit`) pour qu'il reste des survivants dans les deux camps. Au bout du temps, l'objectif tranche. `quest.reward` : 0 si perdu, de 0,6 à 1 si gagné, lu par l'équipage et l'île (`saga.ts`).
+- Six objectifs : piller le convoi, le trésor de l'île (identifiant `butin`), couler l'amiral, sauver un des nôtres, briser le blocus, tenir la passe. Pas de trahison : Vincent a écarté la mutinerie.
+- Temps limité de 4 min 30 à 5 min 30, 8 min 30 pour le trésor (`QUESTS[..].limit`) pour qu'il reste des survivants dans les deux camps. Au bout du temps, l'objectif tranche. `quest.reward` : 0 si perdu, de 0,6 à 1 si gagné, lu par l'équipage et l'île (`saga.ts`).
 - Écran : scénario au début, ligne d'avancée et temps restant sous le compte des flottes, repère doré sur le navire de l'objectif et cercle doré sur la carte.
 - Coffres (demande de Vincent, 2026-12-26) : `PShip.gold` = coffres à bord, 0 par défaut. `lure` (sim.ts) rapproche d'autant le navire aux yeux de l'ennemi, avec un plafond à 6 coffres, et ses alliés s'en prennent à ceux qui le visent. Mesuré : un grand navire est visé par 5 % des ennemis sans coffre, 11 % avec 2, 20 % avec 6, 35 % au plus à un instant donné. Le joueur est prévenu quand au moins trois ennemis visent ses coffres. Les navires de convoi en portent de 1 à 5.
-- « Couler l'amiral » vise l'amiral rival (`rival.ts`) quand il est là. Équilibre remesuré avec les capitaines intelligents, étape 1 (9e07631), ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 6 batailles par objectif : butin 3 gagnées ; amiral 4 gagnées, blocus 5, convoi 5, sauvetage 5, passe 3. Géants non remesurés. À refaire après les étapes suivantes de l'intelligence : `need`, `guard` et `limit` dans `quest.ts`.
+- « Couler l'amiral » vise l'amiral rival (`rival.ts`) quand il est là. Équilibre remesuré avec les capitaines intelligents, étape 1 (9e07631), ordinateur à la place du joueur, difficulté moyenne, 24 navires par camp, 6 batailles par objectif (l'ancien butin n'existe plus) : amiral 4 gagnées, blocus 5, convoi 5, sauvetage 5, passe 3. Géants non remesurés. À refaire après les étapes suivantes de l'intelligence : `need`, `guard` et `limit` dans `quest.ts`.
+
+## Le trésor de l'île (2026-12-27)
+
+- Demande de Vincent : plus de navires pleins d'or au départ. On va sur une île, on s'y bat, on prend les coffres, on s'enfuit avec, sans être sûr de s'en sortir. L'ancien objectif était trop facile pour un humain.
+- `razzia.ts` : règles seules, sans écran ni guerre totale. `cove(x, z, graine)` pose l'île et son camp (à passer à `Terrain`, voir `place`), `Razzia` tient soldats, batterie, coffres, chargement, coffres à la mer, mouillages. `send` : les hommes débarquent sans le joueur (iPhone, ou touche L). `errand` : route d'un navire mené par l'ordinateur. Réglages dans `RAID` (trois valeurs = trois difficultés). Réutilisable tel quel par le mode aventure : `quest.ts` n'ajoute que le temps limité, les textes et les consignes aux deux flottes.
+- `descente.ts` : à pied sur PC. Le camp est un « navire » immobile hors de `w.ships` dont la fiche porte un `sol` (specs.ts) ; `crew.ts` y marche et s'y bat sans autre changement. `task` donne leur conduite aux hommes (suivre le chef, porter, accourir à la cloche), `onFall` tient le compte. Un garde vaut 2,4 soldats (`LAND`).
+- `campview.ts` : camp, coffres, ponton, chaloupe, bouées du mouillage. Trois ordres de dessin fixes plus les coffres.
+- Déroulé : cinq coffres, il en faut 3 (2 en facile). Chaque coffre à bord ralentit de 10 % et attire l'ennemi. Tirer sur le camp fauche des soldats. La cloche envoie des navires barrer la route du mouillage. Coulé, on perd ses coffres à la mer : allié ou navire du roi peut les repêcher.
+- Le lieu à rejoindre (`spot`) a son repère doré commun à tous les modes (`cap.ts`). Un navire qui repêche des naufragés (`w.rescue`) n'est pris ni pour le barrage ni pour un coffre à la mer.
+- Navire coulé pendant que le chef est à terre : `busy` (foot.ts) est faux, le débarquement finit, les coffres retournent sur l'île et l'écran propose un autre navire. Sans cela, le joueur restait bloqué sur la plage.
+- Mesuré, ordinateur à la place du joueur, difficulté moyenne, sans relève : 2 réussites sur 6, puis 1 sur 3 après le dernier choix d'îles. Remesuré le 2026-12-27 au soir avec le repêchage et la branche commune 8cbb3e6 : 1 sur 3, donc inchangé. Aucun humain ne l'a encore joué. À la réunion avec naval/abordage (483c4db) : `stays` de foot.ts doit rendre faux quand le chef est à terre, sinon le débarquement ne finit pas. Si c'est trop dur : `guard`, `aim`, et le nombre de navires du barrage (`lead`, quest.ts).
 
 ## Amiral rival (2026-12-26)
 - `src/pirate/rival.ts` : quatre caractères (`WHO`), répliques par situation, mémoire sur l'appareil (clé `merdefer.pirate.rival`, `Memory`). Il prend la place d'un navire du roi, vise toujours le joueur, revient sur plus gros après chaque défaite (`SHIPS`) et part à la retraite après `LIFE` défaites, un autre le remplace. Absent quand on regarde du ciel dès le départ et de la mesure de fluidité.
@@ -222,7 +237,9 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Réglages : `TIME`, `DUEL`, `TEAM`, `OURS` (coups encaissés par nos alliés), solidité de l'amiral dans `admiral()`.
 - Viser un ennemi s'écrit `side > 0`, pas `side === 1` ; `side === 1` reste réservé au roi.
 - Récompense : 1 tentacule pour la victoire, 1 pour le coup de grâce, 1 pour cinq tentacules tranchés, 1 si l'amiral est coulé. Réserve dans `src/pirate/tresor.ts` (`stash`, `stow`, `spend`).
-- `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`) ; `krakenview.ts` : image, sons. Facile : bête normale ; sinon enragée.
+- `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`, trois niveaux, un par difficulté) ; `krakenview.ts` : image, sons.
+- Ruse (2026-12-27, Vincent la trouvait « hyper simple » : en tournant à 185 m on ne risquait rien). Canonnée de loin au-delà de `grudge`, elle plonge et surgit là où le tireur sera dans `warn` secondes (`breach`, `burst`) : changer de cap ou d'allure l'esquive. Tentacules libres devant la tête (`shield`), encre qui gêne la vue et la recharge (`ink`, `blind`), folle sous `rage` de vie. `again` : temps entre deux chasses ; `mercy` : délai laissé au joueur saisi.
+- Mesuré avec un joueur imité (tourne à 150 ou 185 m, tire sur la tête, évite les bouillons), en 720 s : Matelot gagné 7 fois sur 8, moyenne 1 sur 8 avec trois autres essais arrêtés à moins de 11 % de vie, d'où `TIME` porté à 840 s ; difficile 0 sur 2. Avant : 7 sur 8 toutes difficultés réunies.
 - Mesuré sans joueur (2026-12-27) : facile gagnée 2 fois sur 2, moyenne 1 sur 4, difficile 0 sur 2. Bête tuée d'office à 200 s : on rentre 7 fois sur 8, en 48 à 182 s.
 - Jamais vérifié : fluidité sur un vrai iPhone, sons à l'écoute, difficulté ressentie par un joueur.
 
@@ -257,3 +274,10 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Une étape se juge sur son résultat (`done`), jamais sur les dégâts. Un échec adoucit le chapitre (`EASE`), rentrer au port ne coûte rien.
 - Sauvegardes : `merdefer.pirate.aventure` et `merdefer.pirate.aventure.saga`. L'ancienne `merdefer.pirate.saga` n'est plus lue ni effacée.
 - Reste : avis de Vincent sur la difficulté, essai sur un vrai iPhone et sur son PC.
+
+### Aventure : le bateau du joueur (`chantier.ts`, `bateau.ts`)
+- Un seul bateau, gardé dans `voyage().boat` : nom, coque (rang dans `HULLS`), niveau de six améliorations (`PARTS`). `Chapter.hull` est la coque conseillée : elle se débloque à ce chapitre et se paie. Coque en retard : `behind()` adoucit les ennemis comme un échec.
+- `tuned()` donne la fiche améliorée, `fit()` règle le navire à la mise à l'eau. Voiles : `look` (sails.ts), de la toile rapiécée à la rouge.
+- Or : `payday()` ajoute les prises aux coffres, même en cas de défaite. Les ouvrages de l'île ont un prix (`fee`) et un effet (`use`) pour le joueur ; `cost` reste le prix du roi.
+- Équilibre vu au banc (ordinateur aux commandes, peu d'essais) : Kraken et amiral demandent deux ou trois niveaux d'améliorations.
+- Reste : avis de Vincent sur les prix et la difficulté, essai sur un vrai iPhone.

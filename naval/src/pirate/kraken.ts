@@ -6,10 +6,14 @@ import type { Aim, Ball, PShip, PWorld } from './sim';
 import { RAIL, hullX, pdeck } from './specs';
 import { Rec } from './stats';
 
-interface Mood { arms: number; /** solidité d'un tentacule et de la bête entière, en boulets de 18 */ hp: number; life: number; /** ce que lui coûte un tentacule tranché */ limb: number; /** attentes (s) : première venue, temps en surface, temps au fond, repousse d'un tentacule */ first: [number, number]; stay: [number, number]; away: [number, number]; regrow: number; /** entre deux attaques (s) */ pace: number; prey: number; crush: number; size: number }
-export const MOODS: Record<1 | 2, Mood> = {
-  1: { arms: 8, hp: 3.3, life: 260, limb: 11, first: [55, 85], stay: [80, 100], away: [55, 80], regrow: 34, pace: 2.1, prey: 3, crush: 1, size: 1 },
-  2: { arms: 11, hp: 4.2, life: 480, limb: 12, first: [30, 45], stay: [120, 150], away: [28, 42], regrow: 20, pace: 1.4, prey: 4, crush: 1.35, size: 1.25 },
+interface Mood { arms: number; /** solidité d'un tentacule et de la bête entière, en boulets de 18 */ hp: number; life: number; /** ce que lui coûte un tentacule tranché */ limb: number; /** attentes (s) : première venue, temps en surface, temps au fond, repousse d'un tentacule */ first: [number, number]; stay: [number, number]; away: [number, number]; regrow: number; /** entre deux attaques (s) */ pace: number; prey: number; crush: number; size: number;
+  /** ruse : part de sa vie qu'un navire peut lui prendre de loin avant qu'il plonge le chercher ; temps au moins entre deux chasses (s) */ grudge: number; again: number; /** bouillonnement avant de surgir sous sa proie (s) : le temps de se dégager ; force du choc */ warn: number; burst: number; /** entre deux jets d'encre, et durée de l'encre (s) */ ink: number; blind: number; /** part des tentacules libres qu'il met devant sa tête */ shield: number; /** part de vie sous laquelle il devient fou */ rage: number; /** délai laissé au joueur saisi, par rapport aux autres */ mercy: number }
+/** Trois bêtes : normale, enragée, monstrueuse. */
+export type Level = 1 | 2 | 3;
+export const MOODS: Record<Level, Mood> = {
+  1: { arms: 8, hp: 3.3, life: 260, limb: 6, first: [55, 85], stay: [80, 100], away: [55, 80], regrow: 34, pace: 2.1, prey: 3, crush: 1, size: 1, grudge: 0.12, again: 60, warn: 7.5, burst: 0.55, ink: 45, blind: 6, shield: 0.35, rage: 0.22, mercy: 1.45 },
+  2: { arms: 11, hp: 4.2, life: 320, limb: 6, first: [30, 45], stay: [120, 150], away: [28, 42], regrow: 20, pace: 1.4, prey: 4, crush: 1.35, size: 1.25, grudge: 0.055, again: 32, warn: 5.2, burst: 1, ink: 24, blind: 9, shield: 0.6, rage: 0.35, mercy: 1.25 },
+  3: { arms: 12, hp: 4.6, life: 420, limb: 6, first: [30, 45], stay: [130, 160], away: [22, 34], regrow: 17, pace: 1.2, prey: 5, crush: 1.5, size: 1.35, grudge: 0.04, again: 24, warn: 4.4, burst: 1.3, ink: 18, blind: 11, shield: 0.7, rage: 0.42, mercy: 1 },
 };
 /** Secondes de bouillonnement avant qu'il surgisse ; portée de ses tentacules depuis la tête (m) ; points d'un tentacule. */
 export const WARN = 9, REACH = 95, NP = 20;
@@ -21,7 +25,7 @@ export type ArmState = 'caché' | 'libre' | 'lève' | 'frappe' | 'prise';
 export interface Arm { id: number; state: ArmState; t: number; hp: number; ship: PShip | null; /** station et bord de la prise */ f: number; s: number; slam: boolean; x: number; z: number; yaw: number; lean: number; /** sorti de l'eau, 0 à 1 */ h: number; rest: number; pts: Float32Array; seed: number; hurt: number; squeeze: number }
 /** Bout tranché, qui tombe puis coule. */
 export interface Piece { pts: Float32Array; v: Float32Array; r0: number; t: number; yaw: number; seed: number }
-export type KEvent = { t: 'bouillon' | 'surgit' | 'plonge' | 'tranche' | 'touche' | 'frappe' | 'serre' | 'avale' | 'mort' | 'jaillit'; p: THREE.Vector3; k: number };
+export type KEvent = { t: 'bouillon' | 'surgit' | 'plonge' | 'tranche' | 'touche' | 'frappe' | 'serre' | 'avale' | 'mort' | 'jaillit' | 'encre' | 'rage'; p: THREE.Vector3; k: number; /** encre : où elle retombe */ to?: THREE.Vector3 };
 export interface Cue { msg: string; lvl: 0 | 1 | 2 }
 const V = new THREE.Vector3(), W = new THREE.Vector3(), goal = new Float32Array(NP * 3), ctl = Array.from({ length: 10 }, () => new THREE.Vector3());
 
@@ -29,7 +33,9 @@ export class Kraken {
   mode: 'guette' | 'monte' | 'là' | 'plonge' | 'mort' | 'fini' = 'guette'; x = 0; z = 0; yaw = 0; /** 0 au fond, 1 tête hors de l'eau */ up = 0; life: number; readonly M: Mood; arms: Arm[] = []; pieces: Piece[] = []; fx: KEvent[] = []; /** annonces ; la partie peut fournir sa propre liste */ cues: Cue[] = [];
   /** navires saisis : avancement vers le fond, 0 à 1 */ doom = new Map<PShip, number>(); hurt = 0; time = 0; visits = 0; /** auteur des dégâts dans les statistiques */ rec = new Rec('le Kraken', 2);
   private t: number; private next = 0; private think = 0; private salvo = new WeakMap<object, number>(); private warned = -99; private was = 0;
-  constructor(private w: PWorld, public level: 1 | 2) { this.M = MOODS[level]; this.life = this.M.life; this.t = w.rng.range(...this.M.first); for (let i = 0; i < this.M.arms; i++) this.arms.push({ id: i, state: 'caché', t: 0, hp: this.M.hp, ship: null, f: 0, s: 1, slam: false, x: 0, z: 0, yaw: 0, lean: 0, h: 0, rest: 0, pts: new Float32Array(NP * 3), seed: (i * 2.399) % TAU, hurt: 0, squeeze: 0 }); w.tally.beast.met = false; }
+  /** rancune : ce que chacun lui a pris de loin ; proie qu'il est allé chercher ; dernier tireur, et direction gardée par les tentacules */ private spite = new Map<PShip, number>(); private quarry: PShip | null = null; private hunted = -99; private foe: { s: PShip; t: number } | null = null; private ward = 0; private spat = 0; private told = new Set<string>(); /** devenu fou */ mad = false; /** navires couverts d'encre : secondes restantes */ inked = new Map<PShip, number>(); private jets: { t: number; to: THREE.Vector3 }[] = [];
+  /** Secondes de bouillonnement de cette venue. */ private warn = WARN;
+  constructor(private w: PWorld, public level: Level) { this.M = MOODS[level]; this.life = this.M.life; this.t = w.rng.range(...this.M.first); for (let i = 0; i < this.M.arms; i++) this.arms.push({ id: i, state: 'caché', t: 0, hp: this.M.hp, ship: null, f: 0, s: 1, slam: false, x: 0, z: 0, yaw: 0, lean: 0, h: 0, rest: 0, pts: new Float32Array(NP * 3), seed: (i * 2.399) % TAU, hurt: 0, squeeze: 0 }); w.tally.beast.met = false; }
   /** navire du joueur */ get me() { return this.w.tally.me; }
   /** Visible, donc attaquable. */ get out() { return this.up > 0.05; }
   get R() { return 9.5 * this.M.size; }
@@ -44,24 +50,47 @@ export class Kraken {
   // ------- Allées et venues -------
   step(dt: number) {
     const w = this.w; this.time += dt; this.hurt = Math.max(0, this.hurt - dt * 2.5); for (const p of this.pieces) this.fall(p, dt); if (this.pieces.length) this.pieces = this.pieces.filter(p => p.t < 16);
-    if (this.mode === 'fini') return; this.t -= dt;
-    if (this.mode === 'guette') { if (this.t <= 0) this.t = this.spot() ? WARN : 4; if (this.mode !== 'guette') return; return; }
-    if (this.mode === 'monte') { if (this.t <= 0) { this.mode = 'là'; this.t = w.rng.range(...this.M.stay); this.visits++; w.tally.beast.met = true; this.next = 3; this.say(this.visits > 1 ? 'Le Kraken est de retour !' : 'LE KRAKEN !', 2); this.ev('surgit', V.set(this.x, 0, this.z), this.M.size); for (const a of this.arms) { a.state = 'libre'; a.hp = this.M.hp; a.rest = 1 + a.id * 0.25; a.h = 0; a.ship = null; this.ring(a); this.idle(a); a.pts.set(goal); } } return; }
+    this.blot(dt); if (this.mode === 'fini') return; this.t -= dt;
+    if (this.mode === 'guette') { if (this.t <= 0) this.t = this.spot() ? this.warn : 4; if (this.mode !== 'guette') return; return; }
+    if (this.mode === 'monte') { if (this.t <= 0) { this.mode = 'là'; this.t = w.rng.range(...this.M.stay); this.visits++; w.tally.beast.met = true; this.next = 3; this.say(this.visits > 1 ? 'Le Kraken est de retour !' : 'LE KRAKEN !', 2); this.ev('surgit', V.set(this.x, 0, this.z), this.M.size); this.breach(); this.quarry = null; this.spat = 6; for (const a of this.arms) { a.state = 'libre'; a.hp = this.M.hp; a.rest = 1 + a.id * 0.25; a.h = 0; a.ship = null; this.ring(a); this.idle(a); a.pts.set(goal); } } return; }
     const live = this.mode === 'là'; this.up = clamp(this.up + dt * (live ? 0.38 : this.mode === 'mort' ? -0.09 : -0.28), 0, 1);
-    if (live) { this.hunt(dt); this.swim(dt); if (this.t <= 0 && !this.sinking() || this.arms.filter(a => a.state !== 'caché').length <= this.M.arms * 0.2) this.dive(); }
+    if (live) { this.hunt(dt); this.swim(dt); this.scheme(dt); if (this.t <= 0 && !this.mad && !this.sinking() || this.arms.filter(a => a.state !== 'caché').length <= this.M.arms * 0.2) this.dive(); }
     for (const a of this.arms) this.move(a, dt, live); this.grip(dt); this.bump(dt); if (live && (this.think -= dt) <= 0) { this.think = 0.4; this.answer(); }
-    if (!live && this.up <= 0 && this.arms.every(a => a.h <= 0)) { if (this.mode === 'mort') this.mode = 'fini'; else { this.mode = 'guette'; this.t = w.rng.range(...this.M.away); } for (const a of this.arms) a.state = 'caché'; }
+    if (!live && this.up <= 0 && this.arms.every(a => a.h <= 0)) { if (this.mode === 'mort') this.mode = 'fini'; else { this.mode = 'guette'; this.t = this.quarry ? 1.5 : w.rng.range(...this.M.away); } for (const a of this.arms) a.state = 'caché'; }
+  }
+  // ------- Ruse -------
+  private once(k: string, msg: string, lvl: 1 | 2 = 2) { if (this.told.has(k)) return; this.told.add(k); this.say(msg, lvl); }
+  /** Il garde sa tête, crache son encre, puis plonge chercher celui qui le canonne de loin. Presque mort, il devient fou. */
+  private scheme(dt: number) {
+    const M = this.M, w = this.w, F = this.foe; if (!this.mad && this.force01 < M.rage) { this.mad = true; this.say('Le Kraken devient fou de rage !', 2); this.ev('rage', V.set(this.x, 12, this.z), M.size); }
+    for (const [s, v] of this.spite) { const q = v - dt * M.grudge * 0.008; if (q > 0 && s.alive && !s.out) this.spite.set(s, q); else this.spite.delete(s); }
+    if (F && ((F.t -= dt) <= 0 || !F.s.alive)) this.foe = null; else if (F) { const b = Math.atan2(F.s.pos.x - this.x, -(F.s.pos.z - this.z)); this.ward += clamp(wrapPi(b - this.ward), -0.22 * dt, 0.22 * dt); if (F.s === this.me && this.up > 0.8) this.once('garde', 'Il protège sa tête ! Contournez-le, ou tranchez ses tentacules'); }
+    if (this.up < 0.9) return; if ((this.spat -= dt * (this.mad ? 1.6 : 1)) <= 0 && this.foe) { const s = this.foe.s, d = Math.hypot(s.pos.x - this.x, s.pos.z - this.z); if (d > 45 && d < 330) { this.spat = M.ink * w.rng.range(0.8, 1.2); const t = 0.7 + d / 130, to = new THREE.Vector3(s.pos.x + s.fx * s.u * t, 4, s.pos.z + s.fz * s.u * t); this.jets.push({ t, to }); this.fx.push({ t: 'encre', p: new THREE.Vector3(this.x, this.y + 9 * M.size, this.z), k: t, to }); if (s === this.me) this.say('Il crache son encre !', 2); } }
+    if (this.time - this.hunted < M.again * (this.mad ? 0.7 : 1) || this.sinking()) return; let q: PShip | null = null, m = M.grudge; for (const [s, v] of this.spite) if (v > m) { m = v; q = s; } if (!q) return;
+    this.hunted = this.time; this.quarry = q; this.spite.clear(); this.foe = null; this.dive(q === this.me ? 'Il vous a repéré ! Il plonge vers vous' : `Le Kraken plonge vers ${q.name}`, q === this.me ? 2 : 1);
+  }
+  /** Il jaillit : tout navire au-dessus de lui est soulevé, percé, et ses hommes jetés à l'eau. */
+  private breach() {
+    const w = this.w, r = w.rng, k = this.M.burst; for (const s of w.ships) { if (!s.alive || s.out) continue; const dx = s.pos.x - this.x, dz = s.pos.z - this.z, f = clamp(-(dx * s.fx + dz * s.fz), -s.spec.L * 0.47, s.spec.L * 0.47), d = Math.hypot(dx + s.fx * f, dz + s.fz * f); if (d > this.R + 5) continue; const sp = s.spec, q = 1 - 0.5 * sat(d / (this.R + 5)); s.lastHit = w.time;
+      this.as(() => { w.emit({ t: 'bois', p: s.world(0, sp.D * 0.5, f, new THREE.Vector3()), d: new THREE.Vector3(0, 1, 0), k: 3, ship: s }); s.kill((sp.crew * 0.16 + 4) * k * q, w); for (let i = 0; i < 4; i++) { const y = r.range(-0.6, 0.35) * sp.T, u = clamp(f + r.range(-6, 6), -sp.L * 0.44, sp.L * 0.44); s.hole((i % 2 ? 1 : -1) * hullX(sp, u, y), y, u, 24 * k * q, w); } s.masts.forEach((o, i) => { if (o.top > 5 && r.chance(0.3 * k * q)) s.fell(i, o.h * r.range(0.3, 0.7), r.range(0, TAU), w); }); });
+      s.vy += 5 * k * q * Math.min(1, 30 / sp.L); s.wr += (r.chance(0.5) ? 1 : -1) * 0.3 * k * q * Math.min(1, 30 / sp.L); s.u *= 0.4; w.note(s, 'soulevé par le Kraken !', 2); if (s === this.me) this.say('Le Kraken vous a percuté !', 2); }
+    if (this.quarry && this.quarry === this.me && !this.cues.some(c => c.msg.includes('percuté'))) this.say('Esquivé ! Il est tout près, éloignez-vous', 1);
+  }
+  /** Encre : elle retombe en nappe, et les canonniers rechargent à tâtons. */
+  private blot(dt: number) {
+    for (const j of this.jets) if ((j.t -= dt) <= 0) for (const s of this.w.ships) if (s.alive && Math.hypot(s.pos.x - j.to.x, s.pos.z - j.to.z) < 24 + s.spec.L * 0.4) { this.inked.set(s, this.M.blind); this.w.note(s, 'couvert d’encre', 1); if (s === this.me) this.say('Encre à bord : on recharge à tâtons', 1); } this.jets = this.jets.filter(j => j.t > 0);
+    for (const [s, t] of this.inked) { if (t <= dt || !s.alive) { this.inked.delete(s); continue; } this.inked.set(s, t - dt); for (const g of s.guns) if (g.cd > 0) g.cd += dt * 0.5; }
   }
   /** Un navire est en train d'être avalé : il ne plonge pas avant la fin. */
   private sinking() { return this.t > -12 && this.arms.some(a => a.ship?.eaten); }
   /** Endroit où remonter : tout près d'un navire au contact de l'ennemi, en eau profonde et libre. */
   private spot() {
-    const w = this.w, B = this.bait; this.bait = null; if (B && this.deep(B.x, B.z) && !w.ships.some(o => o.afloat && Math.hypot(o.pos.x - B.x, o.pos.z - B.z) < 24 + o.spec.L * 0.4)) { this.x = B.x; this.z = B.z; this.rise(); return true; } const L = w.ships.filter(s => s.alive && !s.out); if (!L.length) return false; const val = (s: PShip) => (12 + s.spec.L) * w.rng.range(0.5, 1.5) * (s.near < 170 ? 1.8 : 1) * (s === w.tally.me ? 1.5 : 1); const O = L.map(s => ({ s, v: val(s) })).sort((a, b) => b.v - a.v).slice(0, 6);
+    const w = this.w, B = this.bait, Q = this.quarry; this.bait = null; this.warn = WARN; if (Q?.alive && !Q.out) { /* là où il sera : qui change de cap ou d'allure s'en tire */ const x = Q.pos.x + Q.fx * Q.u * this.M.warn, z = Q.pos.z + Q.fz * Q.u * this.M.warn; if (this.deep(x, z)) { this.x = x; this.z = z; this.yaw = Q.heading; this.warn = this.M.warn; this.rise(); return true; } } this.quarry = null; if (B && this.deep(B.x, B.z) && !w.ships.some(o => o.afloat && Math.hypot(o.pos.x - B.x, o.pos.z - B.z) < 24 + o.spec.L * 0.4)) { this.x = B.x; this.z = B.z; this.rise(); return true; } const L = w.ships.filter(s => s.alive && !s.out); if (!L.length) return false; const val = (s: PShip) => (12 + s.spec.L) * w.rng.range(0.5, 1.5) * (s.near < 170 ? 1.8 : 1) * (s === w.tally.me ? 1.5 : 1); const O = L.map(s => ({ s, v: val(s) })).sort((a, b) => b.v - a.v).slice(0, 6);
     for (const { s } of O) for (let k = 0; k < 8; k++) { const a = w.rng.range(0, TAU), d = s.spec.L * 0.5 + 34 * this.M.size, x = s.pos.x + s.fx * s.u * WARN * 0.8 + Math.sin(a) * d, z = s.pos.z + s.fz * s.u * WARN * 0.8 - Math.cos(a) * d; if (!this.deep(x, z) || w.ships.some(o => o.afloat && Math.hypot(o.pos.x - x, o.pos.z - z) < 20 + o.spec.L * 0.4)) continue; this.x = x; this.z = z; this.yaw = Math.atan2(s.pos.x - x, -(s.pos.z - z)); this.rise(); return true; }
     return false;
   }
-  private rise() { this.mode = 'monte'; this.up = 0; this.say('L’eau bouillonne… quelque chose remonte !', 2); this.ev('bouillon', V.set(this.x, 0, this.z)); }
-  private dive() { this.mode = 'plonge'; this.say('Le Kraken replonge. Pour l’instant.', 1); this.ev('plonge', V.set(this.x, 0, this.z), this.M.size); for (const a of this.arms) this.free(a); this.doom.clear(); }
+  private rise() { this.mode = 'monte'; this.up = 0; this.say(this.quarry && this.quarry === this.me ? 'Il remonte SOUS VOUS ! Dégagez !' : 'L’eau bouillonne… quelque chose remonte !', 2); this.ev('bouillon', V.set(this.x, 0, this.z)); }
+  private dive(msg = 'Le Kraken replonge. Pour l’instant.', lvl: 1 | 2 = 1) { this.mode = 'plonge'; this.say(msg, lvl); this.ev('plonge', V.set(this.x, 0, this.z), this.M.size); for (const a of this.arms) this.free(a); this.doom.clear(); }
   /** Il glisse vers sa proie, sans jamais aller en eau basse. */
   private swim(dt: number) {
     let b: PShip | null = null, d = 1e9; for (const s of this.w.ships) if (s.alive && !s.out) { const q = Math.hypot(s.pos.x - this.x, s.pos.z - this.z) - (this.held(s) ? 60 : 0); if (q < d) { d = q; b = s; } } if (!b) return;
@@ -69,12 +98,12 @@ export class Kraken {
   }
   // ------- Tentacules -------
   /** Place d'un tentacule au repos, autour de la tête. */
-  private ring(a: Arm) { const b = (a.id / this.arms.length) * TAU + this.yaw * 0.3, r = this.R + (7 + (a.id % 3) * 3) * this.M.size; a.x = this.x + Math.sin(b) * r; a.z = this.z - Math.cos(b) * r; a.yaw = b; }
+  private ring(a: Arm) { const n = this.arms.length, G = this.foe ? Math.round(n * this.M.shield) : 0; if (a.id < G) { /* rideau devant la tête, du côté d'où l'on tire */ const b = this.ward + (a.id / Math.max(1, G - 1) - 0.5) * 1.9, r = this.R + (6 + (a.id % 2) * 4) * this.M.size; a.x = this.x + Math.sin(b) * r; a.z = this.z - Math.cos(b) * r; a.yaw = b; return; } const b = (a.id / n) * TAU + this.yaw * 0.3, r = this.R + (7 + (a.id % 3) * 3) * this.M.size; a.x = this.x + Math.sin(b) * r; a.z = this.z - Math.cos(b) * r; a.yaw = b; }
   /** Choisit une proie pour un tentacule libre, un à la fois : d'abord celles qu'il tient déjà, puis les plus proches. */
   private hunt(dt: number) {
     if ((this.next -= dt) > 0 || this.up < 0.8) return; const w = this.w, on = new Map<PShip, number>(); for (const a of this.arms) if (a.ship && a.state !== 'libre') on.set(a.ship, (on.get(a.ship) ?? 0) + 1);
-    let P: PShip | null = null, m = -1e9; for (const s of w.ships) { if (!s.alive || s.out) continue; const d = Math.hypot(s.pos.x - this.x, s.pos.z - this.z), n = on.get(s) ?? 0; if (d > REACH + s.spec.L * 0.3 || n >= need(s.spec.L) || (!n && on.size >= this.M.prey)) continue; const v = (n ? 45 : 0) - d * 0.6 + w.rng.range(0, 40) + s.spec.L * 0.2; if (v > m) { m = v; P = s; } }
-    if (!P) return; let a: Arm | null = null, d = 1e9; for (const q of this.arms) if (q.state === 'libre' && q.rest <= 0) { const k = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (k < d) { d = k; a = q; } } if (!a) return; this.next = this.M.pace * w.rng.range(0.7, 1.4);
+    let P: PShip | null = null, m = -1e9; for (const s of w.ships) { if (!s.alive || s.out) continue; const d = Math.hypot(s.pos.x - this.x, s.pos.z - this.z), n = on.get(s) ?? 0; if (d > REACH + s.spec.L * 0.3 || n >= need(s.spec.L) || (!n && on.size >= this.M.prey + (this.mad ? 2 : 0))) continue; const v = (n ? 45 : 0) - d * 0.6 + w.rng.range(0, 40) + s.spec.L * 0.2; if (v > m) { m = v; P = s; } }
+    if (!P) return; let a: Arm | null = null, d = 1e9; for (const q of this.arms) if (q.state === 'libre' && q.rest <= 0) { const k = Math.hypot(q.x - P.pos.x, q.z - P.pos.z); if (k < d) { d = k; a = q; } } if (!a) return; this.next = this.M.pace * w.rng.range(0.7, 1.4) * (this.mad ? 0.55 : 1);
     const s = P, l = s.local(V.set(this.x, 0, this.z), W), side = Math.sign(l.x) || 1; a.s = (on.get(s) ?? 0) % 3 === 2 ? -side : side; a.f = 0; for (let k = 0; k < 9; k++) { a.f = s.spec.L * w.rng.range(-0.36, 0.33); if (!s.masts.some(m => Math.abs(m.f - a!.f) < 2.2) && !this.arms.some(o => o !== a && o.ship === s && Math.abs(o.f - a!.f) < 3.4)) break; }
     a.ship = s; a.state = 'lève'; a.t = 0; a.slam = s.spec.L > 26 && w.rng.chance(0.32); if (s === w.tally.me && this.time - this.warned > 7) { this.warned = this.time; this.say('Un tentacule se dresse contre vous !', 2); } const p = this.root(a, V); a.x = p.x; a.z = p.z; a.h = 0; this.ev('jaillit', V.set(a.x, 0, a.z)); this.face(a); this.idle(a); a.pts.set(goal);
   }
@@ -121,12 +150,12 @@ export class Kraken {
     const w = this.w; for (const s of w.ships) {
       const n = this.held(s), d0 = this.doom.get(s) ?? 0; if (!n) { if (d0 > 0) { const d = d0 - dt * 0.12; if (d > 0) this.doom.set(s, d); else this.doom.delete(s); } continue; }
       if (s.eaten) { s.pos.y -= 1.5 * dt; s.pitch += (0.55 - s.pitch) * dt * 0.25; s.u *= 1 - dt; for (let i = 0; i < s.water.length; i++) s.water[i] = Math.min(1, s.water[i] + dt * 0.12); continue; }
-      const N = need(s.spec.L), k = Math.min(1, n / N), dx = this.x - s.pos.x, dz = this.z - s.pos.z, d = Math.hypot(dx, dz) || 1, v = d > this.R + s.spec.L * 0.42 + 9 ? 2.3 * k : 0; if (v && this.deep(s.pos.x + (dx / d) * 12, s.pos.z + (dz / d) * 12)) { s.pos.x += (dx / d) * v * dt; s.pos.z += (dz / d) * v * dt; } s.u *= 1 - dt * 0.55 * k; const me = s === w.tally.me, q = clamp(d0 + (n >= N ? dt / (doomTime(s.spec.L) * (me ? 1.45 : 1) / this.M.crush) : -dt * 0.04), 0, 1); this.doom.set(s, Math.max(q, 1e-3)); const side = Math.sign(dx * -s.fz + dz * s.fx) || 1; s.wr += side * (0.05 + 0.2 * q) * dt * (0.55 - Math.min(0.5, Math.abs(s.roll))); s.vy -= q * 1.3 * dt;
+      const N = need(s.spec.L), k = Math.min(1, n / N), dx = this.x - s.pos.x, dz = this.z - s.pos.z, d = Math.hypot(dx, dz) || 1, v = d > this.R + s.spec.L * 0.42 + 9 ? 2.3 * k : 0; if (v && this.deep(s.pos.x + (dx / d) * 12, s.pos.z + (dz / d) * 12)) { s.pos.x += (dx / d) * v * dt; s.pos.z += (dz / d) * v * dt; } s.u *= 1 - dt * 0.55 * k; const me = s === w.tally.me, q = clamp(d0 + (n >= N ? dt / (doomTime(s.spec.L) * (me ? this.M.mercy : 1) / this.M.crush) : -dt * 0.04), 0, 1); this.doom.set(s, Math.max(q, 1e-3)); const side = Math.sign(dx * -s.fz + dz * s.fx) || 1; s.wr += side * (0.05 + 0.2 * q) * dt * (0.55 - Math.min(0.5, Math.abs(s.roll))); s.vy -= q * 1.3 * dt;
       if (me && q > 0.5 && this.was <= 0.5) this.say('Il vous entraîne au fond ! Tranchez, vite !', 2); if (me) this.was = q; if (q >= 1) { s.eaten = true; this.as(() => s.lose(w)); this.ev('avale', s.pos, s.spec.L / 30); if (me) this.say('Emporté par le Kraken…', 2); }
     }
   }
   /** On ne passe pas à travers la bête. */
-  private bump(dt: number) { if (this.up < 0.4) return; void dt; for (const s of this.w.ships) { if (!s.afloat || s.eaten) continue; const dx = this.x - s.pos.x, dz = this.z - s.pos.z, f = clamp(dx * s.fx + dz * s.fz, -s.spec.L * 0.47, s.spec.L * 0.47), px = dx - s.fx * f, pz = dz - s.fz * f, d = Math.hypot(px, pz) || 0.01, o = this.R * 0.92 + hullX(s.spec, f, 0.5) - d; if (o > 0) { s.pos.x -= (px / d) * o; s.pos.z -= (pz / d) * o; s.u *= 0.97; } } }
+  private bump(dt: number) { if (this.up < 0.4) return; for (const s of this.w.ships) { if (!s.afloat || s.eaten) continue; const dx = this.x - s.pos.x, dz = this.z - s.pos.z, f = clamp(dx * s.fx + dz * s.fz, -s.spec.L * 0.47, s.spec.L * 0.47), px = dx - s.fx * f, pz = dz - s.fz * f, d = Math.hypot(px, pz) || 0.01, o = this.R * 0.92 + hullX(s.spec, f, 0.5) - d; if (o > 0) { const v = Math.min(o, 26 * dt); s.pos.x -= (px / d) * v; s.pos.z -= (pz / d) * v; s.u *= 0.97; } } }
   // ------- Ce que les navires lui font -------
   /** Navires de l'ordinateur : ceux qui sont tenus se défendent, les voisins viennent au secours. Jamais à travers un ami. */
   private answer() {
@@ -151,7 +180,7 @@ export class Kraken {
   private force(b: Ball) { return b.cal <= 1 ? 0.09 : (b.cal / 18) * (b.ammo === 'ramé' ? 2 : 1); }
   private wound(a: Arm, i: number, b: Ball) { a.hp -= this.force(b); a.hurt = 1; this.ev('touche', b.p, 0.6); this.w.tally.strike(b); if (a.hp <= 0) this.sever(a, clamp(i, 4, 12), b.from); }
   private skull(b: Ball, p: THREE.Vector3) { let k = b.cal <= 1 ? 0.05 : b.cal / 18; const v = b.lot?.v; if (v) { const n = this.salvo.get(v) ?? 0; k = Math.min(k, Math.max(0, SALVO - n)); this.salvo.set(v, n + k); } this.w.tally.strike(b); this.ev('touche', p, 1); this.lose(k, b.from, p); }
-  private lose(k: number, by: PShip | null, p: THREE.Vector3) { if (this.mode === 'mort' || this.mode === 'fini') return; k = Math.min(k, this.life); this.life -= k; this.hurt = Math.min(1, this.hurt + 0.25); if (by) this.w.tally.harm(by, k / this.M.life); if (this.life <= 0.001) this.die(by, p); }
+  private lose(k: number, by: PShip | null, p: THREE.Vector3) { if (this.mode === 'mort' || this.mode === 'fini') return; k = Math.min(k, this.life); this.life -= k; this.hurt = Math.min(1, this.hurt + 0.25); if (by) { this.w.tally.harm(by, k / this.M.life); if (Math.hypot(by.pos.x - this.x, by.pos.z - this.z) > REACH) { this.spite.set(by, (this.spite.get(by) ?? 0) + (k / this.M.life) * (by === this.me ? 1.6 : 1)); this.foe = { s: by, t: 9 }; } } if (this.life <= 0.001) this.die(by, p); }
   /** Tentacule tranché à la hauteur du point `i` : le bout tombe, le moignon rentre sous l'eau et repoussera. */
   private sever(a: Arm, i: number, by: PShip | null) {
     const n = NP - i, src = a.pts, P: Piece = { pts: new Float32Array(NP * 3), v: new Float32Array(NP), r0: i, t: 0, yaw: a.yaw, seed: a.seed }; for (let j = 0; j < NP; j++) { const u = i + (j / (NP - 1)) * (n - 1), k = Math.min(NP - 2, Math.floor(u)), t = u - k; for (let c = 0; c < 3; c++) P.pts[j * 3 + c] = src[k * 3 + c] * (1 - t) + src[(k + 1) * 3 + c] * t; } this.pieces.push(P); if (this.pieces.length > 10) this.pieces.shift();

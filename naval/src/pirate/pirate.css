@@ -55,3 +55,5 @@
 #pir .choix.perdu{left:auto;right:calc(var(--sr) + 14px);transform:translateY(-50%);width:min(390px,46cqw)}#pir .choix.perdu h2{color:#ff9478;font-size:20px}#pir .choix .cd{font-size:12.5px;opacity:.8;text-align:center}
 @container (max-height:480px){#pir .choix.perdu{padding:10px 16px}#pir .choix.perdu p{font-size:13.5px}}
 @media (prefers-reduced-motion:reduce){#pir .nauf{animation:none}}
+/* Île au trésor : débarquer, au-dessus du cadran du vent */
+#pir .razzia{position:absolute;left:33.6%;bottom:calc(var(--sb) + 82px);width:178px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 6px;border-radius:5px;border-color:#ffd36a}#pir .razzia[hidden],#pir.fini .razzia,#pir.apied .razzia,#pir.ciel-on .razzia{display:none}#pir .razzia b{font-size:16px;white-space:nowrap}#pir .razzia em{font-style:normal;font-size:12px;white-space:nowrap}#pir .razzia.on{background:#c08a2a;color:#1a0f06;border-color:#ffe2a0}

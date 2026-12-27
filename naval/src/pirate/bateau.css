@@ -1,0 +1,9 @@
+/* ---- Aventure : chantier du port ---- */
+#ile .nomb,#ile .bapteme{display:flex;align-items:center;justify-content:space-between;gap:10px}#ile .bapteme input{flex:1;min-width:0;height:38px;padding:0 10px;font:inherit;font-size:16px;color:#fff;background:rgba(0,0,0,.4);border:1px solid var(--or)}
+#ile .jauges{display:flex;flex-direction:column;gap:5px}#ile .jauges>div{display:grid;grid-template-columns:72px 1fr;align-items:center;gap:8px;font-size:13px}#ile .jauges>div>i{height:8px;background:rgba(240,196,105,.18)}#ile .jauges i i{display:block;height:100%;background:var(--or)}
+#ile .agrandir{display:flex;flex-direction:column;gap:7px;border:1px solid var(--fil);padding:10px 12px;background:rgba(240,196,105,.07)}#ile .agrandir h3{margin:0}#ile .dit2{font-style:italic;opacity:.9}#ile .fiche .peu{font-size:13px;opacity:.75}
+#ile .pieces li,#ile .ouvrages li{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}#ile .pieces li>div{display:flex;flex-direction:column;gap:2px;min-width:0}#ile .pieces li>button{flex:none}#ile .pieces em{flex:none;font-size:13px;max-width:84px;text-align:right;opacity:.75}
+#ile .niveau{display:inline-flex;gap:3px;margin-left:8px;vertical-align:middle}#ile .niveau i{width:9px;height:9px;border:1px solid var(--or)}#ile .niveau i.on{background:var(--or)}#ile .niveau i.non{opacity:.25}#ile .pieces .eu{color:var(--or);opacity:1}
+#ile .barre{display:block;height:9px;background:rgba(240,196,105,.18)}#ile .barre i{display:block;height:100%;background:var(--or)}
+#ile .qui .nous b{color:#ff9478}#ile .qui .eux b{color:#9fc4ff}#ile .ouvrages .sert{color:var(--or);opacity:1}
+#ile .fiche.large{width:min(430px,48cqw)}@container (max-width:600px){#ile .fiche.large{width:auto}}
