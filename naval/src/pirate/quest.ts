@@ -27,7 +27,7 @@ export const nom = (s: PShip) => s.name.replace(/^A(?=mirale? )/, 'l’a'), elle
 const big1 = (t: string) => t[0].toUpperCase() + t.slice(1), who = (s: PShip | undefined) => (s && hasCaptain(s.spec.id) ? captain(s) : null);
 
 /** Ce que l'écran montre d'un but de bataille, et ce que la partie lui demande. */
-export interface Mission { id: string; title: string; intro: string; goal: string; limit: number; /** secondes restantes, puis en clair */ left: number; clock: string; progress: string; /** navires au cœur du but, et ceux encore en jeu */ marks: PShip[]; live: PShip[]; reward: number; cues: { msg: string; lvl: 0 | 1 | 2 }[]; over: { win: boolean; title: string; text: string } | null; /** où rentrer : repère vert à l'écran, ancre sur la carte ; c'est la mission qui juge l'arrivée */ home?: Home | null; /** quelqu'un parle : portrait et bulle ; l'écran prend `line` */ voice?: Speaker | null; step(dt: number): number }
+export interface Mission { id: string; title: string; intro: string; goal: string; limit: number; /** secondes restantes, puis en clair */ left: number; clock: string; progress: string; /** navires au cœur du but, et ceux encore en jeu */ marks: PShip[]; live: PShip[]; reward: number; cues: { msg: string; lvl: 0 | 1 | 2 }[]; over: { win: boolean; title: string; text: string } | null; /** lieu où aller, en doré */ spot?: Home | null; /** où rentrer : repère vert à l'écran, ancre sur la carte ; c'est la mission qui juge l'arrivée */ home?: Home | null; /** quelqu'un parle : portrait et bulle ; l'écran prend `line` */ voice?: Speaker | null; step(dt: number): number }
 /** Lieu à rejoindre, et rayon où l'on est arrivé. */
 export interface Home { x: number; z: number; r: number; name: string }
 export class Quest implements Mission {
