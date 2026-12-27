@@ -215,11 +215,15 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - `Riche.frame` est appelé aussi par la vue du ciel. `uLamp` reste à 0 dans le mode pirate : la nuit se lit avec `dusk(sky.sun.y)`.
 ## La chasse au Kraken (combat spécial du mode pirate)
 - Choisie à la main (`c.hunt`, écran « Guerre totale pirate », ligne « Bataille ») ; le Kraken n'existe dans aucune autre bataille, demande de Vincent.
-- `src/pirate/chasse.ts` : trois camps, pirates (0), roi (1) et Harponneurs (2, vert et os), en triangle autour de la bête. Bête morte : les pirates se remettent en état (`rally`), l'amiral du roi arrive et il faut le couler. `Hunt` suit l'interface `Mission` de `quest.ts`, comme les objectifs. Réglages : `TIME`, `DUEL`, `TEAM`, solidité de l'amiral dans `admiral()`.
+- `src/pirate/chasse.ts` : trois camps, pirates (0), roi (1) et Harponneurs (2, vert et os), en triangle autour de la bête. Leur chef, la Mère Cachalot (`CACHALOT`, répliques `SAYS`, navire « La Vieille Rancune »), dit pourquoi elle est là ; bête morte, ils s'en vont sans tirer (`leave`, `s.out`).
+- Bête morte : nos navires retrouvent de quoi avancer (`rally`, `JURY`), l'amiral du roi arrive dans notre dos, et il suffit de rentrer à notre île (`home`, demande de Vincent du 2026-12-27 : ne plus devoir couler l'amiral). Le couler donne un tentacule de plus ; après `DUEL` secondes, il renonce et c'est gagné aussi.
+- Notre vraie île (`havre.ts`, `village.ts`) est posée au nord par `bout.ts` (`HOME`, `base`) ; `landfall(base)` donne le point d'arrivée. Coût : 13 400 triangles, 5 ordres de dessin.
+- Réutilisable par toute mission (`Mission` dans `quest.ts`) : `home` {x, z, r, name} affiche le repère vert et l'ancre sur la carte, la mission juge l'arrivée ; `voice` (`Speaker` de `rival.ts`) affiche portrait et bulle. `Hunt` sans `port` : couler l'amiral ou tenir.
+- Réglages : `TIME`, `DUEL`, `TEAM`, `OURS` (coups encaissés par nos alliés), solidité de l'amiral dans `admiral()`.
 - Viser un ennemi s'écrit `side > 0`, pas `side === 1` ; `side === 1` reste réservé au roi.
-- Récompense : 1 tentacule pour la victoire, 1 pour le coup de grâce, 1 pour cinq tentacules tranchés. Réserve dans `src/pirate/tresor.ts` (`stash`, `stow`, `spend`).
+- Récompense : 1 tentacule pour la victoire, 1 pour le coup de grâce, 1 pour cinq tentacules tranchés, 1 si l'amiral est coulé. Réserve dans `src/pirate/tresor.ts` (`stash`, `stow`, `spend`).
 - `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`) ; `krakenview.ts` : image, sons. Facile : bête normale ; sinon enragée.
-- Mesuré sans joueur, quatre batailles par difficulté : facile gagnée 3 fois sur 4, moyenne et difficile 0 sur 4 (la bête meurt entre 4 et 8 min quand elle meurt).
+- Mesuré sans joueur (2026-12-27) : facile gagnée 2 fois sur 2, moyenne 1 sur 4, difficile 0 sur 2. Bête tuée d'office à 200 s : on rentre 7 fois sur 8, en 48 à 182 s.
 - Jamais vérifié : fluidité sur un vrai iPhone, sons à l'écoute, difficulté ressentie par un joueur.
 
 ## Trombes marines (tempête du mode pirate)
