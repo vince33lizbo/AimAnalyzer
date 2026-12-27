@@ -40,7 +40,7 @@
 
 /* choix du combat */
 .combats{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
-.combat{grid-column:span 2;min-height:clamp(150px,32cqh,300px);padding:0;border:1px solid var(--line);border-radius:6px;background:#0b1a22 center/cover;display:flex;align-items:flex-end;text-align:left;overflow:hidden}
+.combat{grid-column:span 2;min-height:clamp(122px,32cqh,300px);padding:0;border:1px solid var(--line);border-radius:6px;background:#0b1a22 center/cover;display:flex;align-items:flex-end;text-align:left;overflow:hidden}
 .combat:nth-child(-n+2){grid-column:span 3}
 .combat>span{width:100%;padding:34px 14px 12px;background:linear-gradient(transparent,rgba(4,10,14,.86) 45%)}
 .combat b{display:block;font-size:20px;line-height:1.2}.combat span span{display:block;font-size:13px;line-height:1.4;color:#c9d3d8;margin-top:3px}
