@@ -15,9 +15,9 @@ import { GRAB, Sortie, bastion, launch } from '../src/pirate/sortie';
 import { Armada } from '../src/pirate/war';
 const H = 1 / 20;
 /** Une sortie prête à jouer, sans affichage ; le joueur ne fait rien tant qu'on ne le lui dit pas. */
-function sail(ch: Chapter, o: { near?: boolean; twist?: number; fails?: number } = {}) {
+function sail(ch: Chapter, o: { near?: boolean; twist?: number; fails?: number; loose?: boolean } = {}) {
   const near = o.near ?? true, R = region(ch.place, { far: near ? 420 : undefined, keep: ch.keep, guard: ch.guard }), c = { ship: ch.hull, fight: 'guerre', diff: 0, hour: ch.hour, weather: ch.weather, isles: true, seed: 7, chapter: ch.id } as const, P = place(c, R.isles, { flats: R.flats, size: SPAN }), w = P.w; let me = launch(w, ch, R, near);
-  const host = { c, w, get p() { return me; }, lock: null, foot: null, fires: null as Brulots | null, hud: { say() {}, choose() {} }, board(s: PShip) { me = s; s.ai = null; } }, war = new Armada(host as never, c.ship); if (ch.fires) host.fires = new Brulots(w, 0); const muster = new Muster(freshSaga(), w, () => 0.5, me), fort = bastion(w, ch, R), S = new Sortie(ch, { w, war, me: () => me, region: R, seed: 7, twist: o.twist, fails: o.fails, muster, fort, trip: !near });
+  const host = { c, w, get p() { return me; }, lock: null, foot: null, fires: null as Brulots | null, hud: { say() {}, choose() {} }, board(s: PShip) { me = s; s.ai = null; } }, war = new Armada(host as never, c.ship); if (ch.fires) host.fires = new Brulots(w, 0); const muster = new Muster(freshSaga(), w, () => 0.5, me), fort = bastion(w, ch, R), S = new Sortie(ch, { w, war, me: () => me, region: R, seed: 7, twist: o.twist, fails: o.fails, muster, fort, trip: !near, loose: o.loose });
   const run = (t: number, each?: () => void) => { let r = 0; for (let i = 0; i < t / H && !r; i++) { P.env.step(H); each?.(); w.advance(H); r = S.step(H); w.events.length = w.notes.length = 0; } return r; }; return { S, w, war, muster, R, run, me: () => me };
 }
 beforeEach(() => { const m = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } }); restart(); });
@@ -40,7 +40,18 @@ describe('aventure pirate', () => {
   });
   test('rentrer au port met fin à la sortie sans victoire ni défaite, même face à l’amiral après le Kraken', () => {
     const a = sail(byId('percepteur')); a.run(1); a.me().pos.set(a.R.home.x, 0, a.R.home.z); expect(a.run(9, () => { a.me().sail = 0; a.me().u = 0; })).toBe(-1); expect(a.S.fled).toBe(true);
-    const k = sail(byId('kraken')); k.run(1); k.w.tally.beast.dead = { t: 1, by: null }; k.run(1); expect(k.w.ships.some(s => /Grandmorgue/.test(s.name) && s.alive)).toBe(true); expect(k.S.spot?.name).toBe('Notre île'); k.me().pos.set(k.R.home.x, 0, k.R.home.z); expect(k.run(2)).toBe(1); expect(k.w.ships.some(s => /Grandmorgue/.test(s.name) && s.alive)).toBe(true);
+    const k = sail(byId('kraken')); k.run(1); k.w.tally.beast.dead = { t: 1, by: null }; k.run(1); expect(k.w.ships.some(s => /Grandmorgue/.test(s.name) && s.alive)).toBe(true); expect(k.S.spot?.name).toBe('Notre île'); k.me().pos.set(k.R.home.x, 0, k.R.home.z); expect(k.run(9, () => { k.me().sail = 0; k.me().u = 0; })).toBe(1); expect(k.w.ships.some(s => /Grandmorgue/.test(s.name) && s.alive)).toBe(true);
+  }, 30000);
+  test('un ennemi à côté du port ou de la crique empêche de finir ; une fois semé, on décharge en restant arrêté', () => {
+    for (const [id, near] of [['orage', 'home'], ['poudre', 'spot']] as const) {
+      const { S, w, run, me } = sail(byId(id)); run(1); me().guard = 0; const at = S[near]!, foes = w.ships.filter(s => s.side === 1), stay = (d: number) => () => { me().pos.set(at.x, 0, at.z); me().sail = 0; me().u = 0; for (const [i, s] of foes.entries()) { s.guard = 0; for (const g of s.guns) g.ok = false; s.ai!.order.wait = false; s.pos.set(at.x + d, 0, at.z + i * 60); s.u = 0; } };
+      w.land = { depth: () => 60, empty: true }; expect(run(25, stay(120)), id).toBe(0); expect(S.over, id).toBe(null); expect(S.progress, id).toMatch(/Impossible/); expect(run(20, stay(900)), id).toBe(1);
+    }
+  }, 30000);
+  test('mission accomplie : la mer reste ouverte, on repêche les caisses, et on rentre quand on veut', () => {
+    const { S, w, run, me } = sail(byId('percepteur'), { loose: true }), foe = S.marks[0]; run(1); foe.water.fill(1); foe.guard = 0; for (let i = 0; i < 60 && !S.won; i++) { foe.water.fill(1); run(1); } expect(foe.alive).toBe(false); expect(S.over).toBe(null); expect(S.won).toBeTruthy();
+    for (let i = 0; i < 60 && !S.loot.crates.length; i++) run(1); expect(S.loot.crates.length).toBeGreaterThan(1); const c = S.loot.crates[0]; me().pos.set(c.x, 0, c.z); run(0.2); expect(S.loot.haul).toBeGreaterThan(0); expect(S.over).toBe(null);
+    w.ships.filter(s => s.side === 1 && s.alive).forEach(s => s.pos.set(me().pos.x + 2000, 0, 0)); expect(S.leave()).toBe(true); expect(S.over!.win).toBe(true);
   }, 30000);
   test('le fort de la Passe peut rester debout : libérer le navire et l’escorter suffit, sans quitter le sien', () => {
     const { S, run, me, war } = sail(byId('passe')), q = S.marks[0], own = me(); own.guard = 0; expect(run(12, () => own.pos.set(q.pos.x - 30, 0, q.pos.z))).toBe(0); expect(me()).toBe(own); expect(q.ai!.order.wait).toBe(false); q.guard = 0; q.pos.set(200, 0, -330); expect(run(2)).toBe(1); expect(S.fort!.fallen).toBe(false); expect(war.choices()).toEqual([]);
