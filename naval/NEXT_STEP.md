@@ -268,6 +268,11 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Pas encore fait : se rassembler contre le Kraken, lier `Spouts.flee` et les niveaux d'équipage au jugement.
 
 ## Aventure pirate (mode à part)
+
+**Fins de mission, butin, retour libre (2026-12-27, retours de Vincent).** Entrer dans une zone ne suffit plus : `Sortie.unload` demande d'être sur place, presque arrêté (moins de 4 m/s), sans ennemi en état de nuire (`Sortie.threat`) à moins de `PORT` (300 m) du port ou 230 m d'une livraison. Au port, la terre ne cache pas ; ailleurs, au-delà de 120 m, un ennemi derrière une île ne compte pas. Toute nouvelle mission de livraison doit passer par `unload`, jamais par `there` s'il peut y avoir des ennemis.
+Mission réussie avec `loose` (toujours en jeu, absent des essais) : `Sortie.won`, la mer reste ouverte. On finit en s'arrêtant au port, ou par « Rentrer au port avec le butin » dans la pause (refusé si un ennemi est à moins de 350 m). La réussite est écrite tout de suite ; couler ensuite ne perd que le butin à bord.
+`epaves.ts` : règles du butin (réglages `EPAVES`). Navire du roi coulé : caisses à repêcher en passant. Capturé : à vider en restant à côté cinq secondes, une fois et demie la valeur. `payday` ne paie plus que ce qui a été ramassé. `flottaison.ts` : l'image, un seul ordre de dessin.
+« La Caisse du roi », rencontre en route : prise, le roi perd 150 pièces ; arrivée à Fort-Royal, il en gagne 120.
 - `chapitres.ts` : l'histoire, un chapitre par entrée (lieu, navire, bande, répliques, étapes, variantes). `sortie.ts` : règles communes (étapes, port, voyage, prises au harpon `GRAB`, rencontres). `monde.ts` : la carte, décalée pour que l'action soit à l'origine, où les capitaines se tiennent. `aventure.ts` : progression. `recit.ts`, `carte.ts`, `cap.ts` : taverne, carte, repères.
 - Une étape se juge sur son résultat (`done`), jamais sur les dégâts. Un échec adoucit le chapitre (`EASE`), rentrer au port ne coûte rien.
 - Sauvegardes : `merdefer.pirate.aventure` et `merdefer.pirate.aventure.saga`. L'ancienne `merdefer.pirate.saga` n'est plus lue ni effacée.
