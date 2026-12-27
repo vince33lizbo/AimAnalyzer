@@ -61,3 +61,5 @@
 - 2026-12-27 : réunion de l'équipage qui suit le joueur d'un bateau à l'autre (130b329). 307 tests.
 
 - 2026-12-27, PC : la barre du bas (roue, voiles, canons, brûlot) ne disparaît plus selon l’angle (`pc.css`, `reveal` dans `pc.ts`), demande de Vincent. Seuls les cadres du haut restent discrets. Vu sous quatre angles en 1920 × 1080, sans carte graphique ; à pied et suite complète des essais non refaits.
+
+- 2026-12-27 : la guerre totale devient un menu de combats (menu.ts). Réunis : 19ece2a, a8035be, 5ac1ca3, 3275301, naval/pc bbe9c74.

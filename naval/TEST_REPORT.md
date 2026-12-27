@@ -1,7 +1,7 @@
 # Rapport de tests
 
 ## Réussi
-- 307 tests automatiques sur 307 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
+- 320 tests automatiques sur 320 (2026-12-25) : vol et appontage, guerre totale, audio, océan, navires, physique, artillerie (groupement centré, cibles mobiles), batailles, abordage, 8 missions, survie, cartes, sauvegarde et reprise.
 - Version de production pilotée dans Chromium : clics et touches réels (campagne, départ, barre, souris, pause, reprise), tous les écrans, toutes les caméras, tempête de nuit, porte-avions, sous-marin, cuirassé, perte du navire, bilan, réglages. Aucune erreur sur les derniers passages.
 - Guerre totale dans la version de production : menu, départ, 26 sons chargés, navire coulé puis passage automatique sur un autre. Aucune erreur.
 - Pilotage après réunion, au rendu logiciel : liste « Piloter », décollage du chasseur et de l'hélicoptère, vues extérieure et cockpit, retour à la passerelle. Aucune erreur.
@@ -31,6 +31,7 @@
 - Trombes marines (tempête), équilibre des objectifs et capitaines intelligents réunis : six objectifs joués jusqu'au bilan sans joueur, formats iPhone et ordinateur, sans erreur. Fluidité réelle sur iPhone non mesurée.
 - Spectacle PC deuxième vague, embuscades et noms des amiraux réunis : trombe en tempête avec l'image riche, vue du ciel et retour, deux objectifs sur iPhone simulé, sans erreur. Fluidité non mesurée sur vrais appareils.
 - Équipage qui suit le joueur : deux batailles de suite sur deux navires différents, mêmes marins à bord, anciens en trop à terre, sauvegarde relue, sans erreur.
+- Guerre totale en menu de cinq combats, navire doré, naufrage annoncé, base du roi, repêchage, Kraken revu, menu du bas : vus à l'image. Après la réunion du menu du bas, seuls 59 essais ciblés ont été relancés.
 - Formats téléphone (iPhone 13 portrait et paysage) émulés.
 - Qualités Basse, Haute et Ultra affichées ; Moyenne activée depuis les réglages.
 
