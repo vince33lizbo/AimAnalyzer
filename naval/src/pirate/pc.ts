@@ -10,6 +10,7 @@ import { TAU, clamp, damp, wrapPi } from '../sim/core';
 import { ME, NAME, tone } from './camp';
 import type { Pirate } from './game';
 import type { PShip } from './sim';
+import { canon, label } from './touches';
 import { LINE_PC } from './war';
 
 export const isDesk = () => !view.touch;
@@ -26,8 +27,6 @@ export const notch = (v: number, d: number, lo: number, hi: number) => clamp(v *
 /** Ennemi suivant : le plus proche d'abord, puis de proche en proche, en boucle. */
 export function nextFoe<T extends { id: number }>(sorted: T[], cur: T | null, dir: number): T | null { if (!sorted.length) return null; const i = cur ? sorted.findIndex(s => s.id === cur.id) : -1; return i < 0 ? sorted[dir > 0 ? 0 : sorted.length - 1] : sorted[(i + dir + sorted.length) % sorted.length]; }
 const V = new Vector3();
-/** Touche marquée M : elle n'est pas à la même place en AZERTY. */
-const mapKey = () => (keyName('Semicolon') === 'M' ? 'Semicolon' : 'KeyM');
 export const condition = (s: PShip): [string, string] => {
   if (s.broken) return ['Explosé', 'r']; if (s.lost) return ['Coule', 'r']; if (s.struck) return ['Se rend', 'a'];
   if (s.flood > 0.25) return ['Sombre', 'r']; if (s.fire.some(x => x > 0.2)) return ['En feu', 'r'];
@@ -78,19 +77,18 @@ export class Desk {
   }
   // ------- Clavier -------
   private key(e: KeyboardEvent, down: boolean) {
-    if (!this.on || !this.p.active || e.ctrlKey || e.metaKey || e.altKey) return; const p = this.p, c = e.code, K = this.g.profile.settings.keys, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, first = down && !e.repeat;
+    if (!this.on || !this.p.active || e.ctrlKey || e.metaKey || e.altKey) return; const p = this.p, c = canon(e.code), eat = () => { e.preventDefault(); e.stopImmediatePropagation(); }, first = down && !e.repeat;
     if (c === 'Tab') { eat(); this.fleet.hidden = !down || !this.live; this.tick = 0; return; } if (c === 'Escape' && performance.now() - this.freed < 350) { eat(); return; }
     if (c === 'Escape' && down && !this.help.hidden) { eat(); this.help.hidden = true; return; } if (c === 'Escape' && down && !this.chart.hidden) { eat(); this.chart.hidden = true; return; }
-    if (this.panel) { if (!first) return; const B = [...(this.choice.hidden ? this.pans : this.choice).querySelectorAll('button')]; if (!this.choice.hidden) { const n = /^Digit([1-9])$/.exec(c), b = n && B[+n[1] - 1]; if (b) { eat(); b.click(); } else if (c === 'Escape' || c === K.relais) { eat(); if (p.p.alive) p.hud.choose(null); } } else if (c === 'Enter' && !B.includes(document.activeElement as HTMLButtonElement)) { eat(); B[0]?.click(); } return; }
+    if (this.panel) { if (!first) return; const B = [...(this.choice.hidden ? this.pans : this.choice).querySelectorAll('button')]; if (!this.choice.hidden) { const n = /^Digit([1-9])$/.exec(c), b = n && B[+n[1] - 1]; if (b) { eat(); b.click(); } else if (c === 'Escape' || c === 'Digit7') { eat(); if (p.p.alive) p.hud.choose(null); } } else if (c === 'Enter' && !B.includes(document.activeElement as HTMLButtonElement)) { eat(); B[0]?.click(); } return; }
     if (!this.live || c === 'Escape' || c === 'KeyP') return;
-    const ship = new Set([K.plus, K.moins, K.gauche, K.droite, K.feu, K.viseur, K.secu]); if (ship.has(c) && !this.foot) return; // touches déjà tenues par le mode pirate, modifiables dans les réglages
+    /* un bouton touché à la souris garde le clavier : Entrée ou Espace le presserait encore */ const held = document.activeElement; if (held instanceof HTMLButtonElement) { held.blur(); if (c === 'Enter') { eat(); return; } }
     if (c === 'KeyF') { eat(); if (first) void fullscreen().then(ok => { if (!ok) p.hud.say('Plein écran refusé par ce navigateur', 0); }); return; }
-    if (c === 'KeyH') { eat(); if (first) { this.tips(this.help); this.help.hidden = !this.help.hidden; } return; } if (c === 'KeyM' || c === mapKey()) { eat(); if (first) { this.chart.hidden = !this.chart.hidden; this.tick = 0; } return; }
+    if (c === 'KeyH') { eat(); if (first) { this.tips(this.help); this.help.hidden = !this.help.hidden; } return; } if (c === 'Semicolon') { eat(); if (first) { this.chart.hidden = !this.chart.hidden; this.tick = 0; } return; }
     if (this.foot) return;
     const look = (a: () => number) => { eat(); if (first) { this.goal = a; p.pitch = 0.02; } };
     if (c === 'KeyQ') look(() => p.p.heading - Math.PI / 2); else if (c === 'KeyE') look(() => p.p.heading + Math.PI / 2); else if (c === 'KeyC') { eat(); if (first) { this.helm = !this.helm; if (!this.helm) p.lens.far = Math.max(p.lens.far, 1); } }
     else if (c === 'KeyT') { eat(); if (first) this.foe(e.shiftKey ? -1 : 1); } else if (c === 'KeyR') { eat(); if (first) p.mend(); }
-    else if (c === K.relais && c !== 'KeyN' /* N lance un brûlot ; la touche 7 change de navire */ && p.war && !p.c.chapter) { eat(); if (first) { const L = p.war.choices().slice(0, 4); if (L.length) p.hud.choose(L); else p.hud.say('Aucun autre navire à prendre', 0); } }
   }
   private foe(d: number) { const p = this.p, at = (s: PShip) => s.pos.distanceTo(p.p.pos), T = nextFoe(p.w.ships.filter(s => s.side > 0 && s.alive).sort((a, b) => at(a) - at(b)), p.lock?.alive ? p.lock : null, d); if (!T) return; p.pitch = 0.02; this.goal = () => Math.atan2(T.pos.x - p.p.pos.x, -(T.pos.z - p.p.pos.z)); p.hud.say(`${T.name}, ${Math.round(at(T))} m`, 0); }
   // ------- Image par image -------
@@ -108,7 +106,7 @@ export class Desk {
       if (this.goal) { const d = wrapPi(this.goal() - p.yaw); p.yaw = (p.yaw + d * (1 - Math.exp(-dt * 8)) + TAU) % TAU; if (Math.abs(d) < 0.02) this.goal = null; }
       if (this.firing && (this.fireT -= dt) <= 0) { this.fireT = 0.2; const B = p.battery(); if (B.bear > 0 ? B.ok > 0 : B.load > 0 && B.load === B.all) p.fire(); /* feu roulant : chaque pièce part dès qu'elle est prête */ }
     }
-    if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${keyName('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.guns(B.q); this.reveal(); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
+    if ((this.tick -= dt) > 0) return; this.tick = 0.1; if (this.age > 9 && this.age < 9.2) p.hud.say(`${label('KeyH')} : toutes les touches`, 0); const B = p.battery(); this.ring.style.setProperty('--k', String(B.all ? clamp(1 - B.cd, 0, 1) : 0)); this.guns(B.q); this.reveal(); this.ring.className = 'anneau' + (B.ok ? ' ok' : B.bear ? '' : ' hors'); if (!this.chart.hidden) this.draw(); if (!this.fleet.hidden) this.roll();
   }
   private guns(q: number) { const s = this.p.p, L = s.guns.filter(g => g.s === q || g.m).sort((a, b) => a.f - b.f || a.y - b.y), E = this.pips; while (E.childElementCount < L.length) E.append(h('i')); while (E.childElementCount > L.length) E.lastElementChild!.remove(); L.forEach((g, i) => { const e = E.children[q ? i : L.length - 1 - i] as HTMLElement, k = g.ok ? clamp(1 - g.cd / s.spec.reload, 0, 1) : 0; e.className = !g.ok ? 'hs' : k >= 1 ? 'ok' : ''; e.style.setProperty('--k', k.toFixed(2)); }); }
   /** Début de partie : appelé après la mise en place. */
@@ -129,9 +127,9 @@ export class Desk {
   }
   // ------- Affichage -------
   /** Rappel des touches sur les boutons. */
-  private caps() { const el = this.p.hud.el, K = this.g.profile.settings.keys, set = (s: string, L: string[]) => el.querySelectorAll(s).forEach((b, i) => { if (L[i]) (b as HTMLElement).dataset.k = L[i]; }); set('.arme .am:first-child button', ['1', '2', '3']); set('.arme .am:nth-child(2) button', [keyName(K.viseur), 'R']); set('.voiles button', [keyName(K.plus), keyName(K.moins)]); set('.ord button', ['4', '5', '6', '7']); set('.haut button', ['P']); }
-  private keys(): [string, string][] { const K = this.g.profile.settings.keys, k = (n: string) => keyName(K[n]), war = !!this.p.war; return this.foot ? this.foot.tips ?? [] : [['Souris', 'Regarder et viser'], ['Clic gauche', 'Feu, maintenir pour enchaîner'], ['Clic droit', 'Longue-vue'], ['Molette', 'Reculer, ou grossir en longue-vue'], [`${k('gauche')} ${k('droite')}`, 'Barre'], [`${k('plus')} ${k('moins')}`, 'Voiles'], [`${keyName('KeyQ')} ${keyName('KeyE')}`, 'Regarder à bâbord, à tribord'], [keyName('KeyC'), 'Vue à la barre ou de derrière'], [keyName('KeyT'), 'Ennemi suivant'], ['1 2 3', 'Projectiles'], ['R', 'Réparer'], [`${keyName('KeyG')} ${keyName('KeyX')}`, 'Harpons : accrocher, couper la corde'], ...(war ? [[keyName('KeyN'), 'Lancer un brûlot']] as [string, string][] : []), [keyName('KeyB'), 'Quitter la barre, se battre à pied'], ...(war ? [['4 5 6', 'Ordres à la flotte'], ...(this.p.c.chapter ? [] : [['7', 'Changer de navire']])] as [string, string][] : [])]; }
-  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [keyName(mapKey()), 'Grande carte'], ['Tab', 'État des flottes'], [keyName('KeyO'), 'Vue du ciel'], [keyName('KeyF'), 'Plein écran'], [keyName('KeyP'), 'Pause'], [keyName('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
+  private caps() { const el = this.p.hud.el, K = this.g.profile.settings.keys, set = (s: string, L: string[]) => el.querySelectorAll(s).forEach((b, i) => { if (L[i]) (b as HTMLElement).dataset.k = L[i]; }); set('.arme .am:first-child button', ['1', '2', '3']); set('.arme .am:nth-child(2) button', [keyName(K.viseur), label('KeyR')]); set('.voiles button', [keyName(K.plus), keyName(K.moins)]); set('.ord button', ['4', '5', '6', '7']); set('.haut button', [label('KeyP'), label('KeyO')]); }
+  private keys(): [string, string][] { const K = this.g.profile.settings.keys, k = (n: string) => keyName(K[n]), war = !!this.p.war; return this.foot ? this.foot.tips ?? [] : [['Souris', 'Regarder et viser'], ['Clic gauche', 'Feu, maintenir pour enchaîner'], ['Clic droit', 'Longue-vue'], ['Molette', 'Reculer, ou grossir en longue-vue'], [`${k('gauche')} ${k('droite')}`, 'Barre'], [`${k('plus')} ${k('moins')}`, 'Voiles'], [`${label('KeyQ')} ${label('KeyE')}`, 'Regarder à bâbord, à tribord'], [label('KeyC'), 'Vue à la barre ou de derrière'], [label('KeyT'), 'Ennemi suivant'], ['1 2 3', 'Projectiles'], [label('KeyR'), 'Réparer'], [`${label('KeyG')} ${label('KeyX')}`, 'Harpons : accrocher, couper la corde'], ...(this.p.fires ? [[label('KeyN'), 'Lancer un brûlot']] as [string, string][] : []), [label('KeyB'), 'Quitter la barre, se battre à pied'], ...(war ? [['4 5 6', 'Ordres à la flotte'], ...(this.p.c.chapter ? [] : [['7', 'Changer de navire']])] as [string, string][] : [])]; }
+  private tips(into: HTMLElement) { this.caps(); const all: [string, string][] = [...this.keys(), [label('Semicolon'), 'Grande carte'], ['Tab', 'État des flottes'], ...(this.foot ? [] : [[label('KeyO'), 'Vue du ciel']] as [string, string][]), [label('KeyF'), 'Plein écran'], [label('KeyP'), 'Pause'], [label('KeyH'), 'Cette aide']]; into.replaceChildren(...all.map(([a, b]) => h('div', {}, h('kbd', {}, a), h('span', {}, b)))); }
   private pauseTips() { const d = h('div.pcaide.dedans'); this.tips(d); this.pans.append(btn(document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran', () => void fullscreen()), d); }
   private numbers() { this.choice.querySelectorAll('button').forEach((b, i) => { b.dataset.k = String(i + 1); }); }
   private roll() {

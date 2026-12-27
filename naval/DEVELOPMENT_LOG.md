@@ -63,3 +63,5 @@
 - 2026-12-27, PC : la barre du bas (roue, voiles, canons, brûlot) ne disparaît plus selon l’angle (`pc.css`, `reveal` dans `pc.ts`), demande de Vincent. Seuls les cadres du haut restent discrets. Vu sous quatre angles en 1920 × 1080, sans carte graphique ; à pied et suite complète des essais non refaits.
 
 - 2026-12-27 : la guerre totale devient un menu de combats (menu.ts). Réunis : 19ece2a, a8035be, 5ac1ca3, 3275301, naval/pc bbe9c74.
+
+- 2026-12-27, touches du mode pirate (`touches.ts`) : une touche, une action. N ouvrait la liste des navires en plus du brûlot ; 7 seul la commande, jamais dans l’aventure. Liste ouverte : seules barre et voiles répondent. Entrée ne presse plus le dernier bouton touché. Une touche relâchée en pause ne reste plus collée. Une touche changée dans les réglages gagne, l’action chassée prend une lettre libre, et l’aide affiche la vraie. Clavier reconnu dès la première lettre déplacée. Nouvelles touches : les ajouter à `FIXED`, lire avec `canon`, afficher avec `label`. Chaque touche essayée dans un navigateur, pas sur l’ordinateur de Vincent.
