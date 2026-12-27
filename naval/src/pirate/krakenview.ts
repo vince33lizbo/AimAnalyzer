@@ -58,11 +58,11 @@ function headGeo(seg: number) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aE', new THREE.Float32BufferAttribute(k, 3)); g.setIndex(ix); g.computeVertexNormals(); /* couture du tour : mêmes normales des deux côtés */ const N = g.attributes.normal; for (let j = 0; j <= rows; j++) { const a = j * (seg + 1), b = a + seg; V.fromBufferAttribute(N, a).add(new THREE.Vector3().fromBufferAttribute(N, b)).normalize(); N.setXYZ(a, V.x, V.y, V.z); N.setXYZ(b, V.x, V.y, V.z); } return g;
 }
 export class KrakenView {
-  private data = new Float32Array(ROWS * NP * 4); private tex = new THREE.DataTexture(this.data, NP, ROWS, THREE.RGBAFormat, THREE.FloatType); private arms: THREE.Mesh; private head: THREE.Mesh; private A = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 4), 4); private N = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3); private hurt = { value: 0 }; private foam = 0; private roar = 6; private bar: HTMLElement; private fill: HTMLElement; private info: HTMLElement; private tick = 0;
+  private data = new Float32Array(ROWS * NP * 4); private tex = new THREE.DataTexture(this.data, NP, ROWS, THREE.RGBAFormat, THREE.FloatType); private arms: THREE.Mesh; private head: THREE.Mesh; private A = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 4), 4); private N = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 3), 3); private hurt = { value: 0 }; private foam = 0; private roar = 6; private bar: HTMLElement; private fill: HTMLElement; private info: HTMLElement; private tick = 0; /** encre sur la longue-vue du joueur */ private ink = h('div.encre'); private wet = 0;
   constructor(private v: WorldView, private k: Kraken, private audio: GameAudio, private wash: (x: number, z: number) => number, private light: boolean) {
     const u = { uPts: { value: this.tex } }, g = tube(light ? 34 : 56, light ? 9 : 14); g.setAttribute('iA', this.A.setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iN', this.N.setUsage(THREE.DynamicDrawUsage)); g.instanceCount = 0; this.arms = new THREE.Mesh(g, skin('bras', u)); this.arms.customDepthMaterial = shade(u); this.head = new THREE.Mesh(headGeo(light ? 40 : 72), skin('tête', { uHurt: this.hurt })); this.head.scale.setScalar(k.M.size);
     for (const m of [this.arms, this.head]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; v.root.add(m); }
-    this.bar = h('div.kjauge', { hidden: true }, h('b', {}, k.level > 1 ? 'Kraken enragé' : 'Le Kraken'), h('i', {}, (this.fill = h('u'))), (this.info = h('span'))); document.getElementById('pir')?.append(this.bar);
+    this.bar = h('div.kjauge', { hidden: true }, h('b', {}, k.level > 2 ? 'Kraken monstrueux' : k.level > 1 ? 'Kraken enragé' : 'Le Kraken'), h('i', {}, (this.fill = h('u'))), (this.info = h('span'))); document.getElementById('pir')?.prepend(this.ink); document.getElementById('pir')?.append(this.bar);
   }
   move(v: WorldView) { this.v = v; }
   update(dt: number, cam: THREE.Vector3) {
@@ -71,7 +71,7 @@ export class KrakenView {
     for (const a of k.arms) if (a.h > 0.02) put(a.pts, i => k.radius(i), a.seed, a.hurt, 0, a.yaw); for (const p of k.pieces) put(p.pts, i => k.radius(p.r0 + (i / (NP - 1)) * (NP - 1 - p.r0)), p.seed, 0, 1, p.yaw);
     (this.arms.geometry as THREE.InstancedBufferGeometry).instanceCount = n; this.arms.visible = n > 0; if (n) this.tex.needsUpdate = this.A.needsUpdate = this.N.needsUpdate = true;
     const on = k.up > 0.02, H = this.head; H.visible = on; this.hurt.value = k.hurt; if (on) { const t = k.time; H.position.set(k.x, k.y + this.wash(k.x, k.z) * 0.5 + Math.sin(t * 0.9) * 0.5, k.z); H.rotation.set(-0.06 + Math.sin(t * 0.6) * 0.05, -k.yaw, Math.sin(t * 0.75) * 0.06, 'YXZ'); }
-    if (dt) this.swirl(dt, cam); if ((this.tick -= dt || 0.016) <= 0) { this.tick = 0.12; const live = k.mode === 'là' || (k.mode === 'mort' && k.up > 0.5), me = this.mine(); this.bar.hidden = !live || !me.n; /* sa vie se lit déjà dans le but */ if (live) { this.fill.style.width = `${Math.ceil(k.force01 * 100)}%`; txt(this.info, k.mode === 'mort' ? 'Mort !' : me.n ? `${me.n} tentacule${me.n > 1 ? 's' : ''} sur vous` : ''); this.bar.classList.toggle('pris', me.n > 0); this.bar.style.setProperty('--d', String(me.d)); } }
+    if (dt) this.swirl(dt, cam); { const s = k.me, t = (s && k.inked.get(s)) || 0, o = Math.min(1, t / 2.5); if (o !== this.wet) { this.wet = o; this.ink.style.opacity = o.toFixed(2); this.ink.classList.toggle('on', o > 0); } } if ((this.tick -= dt || 0.016) <= 0) { this.tick = 0.12; const live = k.mode === 'là' || (k.mode === 'mort' && k.up > 0.5), me = this.mine(); this.bar.hidden = !live || !me.n; /* sa vie se lit déjà dans le but */ if (live) { this.fill.style.width = `${Math.ceil(k.force01 * 100)}%`; txt(this.info, k.mode === 'mort' ? 'Mort !' : me.n ? `${me.n} tentacule${me.n > 1 ? 's' : ''} sur vous` : ''); this.bar.classList.toggle('pris', me.n > 0); this.bar.style.setProperty('--d', String(me.d)); } }
   }
   private mine() { const s = this.k.me; return { n: s ? this.k.held(s) : 0, d: s ? (this.k.doom.get(s) ?? 0) : 0 }; }
   /** Écume et remous : autour de la tête, au pied des tentacules, et avant qu'il n'arrive. */
@@ -91,9 +91,11 @@ export class KrakenView {
       case 'frappe': fx.jolt(p, 0.9); A.wood(p, 2.6); A.boom(p, 0.8); fx.splash(p.x + 6, p.z, 120); break;
       case 'serre': A.wood(p, 1.7 * e.k + 0.6); A.squelch(p, 0.6); fx.jolt(p, 0.25); break;
       case 'avale': fx.waterburst(p.x, p.z, clamp(0.4 * e.k, 0.3, 0.7)); A.wood(p, 3); A.roar(p, 1); break;
+      case 'rage': A.roar(p, 1.7); fx.jolt(p, 1.1); fx.waterburst(p.x, p.z, 0.4 * e.k); break;
+      case 'encre': { /* jet en cloche, puis nappe noire */ const q = e.to!, n = fx.n(this.light ? 26 : 54); A.squelch(p, 1.6); A.roar(p, 0.5); for (let i = 0; i < n; i++) { const u = 0.82 + rnd() * 0.3, T = e.k; P.add({ x: p.x, y: p.y, z: p.z, vx: ((q.x - p.x) / T) * u + (rnd() - 0.5) * 7, vy: ((q.y - p.y) / T + 4.9 * T) * u + (rnd() - 0.5) * 4, vz: ((q.z - p.z) / T) * u + (rnd() - 0.5) * 7, s0: 1.2, s1: 7 + rnd() * 6, life: T + 0.6 + rnd() * 1.6, kind: K.Smoke, c: [0.03, 0.02, 0.05], a: 0.85, g: 9.8 }); } break; }
       case 'mort': ink(34, 18, 2.4, [0.05, 0.02, 0.06]); fx.waterburst(p.x, p.z, 0.6 * e.k); A.roar(p, 1.6); fx.jolt(p, 1); break;
     }
   }
   meshes() { return [this.arms, this.head]; }
-  dispose() { this.bar.remove(); for (const m of [this.arms, this.head]) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.arms.customDepthMaterial?.dispose(); this.tex.dispose(); }
+  dispose() { this.bar.remove(); this.ink.remove(); for (const m of [this.arms, this.head]) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.arms.customDepthMaterial?.dispose(); this.tex.dispose(); }
 }

@@ -236,7 +236,9 @@ Reprise : `cd naval && npm install && npm run dev`. Pilote de test : `node tools
 - Réglages : `TIME`, `DUEL`, `TEAM`, `OURS` (coups encaissés par nos alliés), solidité de l'amiral dans `admiral()`.
 - Viser un ennemi s'écrit `side > 0`, pas `side === 1` ; `side === 1` reste réservé au roi.
 - Récompense : 1 tentacule pour la victoire, 1 pour le coup de grâce, 1 pour cinq tentacules tranchés, 1 si l'amiral est coulé. Réserve dans `src/pirate/tresor.ts` (`stash`, `stow`, `spend`).
-- `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`) ; `krakenview.ts` : image, sons. Facile : bête normale ; sinon enragée.
+- `src/pirate/kraken.ts` : règles et réglages de la bête (`MOODS`, trois niveaux, un par difficulté) ; `krakenview.ts` : image, sons.
+- Ruse (2026-12-27, Vincent la trouvait « hyper simple » : en tournant à 185 m on ne risquait rien). Canonnée de loin au-delà de `grudge`, elle plonge et surgit là où le tireur sera dans `warn` secondes (`breach`, `burst`) : changer de cap ou d'allure l'esquive. Tentacules libres devant la tête (`shield`), encre qui gêne la vue et la recharge (`ink`, `blind`), folle sous `rage` de vie. `again` : temps entre deux chasses ; `mercy` : délai laissé au joueur saisi.
+- Mesuré avec un joueur imité (tourne à 150 ou 185 m, tire sur la tête, évite les bouillons), en 720 s : Matelot gagné 7 fois sur 8, moyenne 1 sur 8 avec trois autres essais arrêtés à moins de 11 % de vie, d'où `TIME` porté à 840 s ; difficile 0 sur 2. Avant : 7 sur 8 toutes difficultés réunies.
 - Mesuré sans joueur (2026-12-27) : facile gagnée 2 fois sur 2, moyenne 1 sur 4, difficile 0 sur 2. Bête tuée d'office à 200 s : on rentre 7 fois sur 8, en 48 à 182 s.
 - Jamais vérifié : fluidité sur un vrai iPhone, sons à l'écoute, difficulté ressentie par un joueur.
 
