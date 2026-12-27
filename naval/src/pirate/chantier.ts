@@ -72,8 +72,8 @@ export const SPOILS = { base: 15, /** par canon */ gun: 4, /** un navire pris se
 /** Ce que vaut un navire mis hors de combat par le joueur. */
 export const worth = (o: Pick<Out, 'guns' | 'how'>, c: Camp = saga().camps[0]) => Math.round((SPOILS.base + SPOILS.gun * o.guns) * (o.how === 'rendu' ? SPOILS.taken * (c.built.includes('quai') ? 1 + SPOILS.quay : 1) : 1));
 /** Après `Muster.settle` : ajoute l'or des prises, et garde le détail de la sortie pour le raconter. L'or des prises est gagné même en cas de défaite. */
-export function payday(t: Tale0, T: Tally, coffer: number): Gain0[] {
+export function payday(t: Tale0, T: Tally, coffer: number, /** butin ramassé en mer ; absent : estimé d'après les prises */ haul?: number): Gain0[] {
   const s = saga(), c = s.camps[0], P = T.mine.sunk.filter(o => o.side === 1), taken = P.filter(o => o.how === 'rendu'), sunk = P.filter(o => o.how !== 'rendu'), sum = (L: Out[]) => L.reduce((a, o) => a + worth(o, c), 0), G: Gain0[] = [], add = (why: string, n: number) => { if (n > 0) G.push({ why, n }); }, pl = (n: number) => (n > 1 ? 's' : '');
-  add(`${t.deed.chests} coffre${pl(t.deed.chests)} ramené${pl(t.deed.chests)}`, t.deed.chests * coffer); add(`${taken.length} navire${pl(taken.length)} capturé${pl(taken.length)}, vendu${pl(taken.length)}`, sum(taken)); add(`${sunk.length} navire${pl(sunk.length)} coulé${pl(sunk.length)}, bois récupéré`, sum(sunk));
+  add(`${t.deed.chests} coffre${pl(t.deed.chests)} ramené${pl(t.deed.chests)}`, t.deed.chests * coffer); if (haul !== undefined) add('Butin ramassé en mer', haul); else { add(`${taken.length} navire${pl(taken.length)} capturé${pl(taken.length)}, vendu${pl(taken.length)}`, sum(taken)); add(`${sunk.length} navire${pl(sunk.length)} coulé${pl(sunk.length)}, bois récupéré`, sum(sunk)); }
   if (c.built.includes('marche')) add('Bonus du marché', Math.round(G.reduce((a, g) => a + g.n, 0) * SPOILS.market)); c.gold += G.reduce((a, g) => a + g.n, 0) - t.deed.chests * coffer; c.last = { gains: G, built: [] }; keepSaga(); return G;
 }
