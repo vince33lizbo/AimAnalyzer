@@ -17,7 +17,7 @@ export class Epaves {
     const R = me.spec.L * 0.5 + EPAVES.reach; let n = 0, c = 0; this.crates = this.crates.filter(o => { o.t += dt; o.x += o.vx * dt; o.z += o.vz * dt; if (me.alive && Math.hypot(o.x - me.pos.x, o.z - me.pos.z) < R) { if (o.chest) { c++; this.chests++; } else n += o.n; return false; } return o.t < EPAVES.last && w.land.depth(o.x, o.z) > 0.2; });
     if (n || c) { this.haul += n; this.say(c ? `${c > 1 ? `${c} coffres repêchés` : 'Coffre repêché'}${n ? `, et ${n} pièces` : ''}` : `Repêché : ${n} pièces`, 0); }
     if (!me.alive) { this.work = null; return; } const s = w.ships.find(q => q !== me && this.full(q) && q.pos.distanceTo(me.pos) < (q.spec.L + me.spec.L) * 0.35 + EPAVES.side); if (!s) { this.work = null; return; }
-    if (this.work?.s !== s) { this.work = { s, t: 0 }; this.say(danger ? `${s.name} est à prendre, mais l’ennemi est trop près` : `Restez le long de ${s.name} pour le vider`, 0); } if (danger || Math.abs(me.u) > EPAVES.slow) return; if ((this.work.t += dt) < EPAVES.time) return;
+    if (this.work?.s !== s) { this.work = { s, t: 0 }; this.say(danger ? `${s.name} est à prendre, mais l’ennemi est trop près` : `Restez le long de ${s.name} pour le vider`, 0); } if (danger) return; if (Math.abs(me.u) > EPAVES.slow) { me.halt(); return; } if ((this.work.t += dt) < EPAVES.time) return;
     const v = Math.round(value(s) * EPAVES.taken * this.rich); this.haul += v; this.chests += s.gold; this.say(`${s.name} est vidé : ${v} pièces${s.gold ? `, et ${s.gold} coffre${s.gold > 1 ? 's' : ''}` : ''}`, 1); s.gold = 0; this.empty.add(s); this.work = null;
   }
   /** Navire perdu : ce qui était à bord est perdu aussi. */ sink() { const n = this.haul; this.haul = this.chests = 0; return n; }

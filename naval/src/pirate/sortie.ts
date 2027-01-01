@@ -73,7 +73,7 @@ export class Sortie implements Mission {
   unload(dt: number, what: string, need: number, clear = 230) {
     const s = this.spot; if (!s) return 0; const k = this.hold / need, me = this.me; if (this.dist(s) > s.r) { this.note = `${s.name} : ${Math.round(this.dist(s))} m${k > 0 ? `, ${what} fait à ${Math.round(k * 100)} %` : ''}`; return k; }
     const e = this.threat(me.pos, clear) ?? this.threat(s, clear); if (e) { this.menace(e, what); return k; }
-    if (Math.abs(me.u) > 4) { this.note = `Trop vite pour ${what} : serrez les voiles`; return k; } this.hold += dt; this.note = `On est en train ${de(what)} : encore ${Math.max(0, Math.ceil(need - this.hold))} s`; return this.hold / need;
+    if (Math.abs(me.u) > 4) { me.halt(); this.note = `Trop vite pour ${what} : serrez les voiles`; return k; } this.hold += dt; this.note = `On est en train ${de(what)} : encore ${Math.max(0, Math.ceil(need - this.hold))} s`; return this.hold / need;
   }
   /** Dit clairement ce qui empêche de finir, et ce qu'il reste à faire. */
   private menace(e: PShip, what: string) { const n = this.w.ships.filter(s => s.side === 1 && s.alive && !s.fuse && s.ai && !s.ai.order.wait && !helpless(s) && this.dist(s) < 700).length; this.note = `Impossible ${de(what)} : ${n > 1 ? `${n} ennemis rôdent encore` : `${e.name} rôde encore`}, à ${Math.round(this.dist(e))} m. Coulez, capturez ou semez`; if (this.once('trop près')) this.say(['nine', 'Pas sous leurs canons ! Coulez-les, capturez-les, ou attirez-les plus loin et revenez sans eux.']); }
