@@ -6,9 +6,10 @@ import { ALL } from './fleet';
 import { FORT, Fort } from './fort';
 import { GENS, type Line } from './gens';
 import { Epaves } from './epaves';
+import { Large } from './large';
 import { GUARD, HOME_R, KEEP, LIEUX, type Region } from './monde';
 import type { Home, Mission } from './quest';
-import type { Muster } from './saga';
+import { COFFER, type Muster } from './saga';
 import type { PShip, PWorld } from './sim';
 import type { Armada } from './war';
 
@@ -39,11 +40,11 @@ export class Sortie implements Mission {
   id: string; title: string; intro: string; goal = ''; limit = 0; time = 0; reward = 0; cues: Mission['cues'] = []; over: Mission['over'] = null; marks: PShip[] = [];
   /** destination du moment */ spot: Spot | null = null; home: Spot | null; voice: NonNullable<Mission['voice']> | null = null; /** rentré au port avant la fin : ni gagné, ni perdu */ fled = false; /** coffres ramassés en route */ found = 0; /** temps limité de l'étape, sinon nul */ until: number | null = null; /** avancée, écrite par l'étape */ note = '';
   readonly w: PWorld; readonly war: Armada; readonly r: Rng; /** variante du jour : une surprise différente d'une fois à l'autre */ readonly twist: number; readonly fort: Fort | null; readonly touch: boolean;
-  /** butin à ramasser et à bord */ readonly loot: Epaves; /** mission accomplie, on est libre de rester ou de rentrer */ won: { title: string; text: string } | null = null; private hold = 0;
+  /** butin à ramasser et à bord */ readonly loot: Epaves; /** la vie de la mer entre les missions (ordinateur) */ readonly sea: Large | null = null; /** rentré sans avoir commencé la mission : une simple sortie en mer */ roam = false; /** mission accomplie, on est libre de rester ou de rentrer */ won: { title: string; text: string } | null = null; private hold = 0;
   private stages: Stage[]; private n = -1; private talk: Line[] = []; private hush = 1.5; private held = new Map<PShip, { t: number; said: boolean }>(); private left0 = false; private inT = 0; private lostT = 0; private memo = new Map<string, number>(); private pace = 0; private fun: Encounter | null = null; /** en route : ce qui attend sur place, figé jusqu'à l'arrivée */ private way: { goal: string; spot: Spot | null; marks: PShip[]; talk: Line[]; pins: { s: PShip; x: number; z: number }[] } | null = null; private lostSea = false;
   constructor(readonly ch: Chapter, readonly o: Setup) {
     this.id = ch.id; this.title = ch.title; this.intro = ch.intro; this.w = o.w; this.war = o.war; this.r = new Rng(o.seed * 7 + 5); this.r.next(); this.r.next(); this.twist = o.twist ?? 0; this.fort = o.fort ?? null; this.touch = !!o.touch; const h = o.region.home; this.home = { ...h, r: HOME_R, name: 'Notre île' }; o.w.grab = true; this.loot = new Epaves(o.w, o.rich ?? 1, (m, l) => this.tell(m, l));
-    if (o.trip && Math.hypot(h.x, h.z) > 620 && ch.from === undefined) this.fun = new Encounter(this, o.crown && this.r.chance(0.45) ? 1 : this.r.int(0, 3), 0); this.stages = ch.stages(this); const had = new Set(o.w.ships); this.next(); if (o.trip && ch.from === undefined && this.me.pos.length() > TRIP.near + 60) this.depart(had);
+    if (o.trip && Math.hypot(h.x, h.z) > 620 && ch.from === undefined) this.fun = new Encounter(this, o.crown && this.r.chance(0.45) ? 1 : this.r.int(0, 3), 0); this.stages = ch.stages(this); const had = new Set(o.w.ships); this.next(); if (o.trip && ch.from === undefined && this.me.pos.length() > TRIP.near + 60) this.depart(had); if (o.trip && o.loose) this.sea = new Large(this);
   }
   get me() { return this.o.me(); }
   get live() { return this.marks.filter(s => s.alive && !s.out); }
@@ -96,14 +97,14 @@ export class Sortie implements Mission {
   private depart(had: Set<PShip>) { const name = LIEUX[this.ch.place].name; this.way = { goal: this.goal, spot: this.spot, marks: this.marks, talk: this.talk, pins: this.w.ships.filter(s => !had.has(s) && this.dist(s) > 200).map(s => ({ s, x: s.pos.x, z: s.pos.z })) }; this.goal = `Cap sur ${name.replace(/^L(?=[ae’])/, 'l')}`; this.spot = { x: 0, z: 0, r: TRIP.near, name }; this.marks = []; this.talk = []; }
   /** Vrai tant qu'on est en route. */
   private sail() {
-    const W = this.way; if (!W) return false; const me = this.me; for (const s of this.w.ships) if (s.side === 0 && s.ai && s !== me && !s.ai.order.to && !W.pins.some(p => p.s === s)) s.ai.order.follow = me; for (const p of W.pins) { p.s.pos.x = p.x; p.s.pos.z = p.z; p.s.u = 0; }
+    const W = this.way; if (!W) return false; const me = this.me; for (const s of this.w.ships) if (s.side === 0 && s.ai && s !== me && !s.ai.order.to && !W.pins.some(p => p.s === s) && !this.sea?.ships.some(q => q.s === s)) s.ai.order.follow = me; for (const p of W.pins) { p.s.pos.x = p.x; p.s.pos.z = p.z; p.s.u = 0; }
     if (me.pos.length() > TRIP.near && !W.pins.some(p => this.dist(p.s) < TRIP.spot || p.s.lastHit > 0)) { this.note = `${this.spot!.name} : ${Math.round(me.pos.length() / 10) * 10} m`; return true; }
-    this.way = null; this.goal = W.goal; this.spot = W.spot; this.marks = W.marks; this.talk.push(...W.talk); this.note = ''; for (const { s } of W.pins) if (!s.ai?.order.wait) { s.u = 4; s.sail = Math.max(s.sail, 0.5); } this.tell(this.goal, 1); return false;
+    this.sea?.clear(); this.w.hub.x = this.w.hub.z = 0; this.way = null; this.goal = W.goal; this.spot = W.spot; this.marks = W.marks; this.talk.push(...W.talk); this.note = ''; for (const { s } of W.pins) if (!s.ai?.order.wait) { s.u = 4; s.sail = Math.max(s.sail, 0.5); } this.tell(this.goal, 1); return false;
   }
   // ------- Déroulement -------
   /** 1 gagné, -1 perdu ou rentré, 0 en cours. Mène aussi la bataille. */
   step(dt: number): number {
-    this.war.step(dt); if (this.over) return this.over.win ? 1 : -1; const way = this.sail(); if (!way) this.time += dt; this.speak(dt); this.ropes(dt); this.loot.step(dt, this.me, !!this.threat(this.me.pos, 150)); this.fun?.step(); if (!this.over) this.travel(dt); if (way) return this.me.alive ? this.shelter(dt, false) : this.wrecked(dt); this.edge(); if (this.won) return this.loose(dt);
+    this.war.step(dt); if (this.over) return this.over.win ? 1 : -1; const way = this.sail(); if (!way) this.time += dt; this.speak(dt); this.ropes(dt); this.loot.step(dt, this.me, !!this.threat(this.me.pos, 150)); this.fun?.step(); if (this.sea && (way || this.won || this.ch.from === undefined && this.me.pos.length() > 700)) { this.sea.step(dt); this.edge(); } else if (this.sea) this.w.hub.x = this.w.hub.z = 0; if (!this.over) this.travel(dt); if (way) return this.me.alive ? this.shelter(dt, false) : this.wrecked(dt); if (!this.sea) this.edge(); if (this.won) return this.loose(dt);
     const s = this.stages[this.n], res = s.step?.(this, dt), o = this.over as Mission['over']; if (o) return o.win ? 1 : -1; if (res) return res; if (s.done(this)) { if (this.n + 1 >= this.stages.length) return this.end(true, this.ch.end[0], this.ch.end[1]); this.next(); return 0; }
     if (this.until !== null && this.left <= 0 && s.late) return this.end(false, s.late[0], s.late[1]);
     if (!this.me.alive) return this.wrecked(dt); this.lostT = 0;
@@ -116,7 +117,7 @@ export class Sortie implements Mission {
   /** Le port reste ouvert : y revenir met fin à la sortie, sans rien perdre. */
   private shelter(dt: number, asked: boolean) {
     const H = this.home; if (!H || !this.me.alive || asked) return 0; const d = this.dist(H); if (!this.left0) { this.left0 = d > H.r + 70; return 0; } if (d > H.r) { this.inT = 0; return 0; }
-    if (!this.inT) this.tell('Restez au port quelques secondes pour abandonner la sortie', 1); if ((this.inT += dt) < 5) return 0; this.fled = true; return this.end(false, 'Rentré au port', 'Vous avez sauvé le navire et l’équipage. On repartira quand vous serez prêt.');
+    if (this.way && this.sea) { /* rien n'était commencé : on rentre quand on veut, avec ce qu'on a trouvé */ if ((this.inT += dt) < 1.5) return 0; this.fled = this.roam = true; this.loot.haul += this.loot.chests * COFFER; this.loot.chests = 0; return this.end(false, 'Retour au port', `${this.loot.haul ? `Vous rapportez ${this.loot.haul} pièces.` : 'Une belle promenade, les cales vides.'} La mission vous attend toujours, quand vous voudrez.`); } if (!this.inT) this.tell('Restez au port quelques secondes pour rentrer. La mission vous attendra', 1); if ((this.inT += dt) < 5) return 0; this.fled = true; return this.end(false, 'Rentré au port', 'Vous avez sauvé le navire et l’équipage. On repartira quand vous serez prêt.');
   }
   /** Rien autour : le voyage est plus rapide, pour nous et ceux qui nous suivent. */
   private travel(dt: number) {

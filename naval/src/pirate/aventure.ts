@@ -19,6 +19,6 @@ export function outing(seed = 1 + Math.floor(Math.random() * 1e6)): PConfig {
   const c = chapter(), v = voyage(), n = c.twists; /* la surprise change d'un essai à l'autre */ let t = seed % n; if (n > 1 && v.fails && t === v.twist) t = (t + 1) % n; return { ship: HULLS[boat().hull].id, fight: 'guerre', diff: c.diff, hour: c.hour, weather: c.weather, isles: true, seed, chapter: c.id, twist: t };
 }
 /** Une sortie est finie : on avance dans l'histoire, ou on recommence le même chapitre, un peu adouci. */
-export function close(id: string, twist: number, win: boolean, fled: boolean) { const v = voyage(); if (over(v) || chapter(v).id !== id) return; v.outings++; v.last = win ? 'gagné' : fled ? 'rentré' : 'perdu'; if (win) { if (id === 'kraken') stow('tentacule', 1); v.at++; v.fails = 0; v.twist = -1; } else { v.twist = twist; if (!fled) v.fails++; } keepVoyage(v); }
+export function close(id: string, twist: number, win: boolean, fled: boolean, /** simple promenade : la mission n'a pas commencé */ roam = false) { const v = voyage(); if (over(v) || chapter(v).id !== id) return; v.outings++; if (roam) { v.last = ''; keepVoyage(v); return; } v.last = win ? 'gagné' : fled ? 'rentré' : 'perdu'; if (win) { if (id === 'kraken') stow('tentacule', 1); v.at++; v.fails = 0; v.twist = -1; } else { v.twist = twist; if (!fled) v.fails++; } keepVoyage(v); }
 /** Tout recommencer : l'histoire, l'île et l'équipage. */
 export function restart() { keepVoyage(fresh()); keepSaga(freshSaga()); }
