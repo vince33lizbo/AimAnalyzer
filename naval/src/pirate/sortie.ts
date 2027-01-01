@@ -87,6 +87,7 @@ export class Sortie implements Mission {
 /* c'est le retour qui finit la mission ; les caisses sont un bonus, jamais une condition */ this.note = `Rentrez au port pour finir${this.loot.haul ? `. Butin à bord : ${this.loot.haul} pièces` : ''}${n ? `. En bonus, si vous voulez : ${n} prise${n > 1 ? 's' : ''} à ramasser` : ''}`; if (!H || this.dist(H) > H.r) { this.inT = 0; return 0; }
     const e = this.threat(H, PORT); if (e) { this.inT = 0; this.menace(e, 'accoster'); return 0; } this.note = 'On accoste'; if ((this.inT += dt) < 1.5) return 0; this.moored(); return 1;
   }
+  get region() { return this.o.region; }
   end(win: boolean, title: string, text: string) { if (win && this.o.loose && !this.over) { /* déjà amarré au port : la sortie est finie */ const H = this.home, at = !!H && this.dist(H) < H.r; if (!at) { if (!this.won) this.free(title, text); return 0; } } return this.finish(win, title, text); }
   private finish(win: boolean, title: string, text: string) { if (!this.over) { this.over = { win, title, text }; this.found += this.loot.chests; this.reward = win ? (this.ch.chests + this.found) / 3 : 0; this.spot = null; } return win ? 1 : -1; }
   private next() { const s = this.stages[++this.n]; if (!s) return; this.hold = 0; this.marks = []; this.spot = null; this.until = null; this.note = ''; this.goal = s.goal; s.start?.(this); if (this.n) this.tell(this.goal, 1); }

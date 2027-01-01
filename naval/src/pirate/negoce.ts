@@ -36,13 +36,13 @@ export interface Captives { ship: string; chief: string; men: number; /** sortie
 export interface Holding { by: 0 | 1 | -1; /** sorties avant l'attaque annoncée, nul si tout est calme */ siege: number | null }
 export type IsleId = 'mouettes' | 'crique' | 'os';
 export interface Affairs {
-  v: 1; /** sorties comptées */ n: number; stock: Stock; /** en mer pour une course : ce qui est à bord */ aboard: Stock; rep: Partial<Record<PortId, number>>; /** marché saturé, par port et marchandise : 0 frais, 1 ne vaut plus rien */ glut: Partial<Record<PortId, Partial<Stock>>>;
+  v: 1; /** sorties comptées */ n: number; stock: Stock; /** en mer pour une course : ce qui est à bord */ aboard: Stock; /** sur ordinateur : emporter les marchandises à chaque sortie, pour vendre en chemin */ carry: boolean; rep: Partial<Record<PortId, number>>; /** marché saturé, par port et marchandise : 0 frais, 1 ne vaut plus rien */ glut: Partial<Record<PortId, Partial<Stock>>>;
   /** ce qui s'arrache en ce moment, et où */ rush: { port: PortId; good: GoodId; left: number } | null;
   /** prisonniers chez nous, et les nôtres chez le roi */ jail: Captives[]; lost: Captives[]; /** sorties avant que le roi vienne chercher ses hommes */ raid: number | null;
   isles: Record<IsleId, Holding>; /** nouvelles à dire au retour */ news: string[]; /** pièces gagnées dans les ports, en tout */ earned: number;
 }
 export const KEY = 'merdefer.pirate.aventure.negoce'; let kept: Affairs | null = null;
-export const fresh = (): Affairs => ({ v: 1, n: 0, stock: empty(), aboard: empty(), rep: {}, glut: {}, rush: null, jail: [], lost: [], raid: null, isles: { mouettes: { by: -1, siege: null }, crique: { by: -1, siege: null }, os: { by: -1, siege: null } }, news: [], earned: 0 });
+export const fresh = (): Affairs => ({ v: 1, n: 0, stock: empty(), aboard: empty(), carry: false, rep: {}, glut: {}, rush: null, jail: [], lost: [], raid: null, isles: { mouettes: { by: -1, siege: null }, crique: { by: -1, siege: null }, os: { by: -1, siege: null } }, news: [], earned: 0 });
 export function affairs(): Affairs {
   if (kept) return kept; const d = fresh();
   try { const j = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (j?.v === 1) return (kept = { ...d, ...j, stock: { ...d.stock, ...j.stock }, aboard: { ...d.aboard, ...j.aboard }, isles: { ...d.isles, ...j.isles } }); } catch { /* illisible ou stockage bloqué : on commence */ }

@@ -1,12 +1,13 @@
 // Aventure, à terre : les fiches Commerce, Prison et Îles. Chaque ligne dit ce qu'on a, ce que ça vaut, et ce que fait le bouton.
 import './affaires.css';
 import { btn, h } from '../ui/dom';
+import { view } from '../ui/view';
 import { voyage } from './aventure';
 import { boat } from './chantier';
 import type { CourseId } from './courses';
 import { ESTATES, buy, yields } from './domaine';
 import { bail, enlist, heads, payBail, ransom, release, trade } from './geole';
-import { GOODS, GOOD_IDS, PORTS, PORT_IDS, affairs, best, count, known, price, regard, rep, room } from './negoce';
+import { GOODS, GOOD_IDS, PORTS, PORT_IDS, affairs, best, count, keepAffairs, known, price, regard, rep, room } from './negoce';
 import { saga } from './saga';
 const nf = (n: number) => n.toLocaleString('fr-FR');
 export interface Hands { /** prendre la mer pour une course */ sail(id: CourseId): void; /** refaire la fiche, l'or a pu changer */ redo(ok: boolean): void }
@@ -17,6 +18,7 @@ const worth = (p: (typeof PORT_IDS)[number]) => GOOD_IDS.reduce((s, g) => { let 
 export function tradeCard(H: Hands): Node[] {
   const a = affairs(), at = voyage().at, n = count(a.stock), P = PORT_IDS.filter(p => known(p, at)), cap = room(boat().hull);
   return [h('h2', {}, 'Commerce'), h('p', {}, 'Les navires pris ou coulés laissent des marchandises. Chaque port a ses goûts : portez-les là où on les paie le mieux.'), h('h3', {}, n ? `Votre entrepôt : ${n} caisse${n > 1 ? 's' : ''}` : 'Votre entrepôt est vide'), h('ul.etal', {}, ...GOOD_IDS.map(g => { const b = best(g, at); return h('li', { className: a.stock[g] ? '' : 'vide' }, h('div', {}, h('b', {}, `${a.stock[g]} × ${GOODS[g].name}`), h('span', {}, b ? `Le mieux payé : ${PORTS[b].name}, ${nf(price(b, g))} pièces` : 'Aucun port connu pour l’instant'))); })), a.rush && known(a.rush.port, at) ? h('p.rumeur', {}, h('b', {}, 'Rumeur '), `${PORTS[a.rush.port].name} s’arrache ${{ rhum: 'le rhum', epices: 'les épices', soie: 'la soie', bijoux: 'les bijoux' }[a.rush.good]}.`) : null,
+    !view.touch && h('label.emporter', {}, h('input', { type: 'checkbox', checked: a.carry, onchange: (e: Event) => { a.carry = (e.target as HTMLInputElement).checked; keepAffairs(a); } }), h('span', {}, 'Emporter les marchandises à chaque sortie. En mer, arrêtez-vous devant un port pour vendre. Si vous coulez, elles sont au roi.')),
     h('h3', {}, 'Où vendre'), P.length ? h('ul.ports', {}, ...P.map(p => { const r = rep(p), [w, why] = regard(p); return h('li', {}, h('div', {}, h('b', {}, PORTS[p].name), h('span', {}, PORTS[p].who), h('em', { className: r < -0.5 ? 'bas' : r > 0.5 ? 'haut' : '' }, `${w}. ${why}`), n > 0 && h('span', {}, `Vos marchandises y valent environ ${nf(worth(p))} pièces`)), btn('Y aller', () => H.sail(`vente:${p}`), { className: n ? 'go' : '' })); })) : h('p', {}, 'Personne ne vous connaît encore. Vos premières sorties vous ouvriront des ports.'), h('p.peu', {}, `Votre cale porte ${cap} caisses. Un bateau plus grand en porte plus.`)].filter(Boolean) as Node[];
 }
 export function jailCard(H: Hands): Node[] {

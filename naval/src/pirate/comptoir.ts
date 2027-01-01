@@ -4,7 +4,7 @@ import { btn, h } from '../ui/dom';
 import { voyage } from './aventure';
 import { boat } from './chantier';
 import type { Pirate } from './game';
-import { GOODS, GOOD_IDS, NEGOCE, PORTS, type PortId, affairs, best, caisses, cost, count, empty, haggle, keepAffairs, load, offer, price, recover, regard, rep, room, sell, type Stock, sway } from './negoce';
+import { GOODS, GOOD_IDS, NEGOCE, PORTS, PORT_IDS, type PortId, affairs, best, caisses, cost, count, empty, haggle, keepAffairs, known, load, offer, price, recover, regard, rep, room, sell, type Stock, sway } from './negoce';
 import { keepSaga, saga } from './saga';
 import { Sortie } from './sortie';
 const nf = (n: number) => n.toLocaleString('fr-FR');
@@ -13,9 +13,14 @@ export class Comptoir {
   constructor(private g: Pirate) {}
   get open() { return this.at !== null; }
   /** Au départ d'une course vers `p`, on charge l'entrepôt ; sinon la cale est vide. */
-  ship(p: PortId | null) { this.at = null; this.done.clear(); recover(); this.hold = p ? load(p, boat().hull) : empty(); affairs().aboard = this.hold; }
+  ship(p: PortId | null, free = false) { this.at = null; this.done.clear(); this.near.clear(); recover(); this.hold = p ? load(p, boat().hull) : free && affairs().carry ? load(null, boat().hull) : empty(); affairs().aboard = this.hold; }
   /** Ouvre le marché de `p` au premier appel ; vrai quand les affaires sont finies. */
   visit(p: PortId): boolean { if (this.done.has(p)) return true; if (this.at !== p) { this.at = p; this.k = 1; this.tried = false; this.said = ''; this.g.halt(true); this.draw(); } return false; }
+  /** Hors des courses : s'arrêter devant un port connu, sans ennemi à portée, ouvre son marché. Il faut repartir au large pour y revenir. */
+  step() {
+    const q = this.g.quest, me = this.g.p; if (!(q instanceof Sortie) || this.at || !me.alive || this.g.result || this.g.foot?.on || q.id.startsWith('vente:')) return; const at = voyage().at;
+    for (const t of q.o.region.towns) { const p = PORT_IDS.find(k => PORTS[k].place === t.id); if (!p || !known(p, at)) continue; const d = q.dist(t.dock); if (d > 160) { this.done.delete(p); this.near.delete(p); continue; } if (d > 60 || this.done.has(p)) continue; if (!this.near.has(p)) { this.near.add(p); this.g.hud.say(`${PORTS[p].name} : arrêtez-vous ici pour marchander`, 1); } if (Math.abs(me.u) < 3 && me.sail < 0.1 && !q.threat(me.pos, 230)) this.visit(p); }
+  } private near = new Set<PortId>();
   close() { if (!this.at) return; this.done.add(this.at); this.at = null; keepAffairs(); this.g.hud.stall(null); this.g.halt(false); }
   private get loot() { const q = this.g.quest; return q instanceof Sortie ? q.loot : null; }
   /** On paie d'abord avec l'or des ventes, puis avec le trésor. */

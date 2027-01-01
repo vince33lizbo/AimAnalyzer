@@ -14,7 +14,7 @@ import { affordable, tuned } from './chantier';
 import { crownCard, felled, level, stripes, takings } from './equipage';
 import { type Haven, PIER, PLACES, type PlaceId, YARD, haven } from './havre';
 import { COFFER, PRICE, RANKS, ROLES, boarding, rank, saga, sell } from './saga';
-import { PWorld } from './sim';
+import { PShip, PWorld } from './sim';
 import { stash } from './tresor';
 import { paint } from './style';
 import { works } from './royaume';
@@ -26,6 +26,7 @@ import { band, voyage } from './aventure';
 import { CHAPTERS } from './chapitres';
 import { Recit } from './recit';
 import { islesCard, jailCard, tradeCard, urgent } from './affaires'; import type { CourseId } from './courses'; import { heads } from './geole'; import { affairs, count } from './negoce';
+import type { Pirate } from './game';
 const nf = (n: number) => n.toLocaleString('fr-FR'), s = (n: number) => (n > 1 ? 's' : ''), fights = (n: number) => `${n} bataille${s(n)}`;
 const V = new THREE.Vector3(), o3 = new THREE.Object3D(), LOOK = new THREE.Vector3();
 /** Habitant : il va et vient entre deux points, s'arrêtant à chaque bout. */
@@ -52,10 +53,18 @@ export class Escale {
     if (mine) mine.spec = tuned(); this.env = new World({ seed: 4, sea, vis: sky.vis, terrain, hour: side ? 10.2 : 17.3 }); this.env.dayRate = 0; this.w = new PWorld(this.env.ocean, terrain, 5); this.w.windTo = windDir;
     for (const m of hv.ships) { const q = this.w.add(m.spec.id, side, m.name, hv.at.x + m.s, hv.at.z + m.f, m.h); q.sail = 0; q.set = 0; if (m === mine) q.spec = m.spec; }
     progress(0.5, 'On jette l’ancre'); await tick(); g.audio.hush(); g.audio.alarm(null); paint(true); g.stage(this.env, sky, sea); this.own = new Set(g.view.root.children); g.guest = this; this.view = new PView(g.view, this.w, g.audio, (x, z) => this.env.ocean.height(x, z, 1)); this.settle(); this.build(); this.people();
-    this.at = null; this.t = 0; this.drift = true; this.tyaw = 0.55; this.yaw = 0.95; this.tup = this.up = 0.3; this.tdist = 215; this.dist = 330; this.place(this.tfoc, 0, 34, 6); this.foc.copy(this.tfoc); this.ui(); progress(0.85, 'À terre'); await tick(); g.audio.paused = false; g.audio.timeScale = 1; g.audio.apply(); this.camera(0); await g.engine.prepare(); progress(1, 'À terre'); this.el.hidden = false; this.active = true; this.last = performance.now(); if (!side) { if (this.next) { this.tale.close(); this.visit(this.next); this.next = null; } else this.tale.arrive(); }
+    this.arrive0(); progress(0.85, 'À terre'); await tick(); g.audio.paused = false; g.audio.timeScale = 1; g.audio.apply(); this.camera(0); await g.engine.prepare(); progress(1, 'À terre'); this.ashore();
   }
+  private arrive0() { this.at = null; this.t = 0; this.drift = true; this.tyaw = 0.55; this.yaw = 0.95; this.tup = this.up = 0.3; this.tdist = 215; this.dist = 330; this.place(this.tfoc, 0, 34, 6); this.foc.copy(this.tfoc); this.ui(); }
+  private ashore() { this.el.hidden = false; this.active = true; this.last = performance.now(); if (!this.side) { if (this.next) { this.tale.close(); this.visit(this.next); this.next = null; } else this.tale.arrive(); } }
+  /** Partie qui nous accueille : on accoste dans sa mer, rien n'est rechargé. */ private host: Pirate | null = null; private berths: { q: PShip; x: number; z: number; h: number }[] = [];
+  async dock(p: Pirate) {
+    const at = p.host!; if (this.active) this.close(); this.loading = true; try { p.dock(); this.host = p; this.side = 0; this.env = p.env; this.w = p.w; this.view = p.view; this.hv = { ...haven(0, 8, undefined, undefined, band()), isle: at.isle, at: at.at, flats: at.flats }; this.berth(); this.g.guest = this; this.settle(); this.build(); this.people(); this.arrive0(); this.camera(0); this.view.me = p.p; await this.g.engine.prepare(); this.ashore(); } finally { this.loading = false; }
+  }
+  /** Nos navires à quai ; celui du joueur est refait à neuf, avec sa coque et ses améliorations du jour. */
+  private berth() { const p = this.host!, hv = this.hv; hv.ships[0].spec = tuned(); this.w.ships.length = 0; this.berths = hv.ships.map(m => { const x = hv.at.x + m.s, z = hv.at.z + m.f, q = new PShip(m.spec, 0, m.name, x, z, m.h); q.sail = q.set = 0; this.w.ships.push(q); return { q, x, z, h: m.h }; }); p.p = this.berths[0].q; }
   /** Les navires se posent sur l'eau avant la première image. */
-  private settle() { for (let i = 0; i < 240; i++) { this.env.ocean.advance(this.w.time); this.w.step(1 / 60); } this.w.events.length = this.w.notes.length = 0; }
+  private settle() { for (let i = 0; i < 240; i++) { this.env.ocean.advance(this.w.time); this.w.step(1 / 60); this.moored(); } this.w.events.length = this.w.notes.length = 0; }
   private build() { this.town?.dispose(); this.town = village(this.hv, U.uLamp.value > 0.03); this.g.view.root.add(this.town.root); }
   private place(o: THREE.Vector3, sx: number, f: number, y: number) { return o.set(this.hv.at.x + sx, YARD.h + y, this.hv.at.z + f); }
   private people() {
@@ -65,13 +74,13 @@ export class Escale {
   }
   // Le moteur d'image change de qualité pendant la visite.
   private own = new Set<THREE.Object3D>(); private held: THREE.Object3D[] = [];
-  leave() { this.held = this.g.view.root.children.filter(o => !this.own.has(o)); for (const o of this.held) o.removeFromParent(); }
-  async enter() { const v = this.g.view; paint(true); this.own = new Set(v.root.children); this.view!.move(v); v.root.add(...this.held); this.troupe!.move(v.root); this.held = []; this.camera(0); await this.g.engine.prepare(); this.last = performance.now(); }
-  close() { this.active = false; this.tale.close(); this.el.hidden = true; this.g.guest = null; paint(false); this.town?.dispose(); this.town = null; this.troupe?.dispose(); this.troupe = null; this.view?.dispose(); this.view = null; this.ptr.clear(); }
+  leave() { if (this.host) { this.host.leave(); return; } this.held = this.g.view.root.children.filter(o => !this.own.has(o)); for (const o of this.held) o.removeFromParent(); }
+  async enter() { if (this.host) { await this.host.enter(); this.view = this.host.view; this.troupe!.move(this.g.view.root); this.camera(0); this.last = performance.now(); return; } const v = this.g.view; paint(true); this.own = new Set(v.root.children); this.view!.move(v); v.root.add(...this.held); this.troupe!.move(v.root); this.held = []; this.camera(0); await this.g.engine.prepare(); this.last = performance.now(); }
+  close() { this.active = false; this.tale.close(); this.el.hidden = true; this.g.guest = null; paint(false); this.town?.dispose(); this.town = null; this.troupe?.dispose(); this.troupe = null; if (this.host) { const p = this.host; this.host = null; this.berths = []; this.view = null; p.stop(); } this.view?.dispose(); this.view = null; this.ptr.clear(); }
   // ------- Écran -------
   /** lieu à montrer après avoir rechargé l'île : la coque vient de changer */ private next: PlaceId | null = null; private naming = { on: false };
   /** Un achat au chantier : la fiche, la toile ou toute la coque sont à refaire. */
-  private built(o: { big?: boolean; sails?: boolean }) { this.g.audio.ui(o.big || o.sails ? 'ok' : 'clic'); if (o.big) { this.next = 'port'; this.act.go(0); return; } const m = this.hv.ships[0], q = this.w.ships[0]; m.name = band()[0][1]; m.spec = q.spec = tuned(); q.name = m.name; if (o.sails) this.view!.recut(q); this.label(); this.head(); this.fill('port'); if (this.naming.on) this.card.querySelector('input')?.select(); }
+  private built(o: { big?: boolean; sails?: boolean }) { this.g.audio.ui(o.big || o.sails ? 'ok' : 'clic'); if (o.big && this.host) { /* la nouvelle coque sort du chantier sous nos yeux */ this.hv = { ...haven(0, 8, undefined, undefined, band()), isle: this.hv.isle, at: this.hv.at, flats: this.hv.flats }; this.berth(); this.settle(); this.label(); this.head(); this.visit('port'); return; } if (o.big) { this.next = 'port'; this.act.go(0); return; } const m = this.hv.ships[0], q = this.w.ships[0]; m.name = band()[0][1]; m.spec = q.spec = tuned(); q.name = m.name; if (o.sails) this.view!.recut(q); this.label(); this.head(); this.fill('port'); if (this.naming.on) this.card.querySelector('input')?.select(); }
   private fill(id: PlaceId) { const y = this.card.scrollTop; this.card.replaceChildren(...this.tell(id)); this.card.scrollTop = y; }
   private ui() { this.tale.close(); this.top.hidden = this.bar.hidden = false; this.head(); this.label(); this.visit(null, false); }
   private head() {
@@ -120,9 +129,10 @@ export class Escale {
   // ------- Boucle -------
   frame(now: number) {
     if (this.g.bench) return; if (view.touch && now - this.last < 12.4) return; const real = Math.min(0.1, Math.max(0.001, (now - this.last) / 1000)); this.last = now; if (document.hidden) return; const g = this.g, e = g.engine, cam = e.cam, t0 = performance.now(), dt = real; this.t += dt;
-    this.env.step(dt); this.w.advance(dt); this.w.events.length = this.w.notes.length = 0; this.camera(real); const F = V.copy(this.foc).setY(0).clone(); this.view!.update(dt, cam.position); this.walk(cam.position); const lee = this.w.windTo; for (const [i, m] of this.town!.flags.entries()) m.rotation.y = Math.PI - lee + Math.sin(this.t * 0.7 + i) * 0.12; this.hearths(dt); g.view.update(dt, F); this.view!.wakes(cam.position); cam.updateMatrixWorld();
+    if (!this.host) { this.env.step(dt); this.w.advance(dt); this.w.events.length = this.w.notes.length = 0; } this.camera(real); const F = V.copy(this.foc).setY(0).clone(); if (this.host) { this.moored(); this.host.idle(dt, cam.position); } else this.view!.update(dt, cam.position); this.walk(cam.position); const lee = this.w.windTo; for (const [i, m] of this.town!.flags.entries()) m.rotation.y = Math.PI - lee + Math.sin(this.t * 0.7 + i) * 0.12; this.hearths(dt); g.view.update(dt, F); this.view!.wakes(cam.position); cam.updateMatrixWorld();
     try { g.audio.update(cam, this.env, false, false, real); } catch { /* le son ne doit jamais bloquer l'image */ } e.post.hit = 0; e.render(this.env.time, Math.max(dt, 1e-4), F, clamp(this.dist * 1.6, 300, 900)); this.names(); g.pulse(real, performance.now() - t0);
   }
+  /** Les amarres tiennent, même par gros temps. */ private moored() { for (const b of this.berths) { b.q.pos.x = b.x; b.q.pos.z = b.z; b.q.heading = b.h; b.q.u = 0; } }
   private camera(dt: number) {
     if (this.drift) this.tyaw += dt * 0.025; const k = dt || 0.016; this.yaw = damp(this.yaw, this.tyaw, 3, k); this.up = damp(this.up, this.tup, 3, k); this.dist = damp(this.dist, this.tdist, 2.4, k); this.foc.lerp(this.tfoc, 1 - Math.exp(-3 * k));
     /* la fiche couvre un côté de l'écran : on vise un peu à côté du lieu pour le garder au milieu du reste */ const e = this.g.engine, cam = e.cam, d = this.dist, c = Math.cos(this.up); cam.position.set(this.foc.x + Math.sin(this.yaw) * d * c, this.foc.y + Math.sin(this.up) * d, this.foc.z + Math.cos(this.yaw) * d * c); const land = this.env.terrain; cam.position.y = Math.max(cam.position.y, land.exact(cam.position.x, cam.position.z) + 2.4, 2.6); const side = this.at && view.W > 600 ? d * 0.2 : 0; LOOK.copy(this.foc); LOOK.x += Math.cos(this.yaw) * side; LOOK.z -= Math.sin(this.yaw) * side;
