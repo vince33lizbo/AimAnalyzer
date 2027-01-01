@@ -6,7 +6,7 @@ import { keyName } from '../ui/dom';
 /** Actions du navire modifiables dans les réglages, communes avec le mode moderne. */
 export const SHIP = ['plus', 'moins', 'gauche', 'droite', 'feu', 'viseur'] as const;
 /** Touches propres au mode pirate, à la barre et à pied. Aucune ne reprend une touche de `SHIP`. */
-export const FIXED: Record<string, string> = { KeyQ: 'regarder à bâbord', KeyE: 'regarder à tribord ; à pied, action affichée', KeyC: 'vue à la barre ; à pied, parer', KeyT: 'ennemi suivant', KeyR: 'réparer ; à pied, autre pirate', KeyG: 'harpon', KeyX: 'couper les cordes', KeyN: 'brûlot', KeyB: 'quitter ou reprendre la barre', KeyO: 'vue du ciel', KeyF: 'plein écran', KeyH: 'aide', KeyP: 'pause', Semicolon: 'grande carte' };
+export const FIXED: Record<string, string> = { KeyQ: 'regarder à bâbord ; à pied, coup de pied', KeyE: 'regarder à tribord ; à pied, action affichée', KeyC: 'vue à la barre ; à pied, pistolet', KeyT: 'ennemi suivant', KeyR: 'réparer ; à pied, autre pirate', KeyG: 'harpon', KeyX: 'couper les cordes', KeyN: 'brûlot', KeyB: 'quitter ou reprendre la barre', KeyO: 'vue du ciel', KeyF: 'plein écran', KeyH: 'aide', KeyP: 'pause', Semicolon: 'grande carte' };
 const FREE = ['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI', 'KeyY', 'KeyZ', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyV'];
 export type Keys = Record<string, string>;
 /** Touche réelle -> touche d'origine, pour ces réglages. `map` : place de la touche « grande carte » sur ce clavier. */

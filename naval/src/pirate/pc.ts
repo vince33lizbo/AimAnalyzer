@@ -15,7 +15,7 @@ import { LINE_PC } from './war';
 
 export const isDesk = () => !view.touch;
 /** Jeu à pied : `pirate.look` et `pirate.fire` agissent alors sur le pirate ; ses touches passent par le mode pirate. */
-interface Foot { on: boolean; shoot(): void; tips?: [string, string][] }
+interface Foot { on: boolean; shoot(): void; parry(b: boolean): void; tips?: [string, string][] }
 /** Longue-vue : angle le plus large et le plus serré ; recul de la caméra : plus près, plus loin. */
 export const LENS = { wide: 30, tight: 7, near: 0.7, far: 2.6 };
 /** Bord de l'écran qui fait tourner le regard quand le navigateur refuse de capturer la souris. */
@@ -67,9 +67,9 @@ export class Desk {
   }
   private release() { if (this.locked) { this.mine = true; document.exitPointerLock(); } }
   private press(e: MouseEvent, down: boolean) {
-    if (!this.on || !this.p.active) return; if (!down) { if (e.button === 0) this.firing = false; else if (e.button === 2) this.p.zoom = false; return; }
+    if (!this.on || !this.p.active) return; if (!down) { if (e.button === 0) this.firing = false; else if (e.button === 2) { this.p.zoom = false; this.foot?.parry(false); } return; }
     if (e.target !== this.pad || !this.live) return; e.preventDefault(); this.g.audio.start(); if (!this.locked && !this.free) { void this.grab(true); return; }
-    const foot = this.foot; if (e.button === 0) { this.firing = !foot; this.fireT = 0.3; this.p.fire(); } else if (e.button === 2) { if (foot) foot.shoot(); else this.p.zoom = true; }
+    const foot = this.foot; if (e.button === 0) { this.firing = !foot; this.fireT = 0.3; this.p.fire(); } else if (e.button === 2) { if (foot) foot.parry(true); else this.p.zoom = true; } else if (e.button === 1 && foot) foot.shoot();
   }
   private move(e: MouseEvent) {
     if (!this.live) return; const q = pt(e); this.spin.x = q.x / view.W; this.spin.y = q.y / view.H; this.spin.over = e.target === this.pad; if (!this.locked && !(this.free && this.spin.over)) return;
@@ -110,7 +110,7 @@ export class Desk {
   }
   private guns(q: number) { const s = this.p.p, L = s.guns.filter(g => g.s === q || g.m).sort((a, b) => a.f - b.f || a.y - b.y), E = this.pips; while (E.childElementCount < L.length) E.append(h('i')); while (E.childElementCount > L.length) E.lastElementChild!.remove(); L.forEach((g, i) => { const e = E.children[q ? i : L.length - 1 - i] as HTMLElement, k = g.ok ? clamp(1 - g.cd / s.spec.reload, 0, 1) : 0; e.className = !g.ok ? 'hs' : k >= 1 ? 'ok' : ''; e.style.setProperty('--k', k.toFixed(2)); }); }
   /** Début de partie : appelé après la mise en place. */
-  begin() { this.goal = null; this.age = 0; this.helm = false; this.seen.clear(); this.open = false; this.firing = false; this.land = null; this.plain(); this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.hdg = this.p.p.heading; if (this.p.sky.on) return; this.p.onView = () => this.clear(); this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour prendre la barre'); void this.grab(); }
+  begin() { this.goal = null; this.age = 0; this.helm = false; this.seen.clear(); this.open = false; this.firing = false; this.land = null; this.plain(); this.help.hidden = this.fleet.hidden = this.chart.hidden = true; if (!isDesk()) return; this.hdg = this.p.p.heading; if (this.p.sky.on) return; this.p.onView = () => this.clear(); this.p.hud['hint'] = 0; txt(this.banner, 'Cliquez pour jouer'); void this.grab(); }
   /** Retour au menu. */
   end() { this.release(); this.let(); this.plain(); }
   /** Réglages de caméra d'origine, ceux du téléphone. */

@@ -9,3 +9,14 @@
 #pir .mot{position:absolute;left:50%;top:42%;transform:translateX(-50%);font-size:24px;font-weight:600;line-height:1.5;text-align:center;white-space:pre-line;text-shadow:0 1px 5px #000}#pir .mot[hidden]{display:none}
 #pir .noir.vite{transition:opacity .3s;pointer-events:none;z-index:3}
 #pir .pied.sol .bord{top:auto;bottom:calc(var(--sb) + 116px)}
+/* ---- Combat : annonces, série, mots brefs ---- */
+#pir .annonces{position:absolute;inset:0;overflow:hidden}#pir .annonces>div{position:absolute;left:0;top:0;width:0;height:0}#pir .annonces>div[hidden],#pir .serie[hidden],#pir .eclat[hidden]{display:none}
+#pir .annonces b,#pir .annonces i{position:absolute;box-sizing:border-box;border-radius:50%}#pir .annonces b{width:18px;height:18px;left:-9px;top:-9px;background:#ffd36a;border:2px solid #2a1606}#pir .annonces i{width:26px;height:26px;left:-13px;top:-13px;border:3px solid #ffd36a}
+#pir .annonces .lourd b{background:#ff3d24;border-radius:3px;rotate:45deg}#pir .annonces .lourd i{border-color:#ff3d24;border-width:4px}
+#pir .annonces .mire b{width:4px;height:22px;left:-2px;top:-11px;border:0;border-radius:0;background:#fff}#pir .annonces .mire i{border-color:#fff;border-style:dashed}
+#pir .annonces .sonne b{background:none;border:3px dotted #fff;width:30px;height:14px;left:-15px;top:-7px;animation:sonne .5s linear infinite}#pir .annonces .sonne i{display:none}@keyframes sonne{50%{border-color:#ffd36a}}
+#pir .serie{position:absolute;right:calc(var(--sr,0px) + 40px);top:46%;font-size:26px;font-weight:700;color:#ffd36a;text-shadow:0 2px 6px #000}#pir .serie.bat{animation:bat .18s ease-out}@keyframes bat{0%{transform:scale(1.35)}}
+#pir .eclat{position:absolute;left:50%;top:31%;transform:translateX(-50%);font-size:28px;font-weight:700;color:#ffd36a;text-shadow:0 2px 8px #000;white-space:nowrap}#pir .eclat.on{animation:eclat .8s ease-out}#pir .eclat.mal{color:#ff6a4d}@keyframes eclat{0%{transform:translateX(-50%) scale(1.5)}18%{transform:translateX(-50%) scale(1)}70%{opacity:1}100%{opacity:0}}
+#pir .vie .souffle{height:5px;margin-top:-3px}#pir .vie .souffle i{background:#e9c46a}
+#pir.apied .scene{display:none}
+#pir.apied .fauche{display:none}
