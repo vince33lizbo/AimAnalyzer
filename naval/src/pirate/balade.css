@@ -1,0 +1,7 @@
+/* ---- Aventure : à pied sur l'île (PC) ---- */
+#ile .balade{position:absolute;inset:0;pointer-events:none}#ile .balade .noms>div{font-weight:600;font-size:14px}
+#ile .agir{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);background:var(--pp);border:1px solid var(--fil);padding:10px 18px;font-size:17px;white-space:pre}
+#ile .parole{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);max-width:min(520px,80%);background:rgba(18,11,7,.88);border:1px solid var(--fil);padding:12px 18px;display:flex;flex-direction:column;gap:4px;font-size:16px;line-height:1.4}#ile .parole b{color:var(--or);font-size:14px}
+#ile .touches{position:absolute;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);display:flex;gap:18px;white-space:nowrap;font-size:13.5px;text-shadow:0 1px 4px #000,0 0 2px #000}#ile .touches b{color:var(--or)}
+#ile .balade [hidden]{display:none!important}
+#ile .agir.bas{bottom:calc(var(--sb) + 16px);left:30%;pointer-events:auto;cursor:pointer}#ile.marche .lieux{display:none}#ile.pris .tete{visibility:hidden}#ile.apied .pad{cursor:pointer}

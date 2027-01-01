@@ -84,8 +84,8 @@ function scaffold(g: Geo, st: Style, k: number) {
 }
 /** Tour de la place : un pilier par trophée, sur un arc ouvert vers la mer. */
 export const spot = (i: number, n: number): [number, number, number] => { const a = (n < 2 ? 0 : i / (n - 1) - 0.5) * Math.min(3.9, 0.55 * n), R = 14; return [Math.sin(a) * R, 6 - Math.cos(a) * R, -a]; };
-/** Construit l'île d'un camp. `lit` : fenêtres éclairées. Rend le groupe et les pavillons à orienter au vent. */
-export function village(hv: Haven, lit: boolean) {
+/** La maquette d'un village, sans rien afficher. `lit` : fenêtres éclairées. */
+export function mould(hv: Haven, lit: boolean): THREE.BufferGeometry {
   const g = new Geo(), st = STYLE[hv.side], r = new Rng(31 + hv.side), y = YARD.h, put = (s: number, f: number, ry: number, q: () => void, h = y) => { g.push(s, h, -f, ry); q(); g.pop(); };
   hv.houses.forEach((o, i) => put(o.s, o.f, o.ry, () => house(g, st, o.w, o.l, 3.1 + (i % 3) * 0.35, 5 + i * 3, lit || i % 4 === 0)));
   put(-34, -14, 0, () => vault(g, st, hv.camp.chests, hv.kraken)); put(34, -16, 0.35, () => { house(g, st, 12, 14, 5.2, 77, true); /* taverne : enseigne et terrasse */ g.tube([-4.5, 5, 7], [-4.5, 5, 9.2], 0.08, 0.08, 5, W.iron); g.box(-4.5, 4.2, -8.5, 0.12, 1.1, 1.4, st.trim); for (const a of [-1, 1]) { g.cyl(a * 4.6, 0, -10, 1, 1, 1, 10, W.oak); for (let k = 0; k < 4; k++) g.cyl(a * 4.6 + Math.cos(k * 1.57 + 0.7) * 1.7, 0, -10 + Math.sin(k * 1.57 + 0.7) * 1.7, 0.35, 0.35, 0.6, 7, W.dark); } });
@@ -98,7 +98,11 @@ export function village(hv: Haven, lit: boolean) {
   put(-58, 34, 0, () => tower(g, st, !!hv.side)); put(-17, 60, 0.8, () => crane(g)); put(18, 56, 0.2, () => house(g, st, 9, 13, 4.4, 91, false)); g.push(0, 0, 0); pier(g, 3); g.pop();
   for (let i = 0; i < 26; i++) { const s = r.range(-24, 24), f = r.range(46, 66); if (Math.abs(s) < 5) continue; put(s, f, r.range(0, 6), () => (i % 3 ? keg(g) : g.box(0, 0.45, 0, 0.95, 0.9, 0.95, W.oak))); }
   /* petites batteries tournées vers le large : elles serviront le jour où l'île sera attaquée */ for (const s of [-48, -34, 34, 48]) put(s, 58 - Math.abs(s) * 0.12, 0, () => { g.box(0, 0.5, -2, 6.5, 1.3, 0.9, st.stone); for (const a of [-1, 1]) g.box(a * 3, 0.5, 0, 0.9, 1.3, 4.5, st.stone); g.tube([0, 1.5, -1.2], [0, 1.8, 2.8], 0.4, 0.27, 9, W.iron); g.box(0, 0.8, 0, 1.1, 0.9, 2.2, W.red); });
-  const root = new THREE.Group(), mesh = new THREE.Mesh(g.all(), woodMaterial()); root.position.set(hv.at.x, 0, hv.at.z); mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
+  return g.all();
+}
+/** Construit l'île d'un camp. Rend le groupe et les pavillons à orienter au vent. */
+export function village(hv: Haven, lit: boolean) {
+  const y = YARD.h, geo = mould(hv, lit), root = new THREE.Group(), mesh = new THREE.Mesh(geo, woodMaterial()); root.position.set(hv.at.x, 0, hv.at.z); mesh.castShadow = mesh.receiveShadow = true; root.add(mesh);
   const flags = ([[0, 6, 20.8, 7.5], [-58, 34, hv.side ? 21.5 : 20, 4.2], [-34, -14, 14.6, 4]] as [number, number, number, number][]).map(([s, f, h, w]) => { const m = banner(hv.side ? 'roi' : 'pirate', w, w * 0.62); m.position.set(s, y + h, f); root.add(m); return m; }); { const p = new Geo(); /* hampes */ for (const [s, f, h] of [[-58, 34, hv.side ? 21.5 : 20], [-34, -14, 14.6]] as V3[]) p.tube([s, y + (s === -34 ? 8.5 : 15), f], [s, y + h + 0.2, f], 0.12, 0.09, 6, W.sparW); const q = new THREE.Mesh(p.all(), mesh.material); root.add(q); }
-  return { root, flags, dispose() { root.removeFromParent(); root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } };
+  return { root, flags, /** la maquette, repère du village : murs et planchers de la balade */ solid: geo, dispose() { root.removeFromParent(); root.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); } };
 }
